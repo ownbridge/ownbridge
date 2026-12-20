@@ -1,0 +1,13 @@
+Ownbridge
+Copyright 2026 Ben Sanchez and the Ownbridge contributors.
+
+This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+
+The name "Ownbridge" and its logo are not licensed under the Apache License
+(see section 6 of the licence). You may fork and redistribute the code, but a
+build you distribute must use a different name and logo, and must not suggest
+that it is the official Ownbridge.
+
+Official builds are the ones published by the project on its GitHub releases
+page (github.com/ownbridge/ownbridge) and on its own F-Droid and Google Play
+listings. Anything else is not an official build.

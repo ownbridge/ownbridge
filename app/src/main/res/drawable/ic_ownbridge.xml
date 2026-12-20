@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Placeholder: three dots in the three dog colours, plum, rose and charcoal. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp" android:height="48dp"
+    android:viewportWidth="48" android:viewportHeight="48">
+    <path android:fillColor="#FFECEAE6" android:pathData="M24,0a24,24 0,1 0,0.1 0z" />
+    <path android:fillColor="#FF6E4A63" android:pathData="M15,13a8,8 0,1 0,0.1 0z" />
+    <path android:fillColor="#FF46464B" android:pathData="M33,13a8,8 0,1 0,0.1 0z" />
+    <path android:fillColor="#FFC08A8E" android:pathData="M24,23a9,9 0,1 0,0.1 0z" />
+</vector>

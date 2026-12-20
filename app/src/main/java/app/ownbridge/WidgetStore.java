@@ -1,0 +1,68 @@
+package app.ownbridge;
+
+import android.content.Context;
+import android.content.SharedPreferences;
+
+/** Keeps the widget layout, with all its versions for each place, on the phone. */
+final class WidgetStore {
+    /** The one shared history of earlier versions. Each place has its own now. */
+    private static final String OLD_HISTORY = "history";
+    private static final String HISTORY = "history.";
+    private static final String ARRIVED = "arrived";
+    private static final String PENDING = "pending";
+
+    private final SharedPreferences saved;
+
+    WidgetStore(Context context) {
+        saved = context.getSharedPreferences("widgets", Context.MODE_PRIVATE);
+    }
+
+    /** Whether this place has been saved before. */
+    boolean hasHistory(String place) {
+        return saved.contains(HISTORY + place);
+    }
+
+    LayoutHistory history(String place) {
+        return LayoutHistory.parse(saved.getString(HISTORY + place, ""));
+    }
+
+    void saveHistory(String place, LayoutHistory history) {
+        saved.edit().putString(HISTORY + place, history.format()).apply();
+    }
+
+    /** The shared history of the first widget builds, or null once it has been split up. */
+    LayoutHistory oldHistory() {
+        String text = saved.getString(OLD_HISTORY, null);
+        return text == null ? null : LayoutHistory.parse(text);
+    }
+
+    void forgetOldHistory() {
+        saved.edit().remove(OLD_HISTORY).apply();
+    }
+
+    /** The id of a widget that was asked for but not yet placed, or 0. */
+    int pending() {
+        return saved.getInt(PENDING, 0);
+    }
+
+    /** Written at once, so an id is not lost if the app stops while Android asks the owner. */
+    void setPending(int id) {
+        saved.edit().putInt(PENDING, id).commit();
+    }
+
+    /** Adds a widget that an app asked us to pin. It is picked up when the home screen shows. */
+    void addArrived(WidgetLayout.Placement placement) {
+        WidgetLayout waiting = WidgetLayout.parse(saved.getString(ARRIVED, ""));
+        saved.edit().putString(ARRIVED, waiting.with(placement).format()).commit();
+    }
+
+    /** The pinned widgets waiting to be placed. They stay stored until {@link #clearArrived}. */
+    WidgetLayout arrived() {
+        return WidgetLayout.parse(saved.getString(ARRIVED, ""));
+    }
+
+    /** Called only after the arrivals are safely in a history, so a crash in between loses none. */
+    void clearArrived() {
+        saved.edit().remove(ARRIVED).commit();
+    }
+}

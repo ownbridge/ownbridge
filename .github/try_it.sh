@@ -1,0 +1,130 @@
+#!/usr/bin/env bash
+# Runs on GitHub's virtual phone: the tests, then Ownbridge as the home screen.
+set -euo pipefail
+APP=app.ownbridge
+
+adb install -r app.apk
+adb install -r tests.apk
+
+# A run started by hand can name tests, as Class#method with commas between (TESTS), and a number of
+# rounds (REPEAT). Then only those run, again and again, and what the phone logged (warnings and
+# worse) is printed for each round that failed. Left empty, every test runs once.
+RUNNER="$APP.test/androidx.test.runner.AndroidJUnitRunner"
+filter=""
+if [ -n "${TESTS:-}" ]; then
+  list=""
+  IFS=',' read -ra parts <<<"$TESTS"
+  for part in "${parts[@]}"; do
+    case "$part" in *.*) ;; *) part="app.ownbridge.$part" ;; esac
+    list="${list:+$list,}$part"
+  done
+  filter="-e class '$list'"
+fi
+adb logcat -G 16M || true
+
+# The virtual phone is slow and its own apps (the system, Digital Wellbeing) sometimes stop answering
+# for a moment. Android then shows an "Application Not Responding" window, which takes the focus and
+# the touches the touch tests put in (found in run 50536669787). This hides those windows on this
+# virtual phone only, and clears any that are already up. It changes nothing in the app.
+adb shell settings put global hide_error_dialogs 1 || true
+adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS >/dev/null || true
+
+# am instrument says "OK" for a test that skipped itself, and exits 0 when tests fail, so ask for its
+# raw report and read it test by test (read_results.py): it names the failed and the skipped ones.
+run_tests() {
+  adb logcat -c
+  adb shell "am instrument -w -r $filter $RUNNER" > results.txt || true
+  grep -E '^(Time:|OK \(|Tests run:)' results.txt || true
+  python3 .github/read_results.py results.txt
+}
+
+rounds=${REPEAT:-1}
+failures=0
+for round in $(seq 1 "$rounds"); do
+  echo "=== round $round of $rounds"
+  if run_tests; then result=passed; else result=FAILED; failures=$((failures + 1)); fi
+  echo "round $round $result"
+  if [ "$result" = FAILED ]; then
+    echo "--- what the phone logged in this round (warnings and worse)"
+    adb logcat -d -t 300 '*:W' | tail -120 || true
+    echo "--- which window has focus now"
+    adb shell dumpsys window | grep -E 'mCurrentFocus|mFocusedApp|mFocusedWindow' || true
+    adb shell dumpsys window windows | grep -E 'Window #' | head -15 || true
+  fi
+done
+echo "=== $failures of $rounds rounds failed"
+[ "$failures" -eq 0 ]
+if [ -n "${TESTS:-}" ]; then
+  exit 0 # A hunt for named tests stops here.
+fi
+
+mkdir -p screens
+# Small pictures in the log, because the log can be read where build files cannot.
+# Printed on the way out, so a failed run still shows what was on screen.
+pictures() {
+python3 -m pip -q install pillow
+python3 - <<'PY'
+import base64, glob, io, os
+from PIL import Image
+for path in sorted(glob.glob('screens/*.png')):
+    picture = Image.open(path).convert('RGB')
+    picture.thumbnail((400, 800))
+    small = io.BytesIO()
+    picture.save(small, 'JPEG', quality=45)
+    print('PICTURE', os.path.basename(path)[:-4], base64.b64encode(small.getvalue()).decode())
+PY
+}
+trap 'adb exec-out screencap -p > screens/9-at-exit.png; grep -oE "(text|resource-id)=\"[^\"]+\"" <(adb shell cat /sdcard/ui.xml) | head -30; pictures' EXIT
+
+adb shell cmd package set-home-activity "$APP/.HomeActivity"
+adb shell input keyevent KEYCODE_HOME
+sleep 20
+mkdir -p screens
+adb exec-out screencap -p > screens/1-home.png
+# Press Plum's tab, the top left one, then back.
+adb shell uiautomator dump /sdcard/ui.xml
+read -r tx ty < <(adb shell cat /sdcard/ui.xml | python3 -c '
+import re, sys
+b = re.search(r"resource-id=\"app.ownbridge:id/tab_plum\"[^>]*bounds=\"\[(\d+),(\d+)\]\[(\d+),(\d+)\]\"", sys.stdin.read())
+l, t, r, d = map(int, b.groups())
+print((l + r) // 2, (t + d) // 2)')
+adb shell input tap "$tx" "$ty"; sleep 2; adb exec-out screencap -p > screens/1b-drawer.png
+adb shell input keyevent KEYCODE_BACK; sleep 1
+# Press the app button (middle of the bottom bar) once, then again.
+adb shell uiautomator dump /sdcard/ui.xml
+read -r x y < <(adb shell cat /sdcard/ui.xml | python3 -c '
+import re, sys
+b = re.search(r"resource-id=\"app.ownbridge:id/app_button\"[^>]*bounds=\"\[(\d+),(\d+)\]\[(\d+),(\d+)\]\"", sys.stdin.read())
+l, t, r, d = map(int, b.groups())
+print((l + r) // 2, (t + d) // 2)')
+shot() { sleep "$2"; adb exec-out screencap -p > "screens/$1.png"; }
+back() { adb shell input keyevent KEYCODE_BACK; sleep 1; }
+# Places on the screen are given in hundredths, so any screen size works.
+read -r w h < <(adb shell wm size | tail -1 | sed 's/.*: //; s/x/ /' | tr -d '\r')
+at() { echo "$((w * $1 / 100)) $((h * $2 / 100))"; }
+
+adb shell input tap "$x" "$y"; shot 2-pinned 2
+adb shell input tap "$x" "$y"; shot 3-all-apps 3
+back
+# Swipe up on the wallpaper twice, then type a name and press enter to open it.
+adb shell input swipe $(at 50 65) $(at 50 35) 200; sleep 2
+# The second swipe starts on the pinned panel, near the bottom.
+adb shell input swipe $(at 50 82) $(at 50 45) 200; shot 4-swiped-twice 3
+# A swipe down on the full list, already at its top, closes it.
+adb shell input swipe $(at 50 30) $(at 50 65) 200; shot 4b-swiped-down 2
+adb shell input tap "$x" "$y"; sleep 1; adb shell input tap "$x" "$y"; sleep 2
+# Tap the search box, found by its id.
+adb shell uiautomator dump /sdcard/ui.xml
+read -r sx sy < <(adb shell cat /sdcard/ui.xml | python3 -c '
+import re, sys
+b = re.search(r"resource-id=\"app.ownbridge:id/search\"[^>]*bounds=\"\[(\d+),(\d+)\]\[(\d+),(\d+)\]\"", sys.stdin.read())
+l, t, r, d = map(int, b.groups())
+print((l + r) // 2, (t + d) // 2)')
+adb shell input tap "$sx" "$sy"; sleep 2
+adb shell input text cloc; shot 5-search 3
+adb shell input keyevent KEYCODE_ENTER; sleep 4
+adb shell input keyevent KEYCODE_HOME; sleep 3
+adb shell input tap "$x" "$y"; shot 6-most-used 3
+back
+adb shell input swipe $(at 50 35) $(at 50 35) 1200; shot 7-long-press 2
+

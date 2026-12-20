@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Our own drawing, in the dog house's style: a dog bowl with a bone on it. Used for the uninstall bin. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="32dp" android:height="32dp"
+    android:viewportWidth="32" android:viewportHeight="32">
+    <path android:fillColor="#FFECEAE6"
+        android:pathData="M4,11H28A2.5,2.5 0 0 1 28,16H4A2.5,2.5 0 0 1 4,11z" />
+    <path android:fillColor="#FFECEAE6" android:fillType="evenOdd"
+        android:pathData="M5,17.5H27L24.8,27A2,2 0 0 1 22.9,28.5H9.1A2,2 0 0 1 7.2,27z M12.1,20.8H19.9V22.4H12.1z M9.85,20.4a1.15,1.15 0 1 0 2.3,0a1.15,1.15 0 1 0 -2.3,0z M9.85,22.8a1.15,1.15 0 1 0 2.3,0a1.15,1.15 0 1 0 -2.3,0z M19.85,20.4a1.15,1.15 0 1 0 2.3,0a1.15,1.15 0 1 0 -2.3,0z M19.85,22.8a1.15,1.15 0 1 0 2.3,0a1.15,1.15 0 1 0 -2.3,0z" />
+</vector>

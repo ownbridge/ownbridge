@@ -1,0 +1,316 @@
+package app.ownbridge;
+
+import android.app.AlertDialog;
+import android.content.ActivityNotFoundException;
+import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.graphics.Insets;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.provider.Settings;
+import android.view.View;
+import android.view.WindowInsets;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.Toast;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.function.IntConsumer;
+
+/**
+ * The settings page, opened from the desktop's long press menu. It is a plain list of rows, drawn
+ * again after every change, so a row that depends on another always shows the right thing.
+ *
+ * Rows for things that are not built yet are greyed out and do nothing.
+ */
+public final class SettingsActivity extends LookedActivity {
+    private final ExecutorService background = Executors.newSingleThreadExecutor();
+    private final Handler main = new Handler(Looper.getMainLooper());
+
+    private LookStore look;
+    private PinStore store;
+    private SettingsRows rows;
+    private LinearLayout content;
+    private ScrollView scroll;
+    private GridPreview preview;
+
+    @Override
+    protected void onCreate(Bundle state) {
+        super.onCreate(state);
+        look = new LookStore(this);
+        store = new PinStore(this);
+        rows = new SettingsRows(this);
+
+        scroll = new ScrollView(this);
+        scroll.setClipToPadding(false);
+        scroll.setFillViewport(true);
+        content = new LinearLayout(this);
+        content.setId(R.id.settings_content);
+        content.setOrientation(LinearLayout.VERTICAL);
+        scroll.addView(content);
+        setContentView(scroll);
+        keepClearOfSystemBars(scroll);
+        render();
+    }
+
+    @Override
+    protected void onDestroy() {
+        background.shutdown();
+        super.onDestroy();
+    }
+
+    /** The screen runs edge to edge, so make room for the status and navigation bars. */
+    private void keepClearOfSystemBars(View page) {
+        page.setOnApplyWindowInsetsListener((view, insets) -> {
+            Insets bars = insets.getInsets(WindowInsets.Type.systemBars()
+                    | WindowInsets.Type.displayCutout());
+            view.setPadding(bars.left, bars.top, bars.right, bars.bottom);
+            return WindowInsets.CONSUMED;
+        });
+    }
+
+    /** Draws every row from what is saved now. */
+    private void render() {
+        int scrolledTo = scroll.getScrollY();
+        content.removeAllViews();
+        content.addView(rows.title(R.string.ownbridge_settings));
+        addAskPlum();
+        addLook();
+        addDesktop();
+        addDrawer();
+        addBar();
+        addAppMenu();
+        addPhone();
+        scroll.post(() -> scroll.scrollTo(0, scrolledTo));
+    }
+
+    // ---- Sections ------------------------------------------------------------------------
+
+    private void addAskPlum() {
+        content.addView(rows.header(R.string.section_ask_plum));
+        content.addView(rows.comingLater(R.string.ai_provider, R.string.ai_provider_summary));
+        content.addView(rows.comingLater(R.string.ai_themes, R.string.ai_themes_summary));
+        content.addView(rows.comingLater(R.string.privacy, R.string.privacy_summary));
+        content.addView(rows.action(R.string.storage, getString(R.string.storage_summary),
+                () -> startActivity(new Intent(this, StorageActivity.class))));
+    }
+
+    private void addLook() {
+        content.addView(rows.header(R.string.section_look));
+        String[] themes = {getString(R.string.dark), getString(R.string.light),
+                getString(R.string.follow_phone)};
+        content.addView(rows.choice(R.string.dark_or_light, themes[look.theme()], themes,
+                look.theme(), which -> {
+                    look.setTheme(which);
+                    recreate(); // The new look applies to this page too.
+                }));
+        content.addView(rows.action(R.string.change_wallpaper, "", () -> open(
+                Intent.createChooser(new Intent(Intent.ACTION_SET_WALLPAPER),
+                        getString(R.string.change_wallpaper)))));
+        // Only the background of our own panels. Other apps' widgets keep their own background.
+        content.addView(rows.slider(R.string.panel_see_through, SeeThrough.MIN_PERCENT,
+                SeeThrough.MAX_PERCENT, SeeThrough.STEP_PERCENT, look.panelSeeThrough(),
+                SettingsActivity::percent, look::setPanelSeeThrough, () -> { }));
+        content.addView(rows.slider(R.string.tab_drawer_see_through, SeeThrough.MIN_PERCENT,
+                SeeThrough.MAX_PERCENT, SeeThrough.STEP_PERCENT, look.tabDrawerSeeThrough(),
+                SettingsActivity::percent, look::setTabDrawerSeeThrough, () -> { }));
+    }
+
+    private void addDesktop() {
+        content.addView(rows.header(R.string.section_desktop));
+        preview = new GridPreview(this, rows.colour(android.R.attr.textColorPrimary));
+        content.addView(preview);
+        refreshPreview();
+
+        content.addView(rows.slider(R.string.icon_size, IconSize.MIN_PERCENT, IconSize.MAX_PERCENT,
+                IconSize.STEP_PERCENT, look.iconPercent(), SettingsActivity::percent, value -> {
+                    look.setIconPercent(value);
+                    refreshPreview();
+                }, this::render));
+        content.addView(rows.toggle(R.string.icon_labels_desktop,
+                getString(R.string.icon_labels_summary), look.desktopShowNames(), on -> {
+                    look.setDesktopShowNames(on);
+                    render();
+                }));
+        content.addView(rows.toggle(R.string.icon_labels,
+                getString(R.string.icon_labels_summary), look.showNames(), on -> {
+                    look.setShowNames(on);
+                    render();
+                }));
+        content.addView(columnsRow(R.string.apps_per_row, look.columns(), look::setColumns));
+        content.addView(rowsRow(R.string.pinned_rows, look.pinnedRows(), look::setPinnedRows,
+                getString(R.string.pinned_rows_summary, look.pinnedCapacity())));
+        content.addView(rowsRow(R.string.most_used_rows, look.mostUsedRows(),
+                look::setMostUsedRows,
+                getString(R.string.most_used_rows_summary, look.mostUsedCapacity())));
+    }
+
+    private void addDrawer() {
+        content.addView(rows.header(R.string.section_drawer));
+        content.addView(rows.toggle(R.string.drawer_same_icons, "",
+                look.drawerMatchesDesktopIcons(), on -> {
+                    look.setDrawerMatchesDesktopIcons(on);
+                    render();
+                }));
+        if (!look.drawerMatchesDesktopIcons()) {
+            content.addView(rows.slider(R.string.drawer_icon_size, IconSize.MIN_PERCENT,
+                    IconSize.MAX_PERCENT, IconSize.STEP_PERCENT, look.drawerIconPercent(),
+                    SettingsActivity::percent, look::setDrawerIconPercent, () -> { }));
+        }
+        content.addView(rows.toggle(R.string.drawer_same_columns, "",
+                look.drawerMatchesDesktopColumns(), on -> {
+                    look.setDrawerMatchesDesktopColumns(on);
+                    render();
+                }));
+        if (!look.drawerMatchesDesktopColumns()) {
+            content.addView(columnsRow(R.string.drawer_apps_per_row, look.drawerColumns(),
+                    look::setDrawerColumns));
+        }
+        content.addView(rows.toggle(R.string.keyboard_with_all_apps, "", look.openKeyboard(),
+                on -> {
+                    look.setOpenKeyboard(on);
+                    render();
+                }));
+        content.addView(rows.action(R.string.hidden_apps, getString(R.string.hidden_apps_summary),
+                this::showHidden));
+    }
+
+    private void addBar() {
+        content.addView(rows.header(R.string.section_bar));
+        content.addView(rows.toggle(R.string.bar_same_icons, "",
+                look.barMatchesDesktopIcons(), on -> {
+                    look.setBarMatchesDesktopIcons(on);
+                    render();
+                }));
+        if (!look.barMatchesDesktopIcons()) {
+            content.addView(rows.slider(R.string.bar_icon_size, IconSize.MIN_PERCENT,
+                    IconSize.MAX_PERCENT, IconSize.STEP_PERCENT, look.barIconPercent(),
+                    SettingsActivity::percent, look::setBarIconPercent, () -> { }));
+        }
+    }
+
+    private void addAppMenu() {
+        content.addView(rows.header(R.string.section_app_menu));
+        content.addView(menuToggle(R.string.menu_hide, "", LookStore.MENU_HIDE));
+        content.addView(menuToggle(R.string.menu_store, "", LookStore.MENU_STORE));
+        content.addView(menuToggle(R.string.menu_uninstall,
+                getString(R.string.menu_uninstall_summary), LookStore.MENU_UNINSTALL));
+    }
+
+    private void addPhone() {
+        content.addView(rows.header(R.string.section_phone));
+        content.addView(rows.action(R.string.default_home, "",
+                () -> open(new Intent(Settings.ACTION_HOME_SETTINGS))));
+        content.addView(rows.action(R.string.phone_settings, "",
+                () -> open(new Intent(Settings.ACTION_SETTINGS))));
+        content.addView(rows.action(R.string.about, versionName(), this::showAbout));
+    }
+
+    // ---- Rows that more than one section uses --------------------------------------------
+
+    private View menuToggle(int title, String summary, String entry) {
+        return rows.toggle(title, summary, look.menuEntry(entry), on -> {
+            look.setMenuEntry(entry, on);
+            render();
+        });
+    }
+
+    /** A choice of how many apps are in a row, from the fewest to the most the grid allows. */
+    private View columnsRow(int title, int current, IntConsumer save) {
+        String[] options = counts(GridPlan.MIN_COLUMNS, GridPlan.MAX_COLUMNS);
+        return rows.choice(title, String.valueOf(current), options,
+                current - GridPlan.MIN_COLUMNS, which -> {
+                    save.accept(GridPlan.MIN_COLUMNS + which);
+                    render();
+                });
+    }
+
+    private View rowsRow(int title, int current, IntConsumer save,
+            String summary) {
+        String[] options = counts(GridPlan.MIN_ROWS, GridPlan.MAX_ROWS);
+        return rows.choice(title, summary, options, current - GridPlan.MIN_ROWS, which -> {
+            save.accept(GridPlan.MIN_ROWS + which);
+            render();
+        });
+    }
+
+    private static String[] counts(int from, int to) {
+        String[] options = new String[to - from + 1];
+        for (int i = 0; i < options.length; i++) {
+            options[i] = String.valueOf(from + i);
+        }
+        return options;
+    }
+
+    private static String percent(int value) {
+        return value + "%";
+    }
+
+    private void refreshPreview() {
+        preview.show(look.iconPercent(), look.columns(), look.mostUsedRows(), look.pinnedRows(),
+                look.showNames());
+    }
+
+    // ---- Dialogs and other screens -------------------------------------------------------
+
+    /** The hidden apps, to tap one and bring it back. Reading the app list is slow, so not here. */
+    private void showHidden() {
+        background.execute(() -> {
+            KeyList hidden = store.hidden();
+            List<AppEntry> found = new ArrayList<>();
+            for (AppEntry app : new AppList(this).load()) {
+                if (hidden.contains(app.key)) {
+                    found.add(app);
+                }
+            }
+            main.post(() -> {
+                if (!isDestroyed()) {
+                    showHiddenList(found);
+                }
+            });
+        });
+    }
+
+    private void showHiddenList(List<AppEntry> hidden) {
+        AlertDialog.Builder dialog = new AlertDialog.Builder(this).setTitle(R.string.tap_to_unhide);
+        if (hidden.isEmpty()) {
+            dialog.setMessage(R.string.nothing_hidden);
+        } else {
+            String[] labels = hidden.stream().map(app -> app.label).toArray(String[]::new);
+            dialog.setItems(labels, (shown, which) -> {
+                KeyList list = store.hidden();
+                list.remove(hidden.get(which).key);
+                store.saveHidden(list);
+            });
+        }
+        dialog.show();
+    }
+
+    private void showAbout() {
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.about)
+                .setMessage(getString(R.string.about_text, versionName()))
+                .setPositiveButton(android.R.string.ok, null)
+                .show();
+    }
+
+    private String versionName() {
+        try {
+            return getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
+        } catch (PackageManager.NameNotFoundException impossible) {
+            return ""; // An app can always read its own version.
+        }
+    }
+
+    private void open(Intent intent) {
+        try {
+            startActivity(intent);
+        } catch (ActivityNotFoundException missing) {
+            Toast.makeText(this, R.string.cannot_open, Toast.LENGTH_SHORT).show();
+        }
+    }
+}

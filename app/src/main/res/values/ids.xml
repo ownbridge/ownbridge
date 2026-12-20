@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The handle on a widget's border that is dragged to change its height. -->
+    <item name="resize_handle" type="id" />
+    <item name="resize_handle_width" type="id" />
+    <!-- The list of rows in the settings page. -->
+    <item name="settings_content" type="id" />
+    <!-- The list of rows in the storage page. -->
+    <item name="storage_content" type="id" />
+</resources>

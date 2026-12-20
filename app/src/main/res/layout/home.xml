@@ -1,0 +1,303 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical">
+
+    <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:clipChildren="false">
+
+        <!-- Tapping the wallpaper closes the panel. -->
+        <View
+            android:id="@+id/dismiss"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:importantForAccessibility="no"
+            android:soundEffectsEnabled="false" />
+
+        <TextView
+            android:id="@+id/version"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="top|end"
+            android:layout_margin="8dp"
+            android:shadowColor="#CC000000"
+            android:shadowRadius="4"
+            android:textColor="#CCFFFFFF"
+            android:textSize="11sp" />
+
+        <Button
+            android:id="@+id/make_default"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center_horizontal"
+            android:layout_marginTop="32dp"
+            android:text="@string/make_default"
+            android:visibility="gone" />
+
+        <!-- The desktop: widgets and icons on a grid of cells. Room is left each side for the tabs. -->
+        <app.ownbridge.DesktopGrid
+            android:id="@+id/desktop_grid"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:layout_marginHorizontal="52dp"
+            android:layout_marginTop="36dp" />
+
+        <View
+            android:id="@+id/outside_drawer"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:importantForAccessibility="no"
+            android:soundEffectsEnabled="false"
+            android:visibility="gone" />
+
+        <LinearLayout
+            android:id="@+id/drawer"
+            android:layout_width="300dp"
+            android:layout_height="match_parent"
+            android:layout_marginVertical="24dp"
+            android:background="@drawable/drawer"
+            android:orientation="vertical"
+            android:padding="18dp"
+            android:visibility="gone">
+
+            <TextView
+                android:id="@+id/drawer_title"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:textColor="@color/text"
+                android:textSize="24sp" />
+
+            <TextView
+                android:id="@+id/drawer_job"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:textColor="@color/hint"
+                android:textSize="14sp" />
+
+            <TextView
+                android:id="@+id/drawer_body"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="24dp"
+                android:textColor="@color/text"
+                android:textSize="15sp" />
+
+            <ScrollView
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_marginTop="12dp"
+                android:layout_weight="1"
+                android:overScrollMode="never"
+                android:scrollbars="none">
+
+                <LinearLayout
+                    android:id="@+id/drawer_widgets"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical" />
+            </ScrollView>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal">
+
+                <Button
+                    android:id="@+id/add_widget"
+                    style="?android:attr/borderlessButtonStyle"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="@string/add_widget"
+                    android:textColor="@color/text" />
+
+                <Button
+                    android:id="@+id/undo_widget"
+                    style="?android:attr/borderlessButtonStyle"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/undo"
+                    android:textColor="@color/text" />
+
+                <Button
+                    android:id="@+id/redo_widget"
+                    style="?android:attr/borderlessButtonStyle"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/redo"
+                    android:textColor="@color/text" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/left_tabs"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_gravity="start|center_vertical"
+            android:clipChildren="false"
+            android:orientation="vertical">
+
+            <app.ownbridge.DrawerTab
+                android:id="@+id/tab_plum"
+                android:layout_width="44dp"
+                android:layout_gravity="start"
+                android:layout_height="140dp"
+                android:layout_marginBottom="6dp" />
+            <app.ownbridge.DrawerTab
+                android:id="@+id/tab_rose"
+                android:layout_width="44dp"
+                android:layout_gravity="start"
+                android:layout_height="140dp"
+                android:layout_marginBottom="6dp" />
+            <app.ownbridge.DrawerTab
+                android:id="@+id/tab_luna"
+                android:layout_width="44dp"
+                android:layout_gravity="start"
+                android:layout_height="140dp"
+                android:layout_marginBottom="6dp" />
+            <app.ownbridge.DrawerTab
+                android:id="@+id/tab_music"
+                android:layout_width="44dp"
+                android:layout_gravity="start"
+                android:layout_height="140dp"
+                android:layout_marginBottom="6dp" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/right_tabs"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_gravity="end|center_vertical"
+            android:clipChildren="false"
+            android:orientation="vertical">
+
+            <app.ownbridge.DrawerTab
+                android:id="@+id/tab_calendar"
+                android:layout_width="44dp"
+                android:layout_gravity="end"
+                android:layout_height="140dp"
+                android:layout_marginBottom="6dp" />
+            <app.ownbridge.DrawerTab
+                android:id="@+id/tab_health"
+                android:layout_width="44dp"
+                android:layout_gravity="end"
+                android:layout_height="140dp"
+                android:layout_marginBottom="6dp" />
+            <app.ownbridge.DrawerTab
+                android:id="@+id/tab_budget"
+                android:layout_width="44dp"
+                android:layout_gravity="end"
+                android:layout_height="140dp"
+                android:layout_marginBottom="6dp" />
+            <app.ownbridge.DrawerTab
+                android:id="@+id/tab_notepad"
+                android:layout_width="44dp"
+                android:layout_gravity="end"
+                android:layout_height="140dp"
+                android:layout_marginBottom="6dp" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/panel"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_gravity="bottom"
+            android:layout_margin="8dp"
+            android:background="@drawable/panel"
+            android:orientation="vertical"
+            android:padding="12dp"
+            android:visibility="gone">
+
+            <EditText
+                android:id="@+id/search"
+                android:layout_width="match_parent"
+                android:layout_height="48dp"
+                android:layout_marginBottom="10dp"
+                android:background="@drawable/search_box"
+                android:hint="@string/search_apps"
+                android:imeOptions="actionGo|flagNoExtractUi"
+                android:importantForAutofill="no"
+                android:inputType="text"
+                android:paddingHorizontal="16dp"
+                android:textColor="@color/text"
+                android:textColorHint="@color/hint"
+                android:textSize="16sp" />
+
+            <!-- Most used sits above the pinned apps, which stay nearest the thumb. -->
+            <TextView
+                android:id="@+id/most_used_title"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:paddingBottom="8dp"
+                android:textColor="@color/text"
+                android:paddingTop="8dp"
+                android:text="@string/most_used"
+                android:textSize="16sp" />
+
+            <GridView
+                android:id="@+id/most_used"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:numColumns="6"
+                android:verticalSpacing="8dp" />
+
+            <TextView
+                android:id="@+id/panel_title"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:paddingBottom="8dp"
+                android:textColor="@color/text"
+                android:textSize="16sp" />
+
+            <TextView
+                android:id="@+id/no_pins"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:paddingBottom="8dp"
+                android:textColor="@color/text"
+                android:text="@string/no_pins" />
+
+            <GridView
+                android:id="@+id/grid"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_weight="0"
+                android:numColumns="6"
+                android:verticalSpacing="8dp" />
+
+            <TextView
+                android:id="@+id/web_search"
+                android:layout_width="match_parent"
+                android:layout_height="48dp"
+                android:gravity="center_vertical"
+                android:textColor="@color/text"
+                android:textSize="16sp"
+                android:visibility="gone" />
+
+        </LinearLayout>
+    </FrameLayout>
+
+    <LinearLayout
+        android:id="@+id/bar"
+        android:layout_width="match_parent"
+        android:layout_height="80dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <ImageView android:id="@+id/bar_1" style="@style/BarPlace" />
+        <ImageView android:id="@+id/bar_2" style="@style/BarPlace" />
+        <app.ownbridge.DogHouseButton
+            android:id="@+id/app_button"
+            android:layout_width="0dp"
+            android:layout_height="74dp"
+            android:layout_weight="1"
+            android:contentDescription="@string/app_button" />
+        <ImageView android:id="@+id/bar_3" style="@style/BarPlace" />
+        <ImageView android:id="@+id/bar_4" style="@style/BarPlace" />
+    </LinearLayout>
+</LinearLayout>

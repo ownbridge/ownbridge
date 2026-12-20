@@ -1,0 +1,104 @@
+package app.ownbridge;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
+
+import org.junit.Test;
+
+import java.util.Arrays;
+import java.util.Collections;
+
+public class KeyListTest {
+    @Test
+    public void keepsOrderThroughSaveAndLoad() {
+        KeyList list = KeyList.parse("", 4);
+        list.add("b");
+        list.add("a");
+        assertEquals(Arrays.asList("b", "a"), KeyList.parse(list.format(), 4).keys());
+    }
+
+    @Test
+    public void refusesMoreThanItsLimit() {
+        KeyList list = KeyList.parse("a\nb", 2);
+        assertFalse(list.add("c"));
+        assertTrue("adding what is already there is fine", list.add("a"));
+        assertEquals(Arrays.asList("a", "b"), list.keys());
+    }
+
+    @Test
+    public void removedAppsDoNotHoldAPlace() {
+        KeyList list = KeyList.parse("gone\nb", 2);
+        list.keepOnly(Collections.singleton("b"));
+        assertTrue(list.add("c"));
+    }
+
+    @Test
+    public void aKeyCanBeMovedForwardAndTheOthersShift() {
+        KeyList list = KeyList.parse("a\nb\nc\nd", 8);
+        assertTrue(list.insertAt("d", 1));
+        assertEquals(Arrays.asList("a", "d", "b", "c"), list.keys());
+    }
+
+    @Test
+    public void aKeyCanBeMovedBackAndTheOthersShift() {
+        KeyList list = KeyList.parse("a\nb\nc\nd", 8);
+        assertTrue(list.insertAt("a", 2));
+        assertEquals(Arrays.asList("b", "c", "a", "d"), list.keys());
+    }
+
+    @Test
+    public void aNewKeyIsSlippedInAtItsPlace() {
+        KeyList list = KeyList.parse("a\nb", 8);
+        assertTrue(list.insertAt("x", 1));
+        assertEquals(Arrays.asList("a", "x", "b"), list.keys());
+    }
+
+    @Test
+    public void aPlacePastTheEndPutsTheKeyLastAndBeforeTheStartFirst() {
+        KeyList list = KeyList.parse("a\nb", 8);
+        list.insertAt("x", 99);
+        list.insertAt("y", -3);
+        assertEquals(Arrays.asList("y", "a", "b", "x"), list.keys());
+    }
+
+    @Test
+    public void aFullListRefusesANewKeyButStillMovesOneItHolds() {
+        KeyList list = KeyList.parse("a\nb", 2);
+        assertFalse(list.insertAt("x", 0));
+        assertEquals(Arrays.asList("a", "b"), list.keys());
+        assertTrue(list.insertAt("b", 0));
+        assertEquals(Arrays.asList("b", "a"), list.keys());
+    }
+
+    @Test
+    public void thePreviewOrderLeavesTheListAlone() {
+        java.util.List<String> keys = Arrays.asList("a", "b", "c");
+        assertEquals(Arrays.asList("c", "a", "b"), KeyList.order(keys, "c", 0));
+        assertEquals(Arrays.asList("a", "b", "c"), keys);
+    }
+
+    @Test
+    public void thePlaceCountsInTheShownKeysWhenAGoneAppSitsInTheStoredList() {
+        // "gone" is stored but not on screen. The finger chose the place after b.
+        KeyList list = KeyList.parse("a\ngone\nb\nc", 8);
+        assertTrue(list.insertAmong(Arrays.asList("a", "b", "c"), "x", 2));
+        assertEquals(Arrays.asList("a", "b", "x", "c", "gone"), list.keys());
+    }
+
+    @Test
+    public void pinsPastTheShownRowsFollowTheShownOnesAndAreKept() {
+        KeyList list = KeyList.parse("a\nb\nc\nlater", 8);
+        assertTrue(list.insertAmong(Arrays.asList("a", "b", "c"), "c", 0));
+        assertEquals(Arrays.asList("c", "a", "b", "later"), list.keys());
+    }
+
+    @Test
+    public void insertingAmongRefusesWhatWouldNotFitAndChangesNothing() {
+        KeyList list = KeyList.parse("a\nb", 2);
+        assertFalse(list.insertAmong(Arrays.asList("a", "b"), "x", 0));
+        assertEquals(Arrays.asList("a", "b"), list.keys());
+        assertTrue(list.insertAmong(Arrays.asList("a", "b"), "b", 0));
+        assertEquals(Arrays.asList("b", "a"), list.keys());
+    }
+}

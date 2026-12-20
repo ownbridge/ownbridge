@@ -1,0 +1,40 @@
+# Contributing to Ownbridge
+
+Thank you for helping. Ownbridge is a small project that wants a few good collaborators.
+
+## Sign off every commit (DCO)
+
+Every commit must carry a sign-off line, which you add with `git commit -s`:
+
+    Signed-off-by: Your Name <you@example.com>
+
+The line means you agree to the Developer Certificate of Origin 1.1 (https://developercertificate.org):
+in short, that you wrote the change or have the right to submit it under the project's licence.
+There is nothing else to sign. Contributions are licensed under Apache 2.0, the same as the rest of the code.
+
+## Before you start
+
+- **Your employer:** if your employer might own what you write (many contracts say so), get their written OK first.
+- **Your work only:** contribute your own work, or work under a compatible licence, and keep its notices.
+- **Big changes:** open an issue first, so we can agree the shape before you spend the time.
+
+## Code standard
+
+- Write so an experienced human coder can follow it. Plain names, short methods, comments that say why.
+- Small pull requests, one job each.
+- Tests for anything that touches storage, permissions or the network.
+- No new permission without saying why in the pull request. `permissions.txt` lists the ones the app holds,
+  and the build fails if the manifest asks for anything else.
+
+## Builds
+
+Pull request builds are signed with a throwaway key and cannot install over the official app.
+Only the project's signing job, on `main` or a release tag and after the maintainer approves it, uses the real key.
+
+## Security
+
+Do not report vulnerabilities in public issues. See [SECURITY.md](SECURITY.md).
+
+## Names
+
+See [NOTICE](NOTICE) on the Ownbridge name.

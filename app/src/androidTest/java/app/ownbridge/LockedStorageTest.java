@@ -1,0 +1,187 @@
+package app.ownbridge;
+
+import static org.junit.Assert.assertArrayEquals;
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.fail;
+
+import android.app.KeyguardManager;
+import android.content.Context;
+import android.os.SystemClock;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.TextView;
+
+import androidx.test.core.app.ActivityScenario;
+import androidx.test.ext.junit.runners.AndroidJUnit4;
+import androidx.test.platform.app.InstrumentationRegistry;
+
+import org.junit.After;
+import org.junit.Before;
+import org.junit.Test;
+import org.junit.runner.RunWith;
+
+import java.io.File;
+import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
+import java.util.List;
+
+import javax.crypto.SecretKey;
+
+/**
+ * Runs on a virtual phone: the working store on the phone's real key store, the private store as
+ * far as a phone with no fingerprint can take it, and the Storage page.
+ *
+ * Not covered, and cannot be here: unlocking the private store. That needs a person's fingerprint
+ * or screen lock at the prompt. The Pixel test covers it.
+ */
+@RunWith(AndroidJUnit4.class)
+public class LockedStorageTest {
+    private static final String TEST_NAME = "working-test";
+    private static final String PRIVATE_TEST_NAME = "private-test";
+
+    private final Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
+    private WorkingStore store;
+
+    @Before
+    public void startClean() throws Exception {
+        store = new WorkingStore(context, TEST_NAME);
+        store.erase();
+        new PrivateStore(context, PRIVATE_TEST_NAME).erase();
+    }
+
+    @After
+    public void endClean() throws Exception {
+        store.erase();
+        new PrivateStore(context, PRIVATE_TEST_NAME).erase();
+    }
+
+    private static byte[] bytes(String text) {
+        return text.getBytes(StandardCharsets.UTF_8);
+    }
+
+    @Test
+    public void aRecordIsKeptOnTheRealKeyStore() throws Exception {
+        store.records().put("mail", bytes("app password"));
+        assertArrayEquals(bytes("app password"), store.records().get("mail"));
+    }
+
+    @Test
+    public void aRecordSurvivesTheAppStartingAgain() throws Exception {
+        store.records().put("mail", bytes("app password"));
+        // A new object over the same folder and key is what a restart looks like.
+        WorkingStore restarted = new WorkingStore(context, TEST_NAME);
+        assertArrayEquals(bytes("app password"), restarted.records().get("mail"));
+    }
+
+    @Test
+    public void theHardwareKeyCannotBeReadOut() throws Exception {
+        store.records();
+        SecretKey key = LockedKeys.find(store.keyAlias());
+        assertNotNull(key);
+        assertNull("the key must not give up its bytes", key.getEncoded());
+    }
+
+    @Test
+    public void theStoreSaysWhereItsKeyLives() throws Exception {
+        List<String> known = Arrays.asList("StrongBox", "secure hardware", "software");
+        String where = store.whereTheKeyLives();
+        assertTrue("unexpected: " + where, known.contains(where));
+    }
+
+    @Test
+    public void aLostHardwareKeyIsReportedAndNotHidden() throws Exception {
+        store.records().put("mail", bytes("app password"));
+        LockedKeys.delete(store.keyAlias());
+        WorkingStore restarted = new WorkingStore(context, TEST_NAME);
+        try {
+            restarted.records();
+            fail("a store whose key is gone must not open");
+        } catch (StoreException expected) {
+            assertTrue(expected.getMessage(), expected.getMessage().contains("key"));
+        }
+    }
+
+    @Test
+    public void eraseLeavesNothingBehind() throws Exception {
+        store.records().put("mail", bytes("app password"));
+        store.erase();
+        assertFalse(LockedKeys.exists(store.keyAlias()));
+        assertNull(new WorkingStore(context, TEST_NAME).records().get("mail"));
+    }
+
+    @Test
+    public void thePrivateStoreIsOffOrNeedsAScreenLock() {
+        boolean secure = context.getSystemService(KeyguardManager.class).isDeviceSecure();
+        PrivateStore.State expected = secure
+                ? PrivateStore.State.OFF : PrivateStore.State.NEEDS_SCREEN_LOCK;
+        assertEquals(expected, new PrivateStore(context, PRIVATE_TEST_NAME).state());
+    }
+
+    @Test
+    public void aPrivateStoreWhoseKeyIsGoneIsBrokenNotLocked() throws Exception {
+        File folder = new File(context.getFilesDir(), "locked/" + PRIVATE_TEST_NAME);
+        KeyEnvelope.writeWhole(new File(folder, "data.key"),
+                KeyEnvelope.pack(new byte[KeyEnvelope.NONCE_BYTES], new byte[48]));
+        assertEquals(PrivateStore.State.BROKEN,
+                new PrivateStore(context, PRIVATE_TEST_NAME).state());
+    }
+
+    @Test
+    public void thePrivateStoreGivesNothingUntilItIsOpened() throws Exception {
+        Records records = new PrivateStore(context, PRIVATE_TEST_NAME).records();
+        try {
+            records.get("mail");
+            fail("a store nobody has opened must refuse");
+        } catch (StoreException expected) {
+            assertEquals(TimedRecords.LOCKED, expected.getMessage());
+        }
+        try {
+            records.put("mail", bytes("app password"));
+            fail("a store nobody has opened must refuse a write too");
+        } catch (StoreException expected) {
+            assertEquals(TimedRecords.LOCKED, expected.getMessage());
+        }
+    }
+
+    @Test
+    public void theStoragePageShowsBothStores() throws Exception {
+        try (ActivityScenario<StorageActivity> page =
+                ActivityScenario.launch(StorageActivity.class)) {
+            boolean[] found = new boolean[1];
+            long end = SystemClock.uptimeMillis() + 10_000;
+            while (!found[0] && SystemClock.uptimeMillis() < end) {
+                page.onActivity(activity -> {
+                    String text = allText(activity.findViewById(R.id.storage_content));
+                    found[0] = text.contains(activity.getString(R.string.section_storage_working))
+                            && text.contains(activity.getString(R.string.section_storage_private))
+                            && text.contains(activity.getString(R.string.storage_erase))
+                            && text.contains("Records: ");
+                });
+                if (!found[0]) {
+                    SystemClock.sleep(50);
+                }
+            }
+            assertTrue("the page never showed both stores", found[0]);
+        } finally {
+            LockedStorage.working(context).erase();
+        }
+    }
+
+    private static String allText(View view) {
+        StringBuilder text = new StringBuilder();
+        if (view instanceof TextView) {
+            text.append(((TextView) view).getText()).append('\n');
+        }
+        if (view instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) view;
+            for (int i = 0; i < group.getChildCount(); i++) {
+                text.append(allText(group.getChildAt(i)));
+            }
+        }
+        return text.toString();
+    }
+}

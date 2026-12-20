@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="panel">#F2F4F2EE</color>
+    <color name="text">#FF202022</color>
+    <color name="search">#14000000</color>
+    <color name="hint">#FF6B6B70</color>
+    <color name="button">#F22B2B2E</color>
+    <color name="ring">#FFFF9DAA</color>
+    <color name="ring_edge">#B3000000</color>
+    <color name="tab_face">#FFD3D1CD</color>
+    <color name="tab_edge">#FF8C8A86</color>
+    <color name="tab_line">#FFAEACA8</color>
+    <color name="tab_plate">#FFF4F2EE</color>
+</resources>

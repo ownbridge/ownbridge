@@ -1,0 +1,59 @@
+# Ownbridge
+
+An Android home screen that you own, with an AI assistant at the hub and a guard between you and the outside world.
+
+Your data stays on your phone. You choose which AI it talks to, and you can switch.
+
+**Status: early alpha, for developers and testers.** It is the maintainer's daily home screen, but it has not had an independent security review, and the AI parts are not built yet. Do not trust it with anything important.
+
+## Open pledge
+
+We intend the core of official Ownbridge to stay open source. If that ever changes, every version already released stays open under Apache 2.0.
+
+## What works today
+
+- A launcher: desktop grid with widgets and app icons, drag and drop, pinned and most used apps, a bottom bar, search.
+- Side tabs that open drawers of widgets, each with its own undo history.
+- Settings for look, sizes, dark and light.
+- Locked storage (below), built and tested, but nothing is stored in it yet.
+
+## Coming next
+
+The Guard (reads incoming mail and messages, flags scams), the assistant, and a wall that keeps text from outside away from anything that can act. Plans are kept outside this repository for now.
+
+## Trying it
+
+Android 12 or later. Official builds come from the Actions tab: open the latest run on `main` with a green tick and download the `ownbridge` file under Artifacts (you need a GitHub account). Unzip it and install the `.apk`. Your phone will ask you to allow installs from that source.
+
+To build it yourself: Android SDK 35 and Gradle, then `gradle assembleDebug`. A build on your own computer is signed with Android's debug key.
+
+## Known limits
+
+- No independent security review yet. If you know Android security and want to help, please get in touch.
+- Tested on one phone (a Pixel). Other phones and screen sizes are untested.
+- Removing your screen lock destroys the private store's key for good (Android's rule).
+- The private store has never been opened by an automatic test, only by hand.
+
+## How it is made
+
+One maintainer, Ben Sanchez, with much of the code written with Claude (an AI from Anthropic) and reviewed, tested and run daily by the maintainer. Every change goes through a pull request, plain Java tests and tests on a virtual phone.
+
+## Licence and contributing
+
+Apache 2.0, see [LICENSE](LICENSE) and [NOTICE](NOTICE). The name is not licensed. To contribute, see [CONTRIBUTING.md](CONTRIBUTING.md) (sign off your commits). Security problems: [SECURITY.md](SECURITY.md).
+
+## Locked storage (build 4)
+
+Two stores of encrypted records, both in `app/src/main/java/app/ownbridge`:
+
+- **Working store** (`WorkingStore`): opens by itself, so the Guard can work while the phone is locked.
+- **Private store** (`PrivateStore`): opens only for the owner (fingerprint, face or screen lock), each time, and forgets its key after a minute. Its records come only through `TimedRecords`, which holds no key and checks the minute on every call, so nothing that keeps a reference can read or write after the minute is up.
+
+How it fits together: `RecordFiles` encrypts one file per record (AES-256-GCM, plain Java, tested on a computer). Each store has a random data key, kept in `data.key` wrapped by an Android Keystore key (`LockedKeys`). Wrapping a random data key, not using the Keystore key on records directly, is what lets recovery words be added later without touching a record. `LockedStorage` is the way in. Nothing is stored there yet. The Storage page in settings (`StorageActivity`) tests both stores and erases them.
+
+## Builds and signing
+
+- **Test build** (`app.apk`, debuggable): made on every push, used by the phone tests and for trying a pull request. Signed with a throwaway key made by the workflow, so it cannot install over the real app.
+- **Release build** (not debuggable): the app that goes on a real phone. Gradle builds it unsigned. The `sign` job in `.github/workflows/build.yml` signs the finished file with the permanent key. It runs only on a push to `main` or to a tag starting with `v`, only after the checks and the phone tests pass, and only after the owner approves it in GitHub (environment `release`). The permanent key is stored only as secrets of that environment. No code from the repository runs while it is present.
+- Every GitHub action in the workflow is pinned to an exact commit, with its version in a comment.
+- Nothing of the app is copied by Android's cloud backup or phone-to-phone transfer (`allowBackup="false"` and `res/xml/data_extraction_rules.xml`).

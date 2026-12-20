@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A plus in a circle, drawn grey and faint: the mark of a pinned place with nothing in it. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp" android:height="48dp"
+    android:viewportWidth="48" android:viewportHeight="48">
+    <path android:strokeColor="#FF6B6B70" android:strokeWidth="2.5" android:fillColor="#00000000"
+        android:pathData="M24,6a18,18 0,1 1,0 36a18,18 0,1 1,0 -36z" />
+    <path android:strokeColor="#FF6B6B70" android:strokeWidth="2.5" android:strokeLineCap="round"
+        android:pathData="M24,15V33M15,24H33" />
+</vector>

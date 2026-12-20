@@ -1,0 +1,63 @@
+plugins { id 'com.android.application' }
+
+// GitHub passes these in. The defaults are for a build on someone's own computer.
+def buildNumber = (findProperty('buildNumber') ?: '1') as int
+def signingFile = System.getenv('OWNBRIDGE_SIGNING_FILE')
+
+android {
+    namespace 'app.ownbridge'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'app.ownbridge'
+        minSdk 31
+        targetSdk 35
+        versionCode buildNumber
+        versionName "0.3.${buildNumber}"
+        testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
+    }
+    // Two kinds of build, two keys (security review, A2 and A3):
+    //
+    // - debug: debuggable, for the tests and for trying a pull request. It is signed with a
+    //   throwaway key (OWNBRIDGE_SIGNING_FILE, made by the workflow), never the permanent one. A
+    //   debuggable app lets anyone with a USB cable and the unlocked phone read its files and memory.
+    // - release: not debuggable. This is the app that goes on a real phone. Gradle does NOT sign it
+    //   and never sees the permanent key: the workflow signs the finished file in a separate step
+    //   that only runs on main or a release tag, after Ben approves it in GitHub.
+    //
+    // A build on someone's own computer without OWNBRIDGE_SIGNING_FILE gets Android's own debug key.
+    if (signingFile) {
+        signingConfigs {
+            throwaway {
+                storeFile file(signingFile)
+                storeType 'PKCS12'
+                storePassword System.getenv('OWNBRIDGE_SIGNING_PASSWORD')
+                keyAlias 'ownbridge'
+                keyPassword System.getenv('OWNBRIDGE_SIGNING_PASSWORD')
+            }
+        }
+    }
+    buildTypes {
+        debug {
+            if (signingFile) {
+                signingConfig signingConfigs.throwaway
+            }
+        }
+        release {
+            debuggable false
+            // No shrinking or renaming. The app has no outside libraries, so there is little to
+            // shrink, and a shrinker can break code that looks things up by name.
+            minifyEnabled false
+        }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+// The app itself uses no outside libraries. These only run the tests.
+dependencies {
+    testImplementation 'junit:junit:4.13.2'                       // EPL 1.0
+    androidTestImplementation 'androidx.test:runner:1.6.2'        // Apache 2.0
+    androidTestImplementation 'androidx.test.ext:junit:1.2.1'     // Apache 2.0
+}
