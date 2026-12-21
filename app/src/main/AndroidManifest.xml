@@ -9,7 +9,7 @@
     <!-- Lets the long press menu on an app offer Uninstall. Android still asks the owner to confirm. A normal permission, no question asked. -->
     <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
 
-    <!-- Lets Ownbridge ask for your fingerprint, face or screen lock before it opens the private store. A normal permission, no question asked. -->
+    <!-- Lets OwnBridge ask for your fingerprint, face or screen lock before it opens the private store. A normal permission, no question asked. -->
     <uses-permission android:name="android.permission.USE_BIOMETRIC" />
 
     <!-- Lets a launcher see the other apps, and find the phone, messages, browser and camera apps. -->

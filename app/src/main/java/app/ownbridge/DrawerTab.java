@@ -26,7 +26,7 @@ public class DrawerTab extends View {
     private final Path shape = new Path();
     private final float dp;
     private String label = "";
-    /** Whether a swipe starting here belongs to Ownbridge and not to Android's back gesture. */
+    /** Whether a swipe starting here belongs to OwnBridge and not to Android's back gesture. */
     private boolean keepFromBack;
     /** A tab on the right edge is the left one drawn the other way round. */
     private boolean onRight;

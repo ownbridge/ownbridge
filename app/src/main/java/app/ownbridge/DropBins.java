@@ -22,7 +22,7 @@ final class DropBins {
     private static final int MARGIN_DP = 4;
     /** The uninstall bin is a small round icon, so it stays out of the way of the lists and the bar. */
     private static final int CORNER_DP = 56;
-    /** Space round the dog bowl inside the round bin. */
+    /** Space round the bin drawing inside the round bin. */
     private static final int CORNER_PAD_DP = 13;
     private static final int TOP_COLOUR = 0xDD3A3350;
     private static final int TOP_LIT = 0xFFB07A8C;
@@ -54,7 +54,7 @@ final class DropBins {
         paint(top, TOP_COLOUR, false);
         if (withUninstall) {
             bottom = new ImageView(home);
-            bottom.setImageResource(R.drawable.ic_dog_bowl);
+            bottom.setImageResource(R.drawable.ic_bin);
             bottom.setScaleType(ImageView.ScaleType.FIT_CENTER);
             int pad = Math.round(CORNER_PAD_DP * dp);
             bottom.setPadding(pad, pad, pad, pad);

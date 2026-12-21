@@ -94,10 +94,10 @@ public class HomeTest {
     public void tabOpensItsDrawerAndBackShutsIt() {
         try (ActivityScenario<HomeActivity> home = ActivityScenario.launch(HomeActivity.class)) {
             home.onActivity(activity -> {
-                activity.findViewById(R.id.tab_rose).performClick();
+                activity.findViewById(R.id.tab_librarian).performClick();
                 assertEquals(View.VISIBLE, activity.findViewById(R.id.drawer).getVisibility());
                 TextView title = activity.findViewById(R.id.drawer_title);
-                assertEquals("Rose", title.getText().toString());
+                assertEquals("Librarian", title.getText().toString());
                 activity.onBackPressed();
                 assertEquals(View.GONE, activity.findViewById(R.id.drawer).getVisibility());
             });
@@ -108,7 +108,7 @@ public class HomeTest {
     public void openingTheAppsShutsTheDrawer() {
         try (ActivityScenario<HomeActivity> home = ActivityScenario.launch(HomeActivity.class)) {
             home.onActivity(activity -> {
-                activity.findViewById(R.id.tab_plum).performClick();
+                activity.findViewById(R.id.tab_assistant).performClick();
                 activity.findViewById(R.id.app_button).performClick();
                 assertEquals(View.GONE, activity.findViewById(R.id.drawer).getVisibility());
                 assertEquals(View.GONE, activity.findViewById(R.id.left_tabs).getVisibility());
@@ -230,21 +230,21 @@ public class HomeTest {
     @Test
     public void shutTabsLeaveASliverToTapWhileADrawerIsOut() {
         try (ActivityScenario<HomeActivity> home = ActivityScenario.launch(HomeActivity.class)) {
-            home.onActivity(activity -> activity.findViewById(R.id.tab_rose).performClick());
+            home.onActivity(activity -> activity.findViewById(R.id.tab_librarian).performClick());
             // Let the tabs finish sliding.
-            Waits.settled(home, activity -> activity.findViewById(R.id.tab_plum).getTranslationX()
-                    + "/" + activity.findViewById(R.id.tab_rose).getTranslationX());
+            Waits.settled(home, activity -> activity.findViewById(R.id.tab_assistant).getTranslationX()
+                    + "/" + activity.findViewById(R.id.tab_librarian).getTranslationX());
             home.onActivity(activity -> {
-                View plum = activity.findViewById(R.id.tab_plum);
-                assertTrue("a shut tab stays on screen", plum.getVisibility() == View.VISIBLE);
-                assertTrue("a shut tab is pushed toward its edge", plum.getTranslationX() < 0);
+                View assistant = activity.findViewById(R.id.tab_assistant);
+                assertTrue("a shut tab stays on screen", assistant.getVisibility() == View.VISIBLE);
+                assertTrue("a shut tab is pushed toward its edge", assistant.getTranslationX() < 0);
                 // A tap on the sliver swaps drawers.
-                plum.performClick();
+                assistant.performClick();
             });
             Waits.within(home, 5000, activity ->
-                    activity.findViewById(R.id.tab_plum).getTranslationX() > 0);
+                    activity.findViewById(R.id.tab_assistant).getTranslationX() > 0);
             home.onActivity(activity -> assertTrue("the tapped tab is out now",
-                    activity.findViewById(R.id.tab_plum).getTranslationX() > 0));
+                    activity.findViewById(R.id.tab_assistant).getTranslationX() > 0));
         }
     }
 }

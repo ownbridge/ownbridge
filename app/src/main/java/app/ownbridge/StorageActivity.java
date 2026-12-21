@@ -22,7 +22,7 @@ import java.util.concurrent.Executors;
  * The Storage page, opened from settings: what state the two locked stores are in, a test of each
  * that writes a record, reads it back and removes it, and a way to erase both and start again.
  *
- * Nothing in Ownbridge keeps anything in the stores yet. This page is how the owner can see they
+ * Nothing in OwnBridge keeps anything in the stores yet. This page is how the owner can see they
  * work, before the Guard and email rely on them.
  */
 public final class StorageActivity extends LookedActivity {

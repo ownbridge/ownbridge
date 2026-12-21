@@ -14,7 +14,7 @@ public class LayoutHistoryTest {
     private static WidgetLayout withWidgets(int... ids) {
         WidgetLayout layout = WidgetLayout.empty();
         for (int id : ids) {
-            layout = layout.with(new WidgetLayout.Placement(id, "PLUM", 120));
+            layout = layout.with(new WidgetLayout.Placement(id, "ASSISTANT", 120));
         }
         return layout;
     }
@@ -113,7 +113,7 @@ public class LayoutHistoryTest {
 
     @Test
     public void aSavedPlaceBeyondTheTrailIsBroughtBackInside() {
-        LayoutHistory history = LayoutHistory.parse("at=99\nStart\t\nAdded\t1,PLUM,80");
+        LayoutHistory history = LayoutHistory.parse("at=99\nStart\t\nAdded\t1,ASSISTANT,80");
         assertEquals(1, history.position());
     }
 
@@ -139,7 +139,7 @@ public class LayoutHistoryTest {
 
     @Test
     public void aHistoryCanStartFromAnExistingLayout() {
-        WidgetLayout layout = WidgetLayout.empty().with(new WidgetLayout.Placement(7, "LUNA", 160));
+        WidgetLayout layout = WidgetLayout.empty().with(new WidgetLayout.Placement(7, "GUARDIAN", 160));
         LayoutHistory history = LayoutHistory.startingWith(layout);
         assertEquals(layout.format(), history.current().format());
         assertFalse("nothing to undo before anything is done", history.canUndo());
@@ -148,7 +148,7 @@ public class LayoutHistoryTest {
 
     @Test
     public void aLabelThatLooksLikeThePositionLineSurvivesSaving() {
-        WidgetLayout one = WidgetLayout.empty().with(new WidgetLayout.Placement(1, "LUNA", 160));
+        WidgetLayout one = WidgetLayout.empty().with(new WidgetLayout.Placement(1, "GUARDIAN", 160));
         LayoutHistory history = LayoutHistory.start();
         history.commit("at=Clock", one);
         LayoutHistory again = LayoutHistory.parse(history.format());

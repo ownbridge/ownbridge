@@ -57,7 +57,7 @@ final class KeyEnvelope {
 
     private static void check(byte[] blob) throws StoreException {
         if (blob.length <= 1 + NONCE_BYTES || blob[0] != VERSION) {
-            throw new StoreException("The key file is damaged or from a newer Ownbridge");
+            throw new StoreException("The key file is damaged or from a newer OwnBridge");
         }
     }
 

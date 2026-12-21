@@ -1,6 +1,6 @@
 # Security
 
-Ownbridge holds private things (messages, mail, keys), so security reports matter more than anything else here.
+OwnBridge holds private things (messages, mail, keys), so security reports matter more than anything else here.
 
 ## Reporting a problem
 
@@ -15,4 +15,4 @@ The app's code in this repository, its build and signing workflow, and the offic
 
 ## Current state
 
-Ownbridge is an early alpha. It has not had an independent security review yet. Known limits are listed in the README.
+OwnBridge is an early alpha. It has not had an independent security review yet. Known limits are listed in the README.

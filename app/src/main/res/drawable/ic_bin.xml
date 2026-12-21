@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Our own drawing, in the app button's style: a waste bin with a lid and three slots. Used for the uninstall bin. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="32dp" android:height="32dp"
+    android:viewportWidth="32" android:viewportHeight="32">
+    <path android:fillColor="#FFECEAE6"
+        android:pathData="M12,4.5H20V7.5H12z M4.5,8.5H27.5V11.5H4.5z" />
+    <path android:fillColor="#FFECEAE6" android:fillType="evenOdd"
+        android:pathData="M7,13H25L23.8,27A2.2,2.2 0 0 1 21.6,29H10.4A2.2,2.2 0 0 1 8.2,27z M12.2,16H13.9V26H12.2z M15.15,16H16.85V26H15.15z M18.1,16H19.8V26H18.1z" />
+</vector>

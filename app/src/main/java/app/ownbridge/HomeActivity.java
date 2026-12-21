@@ -59,7 +59,10 @@ public class HomeActivity extends LookedActivity {
     private List<AppEntry> apps = new ArrayList<>();
     private Panel panel = Panel.CLOSED;
     /** The dark or light choice this screen was made with. A change in settings remakes it. */
+    /** The look this screen was drawn in: dark, light or follow the phone (never "by time of day"). */
     private int shownTheme;
+    /** Redraws the screen when the time of day changes the look. */
+    private final Runnable lookChanged = this::recreate;
 
     /** Installing, removing or updating any app reloads the list. */
     private final LauncherApps.Callback appsChanged = new LauncherApps.Callback() {
@@ -97,7 +100,7 @@ public class HomeActivity extends LookedActivity {
         store = new PinStore(this);
 
         look = new LookStore(this);
-        shownTheme = look.theme();
+        shownTheme = look.lookNow();
         search = findViewById(R.id.search);
         showVersion();
         DesktopGrid desktopGrid = findViewById(R.id.desktop_grid);
@@ -164,15 +167,37 @@ public class HomeActivity extends LookedActivity {
     @Override
     protected void onResume() {
         super.onResume();
-        if (look.theme() != shownTheme) {
-            recreate(); // Dark or light was changed in settings.
+        if (look.lookNow() != shownTheme) {
+            recreate(); // Dark or light was changed in settings, or the time of day changed it.
             return;
         }
+        scheduleLookChange();
         desk.adoptArrived();
         redraw(); // Settings may have changed the icons, the rows or the menus.
         RoleManager roles = getSystemService(RoleManager.class);
         findViewById(R.id.make_default).setVisibility(
                 roles.isRoleHeld(RoleManager.ROLE_HOME) ? View.GONE : View.VISIBLE);
+    }
+
+    /** With "By time of day" chosen, redraws at the minute day or night starts, if the screen is still on. */
+    private void scheduleLookChange() {
+        main.removeCallbacks(lookChanged);
+        if (look.theme() != LookStore.BY_TIME) {
+            return;
+        }
+        int now = LookStore.minuteOfDayNow();
+        int minutes = DayNight.minutesUntilChange(now, look.dayStarts(), look.nightStarts());
+        if (minutes > 0) {
+            // Counted from the start of this minute, so a second into it leaves a second less.
+            long intoMinute = java.util.Calendar.getInstance().get(java.util.Calendar.SECOND) * 1000L;
+            main.postDelayed(lookChanged, minutes * 60_000L - intoMinute + 500);
+        }
+    }
+
+    @Override
+    protected void onPause() {
+        main.removeCallbacks(lookChanged);
+        super.onPause();
     }
 
     @Override
@@ -522,7 +547,7 @@ public class HomeActivity extends LookedActivity {
         }
         drawers.showTabs(!open);
         showDesktop();
-        DogHouseButton button = findViewById(R.id.app_button);
+        AppButton button = findViewById(R.id.app_button);
         button.showRing(panel == Panel.CLOSED ? 0 : panel == Panel.PINNED ? 180 : 360);
         if (!open) {
             return;

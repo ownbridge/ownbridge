@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Runs on GitHub's virtual phone: the tests, then Ownbridge as the home screen.
+# Runs on GitHub's virtual phone: the tests, then OwnBridge as the home screen.
 set -euo pipefail
 APP=app.ownbridge
 
@@ -81,11 +81,11 @@ adb shell input keyevent KEYCODE_HOME
 sleep 20
 mkdir -p screens
 adb exec-out screencap -p > screens/1-home.png
-# Press Plum's tab, the top left one, then back.
+# Press the Assistant tab, the top left one, then back.
 adb shell uiautomator dump /sdcard/ui.xml
 read -r tx ty < <(adb shell cat /sdcard/ui.xml | python3 -c '
 import re, sys
-b = re.search(r"resource-id=\"app.ownbridge:id/tab_plum\"[^>]*bounds=\"\[(\d+),(\d+)\]\[(\d+),(\d+)\]\"", sys.stdin.read())
+b = re.search(r"resource-id=\"app.ownbridge:id/tab_assistant\"[^>]*bounds=\"\[(\d+),(\d+)\]\[(\d+),(\d+)\]\"", sys.stdin.read())
 l, t, r, d = map(int, b.groups())
 print((l + r) // 2, (t + d) // 2)')
 adb shell input tap "$tx" "$ty"; sleep 2; adb exec-out screencap -p > screens/1b-drawer.png

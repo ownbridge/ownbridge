@@ -173,7 +173,7 @@ final class RecordFiles implements Records {
     private Record open(File file) throws StoreException {
         byte[] bytes = KeyEnvelope.readWhole(file);
         if (bytes.length <= 1 + NONCE_BYTES || bytes[0] != VERSION) {
-            throw new StoreException("A record is damaged or from a newer Ownbridge");
+            throw new StoreException("A record is damaged or from a newer OwnBridge");
         }
         byte[] plain = null;
         try {

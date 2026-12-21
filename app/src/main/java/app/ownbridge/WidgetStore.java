@@ -19,15 +19,38 @@ final class WidgetStore {
 
     /** Whether this place has been saved before. */
     boolean hasHistory(String place) {
-        return saved.contains(HISTORY + place);
+        String old = oldKey(place);
+        return saved.contains(HISTORY + place) || (old != null && saved.contains(old));
     }
 
+    /**
+     * A drawer renamed since its history was saved still finds it under the old key. The widgets
+     * inside are read under their new names by {@link WidgetLayout#parse}.
+     */
     LayoutHistory history(String place) {
-        return LayoutHistory.parse(saved.getString(HISTORY + place, ""));
+        String text = saved.getString(HISTORY + place, null);
+        String old = oldKey(place);
+        if (text == null && old != null) {
+            text = saved.getString(old, null);
+        }
+        return LayoutHistory.parse(text == null ? "" : text);
     }
 
+    /** Saves under the current name and lets go of the old key, so nothing stale is left behind. */
     void saveHistory(String place, LayoutHistory history) {
-        saved.edit().putString(HISTORY + place, history.format()).apply();
+        SharedPreferences.Editor edit = saved.edit();
+        String old = oldKey(place);
+        if (old != null) {
+            // Removed first: in one editor the last call for a key wins, and the new key is never this one.
+            edit.remove(old);
+        }
+        edit.putString(HISTORY + place, history.format()).apply();
+    }
+
+    /** The key an older build used for this place, or null if the place was never renamed. */
+    private static String oldKey(String place) {
+        String old = DrawerIds.oldName(place);
+        return old == null ? null : HISTORY + old;
     }
 
     /** The shared history of the first widget builds, or null once it has been split up. */
