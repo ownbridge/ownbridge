@@ -46,7 +46,7 @@ public class WidgetsTest {
     public void drawerOffersToAddAWidgetAndNothingIsToUndoAtFirst() {
         try (ActivityScenario<HomeActivity> home = ActivityScenario.launch(HomeActivity.class)) {
             home.onActivity(activity -> {
-                activity.findViewById(R.id.tab_luna).performClick();
+                activity.findViewById(R.id.tab_guardian).performClick();
                 assertEquals(View.VISIBLE, activity.findViewById(R.id.add_widget).getVisibility());
                 assertFalse(activity.findViewById(R.id.undo_widget).isEnabled());
                 assertFalse(activity.findViewById(R.id.redo_widget).isEnabled());
@@ -69,21 +69,21 @@ public class WidgetsTest {
         try (ActivityScenario<HomeActivity> home = ActivityScenario.launch(HomeActivity.class)) {
             AtomicBoolean added = new AtomicBoolean();
             home.onActivity(activity -> {
-                activity.widgetDesk().add(simple, "LUNA");
-                added.set(activity.widgetDesk().canUndo("LUNA"));
+                activity.widgetDesk().add(simple, "GUARDIAN");
+                added.set(activity.widgetDesk().canUndo("GUARDIAN"));
             });
             assertTrue("the widget was not added", added.get());
             AtomicBoolean elsewhere = new AtomicBoolean(true);
             home.onActivity(activity -> {
                 // Each tab has its own history, so no other place can undo this one.
-                elsewhere.set(activity.widgetDesk().canUndo("ROSE")
+                elsewhere.set(activity.widgetDesk().canUndo("LIBRARIAN")
                         || activity.widgetDesk().canUndo(WidgetLayout.DESKTOP));
             });
             assertFalse("undo in one tab reached another", elsewhere.get());
 
             AtomicInteger shown = new AtomicInteger();
             home.onActivity(activity -> {
-                activity.findViewById(R.id.tab_luna).performClick();
+                activity.findViewById(R.id.tab_guardian).performClick();
                 shown.set(((LinearLayout) activity.findViewById(R.id.drawer_widgets)).getChildCount());
                 assertTrue(activity.findViewById(R.id.undo_widget).isEnabled());
                 assertEquals(View.GONE, activity.findViewById(R.id.drawer_body).getVisibility());

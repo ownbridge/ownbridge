@@ -6,7 +6,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Ranks the apps opened from Ownbridge, so it needs no permission. Each opening adds one point, and
+ * Ranks the apps opened from OwnBridge, so it needs no permission. Each opening adds one point, and
  * points halve every week, so both how often and how lately count. Plain Java, tested on a computer.
  */
 final class Usage {

@@ -38,7 +38,7 @@ import java.util.function.IntSupplier;
 import java.util.function.Supplier;
 
 /**
- * What a long press on an app offers, in two boxes side by side: the app's own shortcuts (only while Ownbridge is the home screen,
+ * What a long press on an app offers, in two boxes side by side: the app's own shortcuts (only while OwnBridge is the home screen,
  * as Android only shows them to that), pin, bottom bar, the desktop, rename, hide, a link to its
  * page in the Play Store, uninstall and app info. The owner can switch off hide, the Play Store link
  * and uninstall.
@@ -99,7 +99,7 @@ final class AppMenu {
 
     /**
      * Opens the menu and hands it back, so a caller can close it again. The menu is two boxes side
-     * by side: the app's own shortcuts (when there are any) and the things Ownbridge does with the
+     * by side: the app's own shortcuts (when there are any) and the things OwnBridge does with the
      * app. The shortcuts box is a different shade of the menu's own colour.
      */
     PopupWindow show(View anchor, AppEntry app) {
@@ -285,7 +285,7 @@ final class AppMenu {
 
     /**
      * The app's own shortcuts (a new message, a new tab, ...), best ranked first. Android only
-     * hands them to the home screen, so this is empty until Ownbridge is the default home. Reading
+     * hands them to the home screen, so this is empty until OwnBridge is the default home. Reading
      * them must never stop the menu opening, so any refusal gives an empty list.
      */
     private List<ShortcutInfo> shortcutsOf(AppEntry app) {

@@ -78,7 +78,7 @@ public final class SettingsActivity extends LookedActivity {
         int scrolledTo = scroll.getScrollY();
         content.removeAllViews();
         content.addView(rows.title(R.string.ownbridge_settings));
-        addAskPlum();
+        addAskAssistant();
         addLook();
         addDesktop();
         addDrawer();
@@ -90,8 +90,8 @@ public final class SettingsActivity extends LookedActivity {
 
     // ---- Sections ------------------------------------------------------------------------
 
-    private void addAskPlum() {
-        content.addView(rows.header(R.string.section_ask_plum));
+    private void addAskAssistant() {
+        content.addView(rows.header(R.string.section_ask_assistant));
         content.addView(rows.comingLater(R.string.ai_provider, R.string.ai_provider_summary));
         content.addView(rows.comingLater(R.string.ai_themes, R.string.ai_themes_summary));
         content.addView(rows.comingLater(R.string.privacy, R.string.privacy_summary));
@@ -102,12 +102,18 @@ public final class SettingsActivity extends LookedActivity {
     private void addLook() {
         content.addView(rows.header(R.string.section_look));
         String[] themes = {getString(R.string.dark), getString(R.string.light),
-                getString(R.string.follow_phone)};
+                getString(R.string.follow_phone), getString(R.string.by_time_of_day)};
         content.addView(rows.choice(R.string.dark_or_light, themes[look.theme()], themes,
                 look.theme(), which -> {
                     look.setTheme(which);
                     recreate(); // The new look applies to this page too.
                 }));
+        if (look.theme() == LookStore.BY_TIME) {
+            content.addView(rows.action(R.string.day_starts, clock(look.dayStarts()),
+                    () -> pickTime(look.dayStarts(), minute -> look.setDayStarts(minute))));
+            content.addView(rows.action(R.string.night_starts, clock(look.nightStarts()),
+                    () -> pickTime(look.nightStarts(), minute -> look.setNightStarts(minute))));
+        }
         content.addView(rows.action(R.string.change_wallpaper, "", () -> open(
                 Intent.createChooser(new Intent(Intent.ACTION_SET_WALLPAPER),
                         getString(R.string.change_wallpaper)))));
@@ -118,6 +124,19 @@ public final class SettingsActivity extends LookedActivity {
         content.addView(rows.slider(R.string.tab_drawer_see_through, SeeThrough.MIN_PERCENT,
                 SeeThrough.MAX_PERCENT, SeeThrough.STEP_PERCENT, look.tabDrawerSeeThrough(),
                 SettingsActivity::percent, look::setTabDrawerSeeThrough, () -> { }));
+    }
+
+    /** A time of day in minutes since midnight, as 07:00. */
+    private static String clock(int minute) {
+        return String.format(java.util.Locale.ROOT, "%02d:%02d", minute / 60, minute % 60);
+    }
+
+    /** Asks for a time of day and saves it. The page is redrawn so the look can change at once. */
+    private void pickTime(int now, java.util.function.IntConsumer save) {
+        new android.app.TimePickerDialog(this, (picker, hour, minute) -> {
+            save.accept(hour * 60 + minute);
+            recreate();
+        }, now / 60, now % 60, true).show();
     }
 
     private void addDesktop() {
@@ -208,6 +227,10 @@ public final class SettingsActivity extends LookedActivity {
         content.addView(rows.action(R.string.phone_settings, "",
                 () -> open(new Intent(Settings.ACTION_SETTINGS))));
         content.addView(rows.action(R.string.about, versionName(), this::showAbout));
+        content.addView(rows.action(R.string.send_feedback, getString(R.string.send_feedback_summary),
+                () -> open(new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(Feedback.address(
+                        versionName(), android.os.Build.VERSION.RELEASE,
+                        android.os.Build.VERSION.SDK_INT))))));
     }
 
     // ---- Rows that more than one section uses --------------------------------------------

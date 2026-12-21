@@ -109,7 +109,7 @@ final class SideDrawers {
 
     private void setUp(Drawer which) {
         DrawerTab tab = tab(which);
-        String label = home.getString(which.tabLabel);
+        String label = home.getString(which.label);
         tab.setLabel(label);
         tab.setContentDescription(home.getString(R.string.drawer_of, label));
         tab.setAlpha(SHUT_TAB_ALPHA);
@@ -192,7 +192,7 @@ final class SideDrawers {
         }
         close();
         open = which;
-        title.setText(which.name);
+        title.setText(which.label);
         job.setText(which.job);
         showWidgets();
 

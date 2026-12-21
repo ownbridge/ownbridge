@@ -3,6 +3,7 @@ package app.ownbridge;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.LinearLayout;
+import android.widget.ScrollView;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -12,6 +13,9 @@ import java.util.List;
  * a drawer, or a tab on a side. The child follows the finger. The ones it passes slide a step out
  * of its way, so where it would land is plain to see. Nothing is changed until the finger lets go,
  * and then the owner of the column is told which place the child chose.
+ *
+ * <p>If the column sits in a scrolling list (a drawer taller than the screen), a finger held near the
+ * list's top or bottom edge scrolls it, so a widget can be carried past the screen edge.
  */
 final class ColumnDrag implements LongPressFrame.Drag {
     /** What happens when the finger lets go over a different place. */
@@ -36,6 +40,10 @@ final class ColumnDrag implements LongPressFrame.Drag {
     }
 
     private static final int LIFT_DP = 24;
+    /** How far in from the list's edge the scrolling starts. */
+    private static final int EDGE_DP = 72;
+    /** The most the list scrolls in one frame, at the edge. About 700 dp a second at 60 frames. */
+    private static final int FASTEST_DP = 12;
 
     private final View child;
     private final ViewGroup column;
@@ -48,6 +56,14 @@ final class ColumnDrag implements LongPressFrame.Drag {
     private float fingerX;
     private float fingerY;
     private boolean overBin;
+    /** The list the column scrolls in, or null (a column of tabs does not scroll). */
+    private final ScrollView scroll;
+    /** How far the finger has moved since the press, not counting the scrolling. */
+    private float movedY;
+    /** How far the list has scrolled since the carry began. The child scrolls with it. */
+    private int scrolledBy;
+    private boolean scrolling;
+    private final Runnable scrollStep = this::scrollStep;
     /** Parents that were made to stop cutting off their children while the child is carried. */
     private final List<ViewGroup> unclipped = new ArrayList<>();
     private final List<ViewGroup> unclippedPadding = new ArrayList<>();
@@ -64,6 +80,16 @@ final class ColumnDrag implements LongPressFrame.Drag {
         this.moved = moved;
         this.bin = bin;
         lift = LIFT_DP * child.getResources().getDisplayMetrics().density;
+        scroll = enclosingScroll(column);
+    }
+
+    private static ScrollView enclosingScroll(View from) {
+        for (View at = from; at.getParent() instanceof View; at = (View) at.getParent()) {
+            if (at.getParent() instanceof ScrollView) {
+                return (ScrollView) at.getParent();
+            }
+        }
+        return null;
     }
 
     @Override
@@ -81,12 +107,61 @@ final class ColumnDrag implements LongPressFrame.Drag {
             target = from;
             floatUp();
         }
-        // Raised, not reordered: the parent is in the middle of handing out this touch.
+        movedY = dy;
+        follow();
+        nudgeScroll();
+    }
+
+    /**
+     * Puts the child under the finger and works out where it would land. Raised, not reordered:
+     * the parent is in the middle of handing out this touch. The list's scrolling since the press
+     * counts too, because the child scrolls with the list and the finger does not.
+     */
+    private void follow() {
+        float dy = movedY + scrolledBy;
         child.setTranslationY(dy);
         child.setTranslationZ(lift);
         // Over the bin the others stay put: the widget is not going to a place in the column.
         target = overBin ? from : placeFor(dy);
         makeRoom();
+    }
+
+    /** Starts the scrolling if the finger is near an edge of the list. It carries on by itself. */
+    private void nudgeScroll() {
+        if (scroll != null && !scrolling && !overBin && edgeStep() != 0) {
+            scrolling = true;
+            child.postOnAnimation(scrollStep);
+        }
+    }
+
+    private int edgeStep() {
+        float density = child.getResources().getDisplayMetrics().density;
+        int[] at = new int[2];
+        scroll.getLocationOnScreen(at);
+        return EdgeScroll.step(fingerY, at[1], at[1] + scroll.getHeight(), EDGE_DP * density,
+                FASTEST_DP * density);
+    }
+
+    /** One frame of scrolling. It stops when the finger leaves the edge or the list can go no further. */
+    private void scrollStep() {
+        scrolling = false;
+        if (!started || overBin) {
+            return;
+        }
+        int step = edgeStep();
+        if (step == 0) {
+            return;
+        }
+        int before = scroll.getScrollY();
+        scroll.scrollBy(0, step);
+        int scrolledNow = scroll.getScrollY() - before;
+        if (scrolledNow == 0) {
+            return; // At the end of the list. A move of the finger starts it again if it can.
+        }
+        scrolledBy += scrolledNow;
+        follow();
+        scrolling = true;
+        child.postOnAnimation(scrollStep);
     }
 
     @Override
@@ -175,6 +250,10 @@ final class ColumnDrag implements LongPressFrame.Drag {
     }
 
     private void putBack() {
+        child.removeCallbacks(scrollStep);
+        scrolling = false;
+        scrolledBy = 0;
+        movedY = 0;
         for (ViewGroup each : unclipped) {
             each.setClipChildren(true);
         }

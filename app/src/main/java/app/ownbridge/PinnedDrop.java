@@ -187,7 +187,7 @@ final class PinnedDrop implements PanelCarry.Target {
 
     /** Opens the pinned panel when the finger has been over the app button long enough. */
     private void hover(float screenX, float screenY) {
-        DogHouseButton button = home.findViewById(R.id.app_button);
+        AppButton button = home.findViewById(R.id.app_button);
         boolean onButton = contains(button, screenX, screenY);
         if (!hinting && !host.pinnedOpen()) {
             hinting = true; // A carry has begun and the button can take it: show the ring at once.
@@ -300,7 +300,7 @@ final class PinnedDrop implements PanelCarry.Target {
         handler.removeCallbacks(hoverFired);
         if (hinting) {
             hinting = false;
-            DogHouseButton button = home.findViewById(R.id.app_button);
+            AppButton button = home.findViewById(R.id.app_button);
             button.showDropHint(false);
         }
         clearPreview();

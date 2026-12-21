@@ -46,7 +46,7 @@ public final class PinWidgetActivity extends Activity {
         String[] places = new String[drawers.length + 1];
         places[0] = getString(R.string.pin_desktop);
         for (int i = 0; i < drawers.length; i++) {
-            places[i + 1] = getString(drawers[i].tabLabel);
+            places[i + 1] = getString(drawers[i].label);
         }
         new AlertDialog.Builder(this)
                 .setTitle(getString(R.string.pin_title, info.loadLabel(getPackageManager())))

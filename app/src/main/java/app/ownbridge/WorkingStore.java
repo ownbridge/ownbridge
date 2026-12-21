@@ -17,7 +17,7 @@ import javax.crypto.spec.GCMParameterSpec;
  *
  * What it protects against: another app, a copy of the files (a backup, a repair shop), and a
  * stolen switched-off phone. What it cannot protect against: someone who unlocks the phone and
- * runs Ownbridge, or a hacker who is already running as Ownbridge. That is the price of working alone.
+ * runs OwnBridge, or a hacker who is already running as OwnBridge. That is the price of working alone.
  * Anything the owner would not want an unlocked phone to show goes in the private store instead.
  *
  * After a restart the files cannot be read until the phone is unlocked once (Android's rule for

@@ -1,6 +1,6 @@
-# Contributing to Ownbridge
+# Contributing to OwnBridge
 
-Thank you for helping. Ownbridge is a small project that wants a few good collaborators.
+Thank you for helping. OwnBridge is a small project that wants a few good collaborators.
 
 ## Sign off every commit (DCO)
 
@@ -37,4 +37,4 @@ Do not report vulnerabilities in public issues. See [SECURITY.md](SECURITY.md).
 
 ## Names
 
-See [NOTICE](NOTICE) on the Ownbridge name.
+See [NOTICE](NOTICE) on the OwnBridge name.

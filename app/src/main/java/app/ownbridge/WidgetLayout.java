@@ -110,9 +110,9 @@ final class WidgetLayout {
             try {
                 int height = clampHeight(Integer.parseInt(fields[2]));
                 if (fields.length == 3) {
-                    items.add(new Placement(Integer.parseInt(fields[0]), fields[1], height));
+                    items.add(new Placement(Integer.parseInt(fields[0]), DrawerIds.current(fields[1]), height));
                 } else {
-                    items.add(new Placement(Integer.parseInt(fields[0]), fields[1], height,
+                    items.add(new Placement(Integer.parseInt(fields[0]), DrawerIds.current(fields[1]), height,
                             fields[7], Integer.parseInt(fields[3]), Integer.parseInt(fields[4]),
                             Math.max(0, Integer.parseInt(fields[5])),
                             Math.max(0, Integer.parseInt(fields[6]))));

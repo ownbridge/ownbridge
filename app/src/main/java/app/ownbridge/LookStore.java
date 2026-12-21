@@ -13,6 +13,10 @@ final class LookStore {
     static final int DARK = 0;
     static final int LIGHT = 1;
     static final int FOLLOW_PHONE = 2;
+    /** Dark at night and light by day, with the times the owner chose. */
+    static final int BY_TIME = 3;
+    static final int DEFAULT_DAY_STARTS = 7 * 60;
+    static final int DEFAULT_NIGHT_STARTS = 19 * 60;
 
     private static final int STANDARD_COLUMNS = 6;
     private static final int MIDDLE = 1;
@@ -147,20 +151,74 @@ final class LookStore {
     // ---- The rest ------------------------------------------------------------------------
 
     int theme() {
-        return saved.getInt("theme", DARK);
+        int chosen = saved.getInt("theme", DARK);
+        return chosen < DARK || chosen > BY_TIME ? DARK : chosen; // Damaged or from a later build.
     }
 
     void setTheme(int theme) {
         saved.edit().putInt("theme", theme).apply();
     }
 
+    /** When day starts for the "By time of day" look, in minutes since midnight. */
+    int dayStarts() {
+        return clampMinute(saved.getInt("dayStarts", DEFAULT_DAY_STARTS), DEFAULT_DAY_STARTS);
+    }
+
+    void setDayStarts(int minute) {
+        saved.edit().putInt("dayStarts", clampMinute(minute, DEFAULT_DAY_STARTS)).apply();
+    }
+
+    /** When night starts for the "By time of day" look, in minutes since midnight. */
+    int nightStarts() {
+        return clampMinute(saved.getInt("nightStarts", DEFAULT_NIGHT_STARTS), DEFAULT_NIGHT_STARTS);
+    }
+
+    void setNightStarts(int minute) {
+        saved.edit().putInt("nightStarts", clampMinute(minute, DEFAULT_NIGHT_STARTS)).apply();
+    }
+
+    private static int clampMinute(int minute, int unset) {
+        return minute < 0 || minute >= DayNight.MINUTES_IN_DAY ? unset : minute;
+    }
+
+    /**
+     * The look to show at this minute of the day: {@link #DARK}, {@link #LIGHT} or
+     * {@link #FOLLOW_PHONE}. "By time of day" is worked out here, so everything else only ever
+     * sees one of the three.
+     */
+    int look(int minuteOfDay) {
+        int chosen = theme();
+        if (chosen != BY_TIME) {
+            return chosen;
+        }
+        return DayNight.isNight(minuteOfDay, dayStarts(), nightStarts()) ? DARK : LIGHT;
+    }
+
+    /** The same, for this moment on the phone's clock. */
+    int lookNow() {
+        return look(minuteOfDayNow());
+    }
+
+    static int minuteOfDayNow() {
+        java.util.Calendar now = java.util.Calendar.getInstance();
+        return now.get(java.util.Calendar.HOUR_OF_DAY) * 60 + now.get(java.util.Calendar.MINUTE);
+    }
+
     /** How wide the owner last left a drawer, in pixels. */
     int drawerWidth(String drawer, int unset) {
-        return saved.getInt("drawerWidth." + drawer, unset);
+        String old = DrawerIds.oldName(drawer);
+        // A drawer renamed since its width was saved still finds it under the old key.
+        int fromOld = old == null ? unset : saved.getInt("drawerWidth." + old, unset);
+        return saved.getInt("drawerWidth." + drawer, fromOld);
     }
 
     void setDrawerWidth(String drawer, int width) {
-        saved.edit().putInt("drawerWidth." + drawer, width).apply();
+        SharedPreferences.Editor edit = saved.edit();
+        String old = DrawerIds.oldName(drawer);
+        if (old != null) {
+            edit.remove("drawerWidth." + old);
+        }
+        edit.putInt("drawerWidth." + drawer, width).apply();
     }
 
     /** The tabs of one side in the order the owner left them, as {@link TabOrder} reads it. */

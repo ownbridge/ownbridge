@@ -10,7 +10,7 @@ import android.widget.Toast;
  * page. Items for things that are not built yet are greyed out.
  */
 final class DesktopMenu {
-    private static final int ASK_PLUM = 0;
+    private static final int ASK_ASSISTANT = 0;
     private static final int WALLPAPER = 1;
     private static final int ADD_WIDGET = 2;
     private static final int UNDO_REDO = 3;
@@ -26,12 +26,12 @@ final class DesktopMenu {
 
     void show() {
         String[] labels = {
-                home.getString(R.string.ask_plum_later),
+                home.getString(R.string.ask_assistant_later),
                 home.getString(R.string.change_wallpaper),
                 home.getString(R.string.add_widget_to_desktop),
                 home.getString(R.string.undo_or_redo),
                 home.getString(R.string.ownbridge_settings)};
-        // Ask Plum comes with stage 3, so for now it only holds its place.
+        // Ask Assistant comes with stage 3, so for now it only holds its place.
         boolean[] enabled = {false, true, true, true, true};
         ChoiceDialog.show(home, null, labels, enabled, which -> {
             if (which == WALLPAPER) {

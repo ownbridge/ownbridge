@@ -143,19 +143,19 @@
             android:orientation="vertical">
 
             <app.ownbridge.DrawerTab
-                android:id="@+id/tab_plum"
+                android:id="@+id/tab_assistant"
                 android:layout_width="44dp"
                 android:layout_gravity="start"
                 android:layout_height="140dp"
                 android:layout_marginBottom="6dp" />
             <app.ownbridge.DrawerTab
-                android:id="@+id/tab_rose"
+                android:id="@+id/tab_librarian"
                 android:layout_width="44dp"
                 android:layout_gravity="start"
                 android:layout_height="140dp"
                 android:layout_marginBottom="6dp" />
             <app.ownbridge.DrawerTab
-                android:id="@+id/tab_luna"
+                android:id="@+id/tab_guardian"
                 android:layout_width="44dp"
                 android:layout_gravity="start"
                 android:layout_height="140dp"
@@ -291,7 +291,7 @@
 
         <ImageView android:id="@+id/bar_1" style="@style/BarPlace" />
         <ImageView android:id="@+id/bar_2" style="@style/BarPlace" />
-        <app.ownbridge.DogHouseButton
+        <app.ownbridge.AppButton
             android:id="@+id/app_button"
             android:layout_width="0dp"
             android:layout_height="74dp"

@@ -8,7 +8,7 @@ import android.content.Context;
  *
  * Stage 2 and later put their things here: login codes and passwords in the private store,
  * what the Guard has sorted in the working store. Build 4 only makes the places, and nothing
- * else in Ownbridge uses them yet.
+ * else in OwnBridge uses them yet.
  */
 final class LockedStorage {
     private static WorkingStore working;

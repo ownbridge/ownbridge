@@ -24,7 +24,7 @@ import java.util.Set;
 
 /**
  * Other apps' widgets, shown in the drawers and on the desktop, with a version history of where
- * they are (and, on the desktop, of the app icons placed there too). Ownbridge is the widget host: Android runs the widgets, we give them room on screen.
+ * they are (and, on the desktop, of the app icons placed there too). OwnBridge is the widget host: Android runs the widgets, we give them room on screen.
  *
  * Each place (a drawer, or the desktop) has its own version history, so undoing in one tab never
  * changes another. A history keeps the layout only (which widget, where, how tall), not what a

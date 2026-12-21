@@ -22,7 +22,7 @@ final class AppList {
         this.users = context.getSystemService(UserManager.class);
     }
 
-    /** Every app of every profile, in name order (the owner's own names, where they gave any). Ownbridge itself is left out. Slow: not for the main thread. */
+    /** Every app of every profile, in name order (the owner's own names, where they gave any). OwnBridge itself is left out. Slow: not for the main thread. */
     List<AppEntry> load() {
         List<AppEntry> apps = new ArrayList<>();
         AppNames renamed = new PinStore(context).names();

@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Ownbridge</string>
+    <string name="app_name">OwnBridge</string>
     <string name="app_button">Apps</string>
     <string name="all_apps">All apps</string>
     <string name="pinned_apps">Pinned</string>
     <string name="no_pins">Press the app button again for all apps. Hold an app there to pin it.</string>
-    <string name="make_default">Make Ownbridge my home screen</string>
+    <string name="make_default">Make OwnBridge my home screen</string>
     <string name="pin">Pin</string>
     <string name="unpin">Unpin</string>
     <string name="add_to_bar">Add to bottom bar</string>
@@ -17,7 +17,7 @@
     <string name="most_used">Most used</string>
     <string name="change_wallpaper">Change wallpaper</string>
     <string name="icon_size">Icon size</string>
-    <string name="ask_plum_later">Ask Plum (comes later)</string>
+    <string name="ask_assistant_later">Ask Assistant (comes later)</string>
     <string name="undo_or_redo">Undo or redo on the desktop</string>
     <string name="play_store_page">Play Store page</string>
     <string name="uninstall">Uninstall</string>
@@ -39,21 +39,21 @@
     <string name="desktop_cannot_go_there">That place is taken</string>
     <string name="drop_on_desktop">Drop it on the desktop</string>
     <string name="version_resized">Resized %1$s</string>
-    <string name="section_ask_plum">Ask Plum</string>
+    <string name="section_ask_assistant">Ask Assistant</string>
     <string name="section_look">Look</string>
     <string name="section_desktop">Desktop</string>
     <string name="section_drawer">App drawer</string>
     <string name="section_app_menu">Menu when you hold an app</string>
     <string name="section_phone">Phone</string>
     <string name="ai_provider">AI provider</string>
-    <string name="ai_provider_summary">Claude through Ownbridge, your own server, or this phone. Comes later.</string>
+    <string name="ai_provider_summary">Claude through OwnBridge, your own server, or this phone. Comes later.</string>
     <string name="ai_themes">AI themes</string>
-    <string name="ai_themes_summary">Look changes you ask Plum for. Comes later.</string>
+    <string name="ai_themes_summary">Look changes you ask Assistant for. Comes later.</string>
     <string name="privacy">Privacy</string>
     <string name="privacy_summary">What is taken out before anything is sent. Comes later.</string>
     <string name="storage">Storage</string>
-    <string name="storage_summary">Where Ownbridge keeps your private things.</string>
-    <string name="storage_intro">Ownbridge has two locked stores. The working store opens by itself, so the Guard can work while your phone is locked. The private store opens only for you, with your fingerprint, face or screen lock.</string>
+    <string name="storage_summary">Where OwnBridge keeps your private things.</string>
+    <string name="storage_intro">OwnBridge has two locked stores. The working store opens by itself, so the Guard can work while your phone is locked. The private store opens only for you, with your fingerprint, face or screen lock.</string>
     <string name="section_storage_working">Working store</string>
     <string name="section_storage_private">Private store</string>
     <string name="section_storage_erase">Start again</string>
@@ -70,7 +70,7 @@
     <string name="private_lock_now">Lock it now</string>
     <string name="private_broken">Its key is gone, so it cannot open. This happens if the screen lock is removed. Erase locked storage below, then turn it on again. What was in it is lost.</string>
     <string name="private_prompt_title">Open the private store</string>
-    <string name="private_prompt_subtitle">Ownbridge asks you before it opens things only you may read.</string>
+    <string name="private_prompt_subtitle">OwnBridge asks you before it opens things only you may read.</string>
     <string name="private_cannot_turn_on">The private store cannot be turned on right now.</string>
     <string name="private_cannot_open">The private store cannot be opened right now.</string>
     <string name="private_key_unusable">Android has made the private store\'s key unusable. Erase locked storage and turn the private store on again.</string>
@@ -105,9 +105,9 @@
     <string name="menu_store">Play Store page</string>
     <string name="menu_uninstall">Uninstall</string>
     <string name="menu_uninstall_summary">Only for apps you installed yourself</string>
-    <string name="about">About Ownbridge</string>
-    <string name="about_text">Ownbridge %1$s\nAn Android home screen with an AI assistant at the hub.</string>
-    <string name="ownbridge_settings">Ownbridge settings</string>
+    <string name="about">About OwnBridge</string>
+    <string name="about_text">OwnBridge %1$s\nAn Android home screen with an AI assistant at the hub.</string>
+    <string name="ownbridge_settings">OwnBridge settings</string>
     <string name="phone_settings">Phone settings</string>
     <string name="default_home">Choose the home screen app</string>
     <string name="unhide">Unhide</string>
@@ -116,23 +116,25 @@
     <string name="dark">Dark</string>
     <string name="light">Light</string>
     <string name="follow_phone">Follow the phone</string>
+    <string name="send_feedback">Send feedback</string>
+    <string name="send_feedback_summary">Opens a draft on GitHub in your browser. Nothing is sent until you submit it there.</string>
+    <string name="by_time_of_day">By time of day</string>
+    <string name="day_starts">Day starts</string>
+    <string name="night_starts">Night starts</string>
     <string name="apps_per_row">Apps per row in the lists (the desktop has one fewer)</string>
     <string name="hidden_apps">Hidden apps</string>
     <string name="tap_to_unhide">Tap to unhide</string>
     <string name="nothing_hidden">No apps are hidden. Hold an app to hide it.</string>
-    <string name="version">Ownbridge %1$s</string>
+    <string name="version">OwnBridge %1$s</string>
     <string name="search_web">Search the web for “%1$s”</string>
     <string name="cannot_open">That app could not be opened</string>
-    <string name="plum">Plum</string>
-    <string name="plum_job">Your PA</string>
-    <string name="rose">Rose</string>
-    <string name="rose_job">Your librarian</string>
-    <string name="luna">Luna</string>
-    <string name="luna_job">Your guard</string>
-    <!-- What the tabs say. The dogs' names stay inside the drawers. -->
-    <string name="tab_plum">Assistant</string>
-    <string name="tab_rose">Library</string>
-    <string name="tab_luna">Guard</string>
+    <!-- The three jobs: what the tab says, the title inside the drawer, and the line under it. -->
+    <string name="assistant">Assistant</string>
+    <string name="assistant_job">Asks, reminds and fetches</string>
+    <string name="librarian">Librarian</string>
+    <string name="librarian_job">Keeps and finds your things</string>
+    <string name="guardian">Guardian</string>
+    <string name="guardian_job">Watches over your phone</string>
     <string name="music">Music</string>
     <string name="calendar">Calendar</string>
     <string name="health">Health</string>
@@ -141,7 +143,7 @@
     <string name="no_job" />
     <string name="empty_place">Empty place. Tap to choose an app to pin.</string>
     <string name="notepad_later">Your AI notepad and calculator. Coming later.</string>
-    <string name="drawer_of">%1$s’s drawer</string>
+    <string name="drawer_of">%1$s drawer</string>
     <string name="drawer_empty">Nothing in here yet. Add a widget below.</string>
     <string name="add_widget">Add widget</string>
     <string name="add_widget_to_desktop">Add a widget to the desktop</string>

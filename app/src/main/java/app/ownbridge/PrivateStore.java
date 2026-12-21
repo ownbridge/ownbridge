@@ -20,7 +20,7 @@ import javax.crypto.spec.GCMParameterSpec;
 /**
  * The store that opens only for the owner: fingerprint, face or, failing those, the screen lock,
  * each time it is opened. Its data key is wrapped by a hardware key that demands that check for
- * every use, so even code running as Ownbridge cannot read it without the owner there.
+ * every use, so even code running as OwnBridge cannot read it without the owner there.
  *
  * Once opened it stays open for {@link #OPEN_SECONDS}, then forgets the key and asks again.
  *

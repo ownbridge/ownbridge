@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  Nothing of Ownbridge is copied off the phone by Android's cloud backup or by phone-to-phone transfer.
+  Nothing of OwnBridge is copied off the phone by Android's cloud backup or by phone-to-phone transfer.
   From Android 12, android:allowBackup="false" alone no longer stops the phone-to-phone transfer, so
   this file says it again for both (security review, A6).
 
