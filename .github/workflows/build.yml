@@ -55,7 +55,7 @@ jobs:
       # The test builds are signed with a throwaway key, made once and kept so one test build installs
       # over the last. It guards nothing: a build signed with it cannot replace the real app on a phone.
       # GitHub drops it after a week unused.
-      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/throwaway-key
           key: throwaway-signing-key-1
