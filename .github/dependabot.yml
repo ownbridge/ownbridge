@@ -1,0 +1,20 @@
+# Dependabot watches the parts the build uses and opens a pull request when a newer one is out.
+# It does not merge anything: every update goes through the same checks and the maintainer's review.
+# The workflow's actions are pinned to exact commits; Dependabot moves the commit and the version
+# comment together. Weekly, and a few at a time, so a quiet project does not drown in them.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: "ci"
+  - package-ecosystem: gradle
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: "build"

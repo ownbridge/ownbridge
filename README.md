@@ -1,4 +1,4 @@
-# Ownbridge
+# OwnBridge
 
 An Android home screen that you own, with an AI assistant at the hub and a guard between you and the outside world.
 
@@ -8,13 +8,13 @@ Your data stays on your phone. You choose which AI it talks to, and you can swit
 
 ## Open pledge
 
-We intend the core of official Ownbridge to stay open source. If that ever changes, every version already released stays open under Apache 2.0.
+We intend the core of official OwnBridge to stay open source. If that ever changes, every version already released stays open under Apache 2.0.
 
 ## What works today
 
 - A launcher: desktop grid with widgets and app icons, drag and drop, pinned and most used apps, a bottom bar, search.
 - Side tabs that open drawers of widgets, each with its own undo history.
-- Settings for look, sizes, dark and light.
+- Settings for look, sizes, and dark, light, follow the phone or by time of day. A Send feedback row opens a ready-filled GitHub issue in your browser (it holds the app and Android version, nothing else, and nothing is sent until you submit it there).
 - Locked storage (below), built and tested, but nothing is stored in it yet.
 
 ## Coming next
@@ -55,5 +55,8 @@ How it fits together: `RecordFiles` encrypts one file per record (AES-256-GCM, p
 
 - **Test build** (`app.apk`, debuggable): made on every push, used by the phone tests and for trying a pull request. Signed with a throwaway key made by the workflow, so it cannot install over the real app.
 - **Release build** (not debuggable): the app that goes on a real phone. Gradle builds it unsigned. The `sign` job in `.github/workflows/build.yml` signs the finished file with the permanent key. It runs only on a push to `main` or to a tag starting with `v`, only after the checks and the phone tests pass, and only after the owner approves it in GitHub (environment `release`). The permanent key is stored only as secrets of that environment. No code from the repository runs while it is present.
-- Every GitHub action in the workflow is pinned to an exact commit, with its version in a comment.
+- Every GitHub action in the workflow is pinned to an exact commit, with its version in a comment. Dependabot proposes updates to them (and to the build's own parts) once a week.
+- The OpenSSF Scorecard runs on `main` and weekly (`.github/workflows/scorecard.yml`) and publishes its score. Expect a low code-review score while there is one maintainer.
+- A signed release run also saves GitHub's parts list (SPDX) for the repository as the `ownbridge-sbom` artifact. It covers what GitHub can read from the build files, so it may miss parts that Gradle adds by itself.
+- There is no Gradle wrapper in the repository, so there is no wrapper jar to trust. The check job fails if one is added without a validation step.
 - Nothing of the app is copied by Android's cloud backup or phone-to-phone transfer (`allowBackup="false"` and `res/xml/data_extraction_rules.xml`).

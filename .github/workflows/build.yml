@@ -1,13 +1,15 @@
-name: Build Ownbridge
-# Three steps, so the free GitHub minutes go to what matters (Management plan, "Build and test rhythm"):
+name: Build OwnBridge
+# Four jobs, so the free GitHub minutes go to what matters (Management plan, "Build and test rhythm"):
 #   check: compile, Android lint, plain tests, permissions. Runs on every push to a pull request.
 #          It never sees the permanent signing key.
-#   phone: the tests on a virtual phone. Runs when the branch is started by hand (Actions, Build Ownbridge,
+#   phone: the tests on a virtual phone. Runs when the branch is started by hand (Actions, Build OwnBridge,
 #          Run workflow, pick the branch) and on every push to main. Needs check to pass first.
 #          A hand-started run can name tests and a number of rounds, to hunt for a test that sometimes fails.
 #   sign:  signs the release build with the permanent key. Runs only on a push to main or to a tag that
 #          starts with v, only after check and phone have passed, and only after Ben approves it in
 #          GitHub (the "release" environment). It runs no code from the repository.
+#   sbom:  after sign, for a real release only: saves GitHub's parts list (SPDX) of the repository. It holds no
+#          key and cannot fail the run.
 #
 # Why (security review, chat 24, items A2 to A4): a branch can change build files and tests, and those run
 # in the check step. If the permanent key were there, a branch (or a Claude session misled by something it
@@ -63,10 +65,20 @@ jobs:
           if [ ! -f "$file" ]; then
             mkdir -p "$HOME/throwaway-key"
             keytool -genkeypair -keystore "$file" -storetype PKCS12 -storepass throwaway \
-              -alias ownbridge -keyalg RSA -keysize 2048 -validity 3650 -dname "CN=Ownbridge throwaway"
+              -alias ownbridge -keyalg RSA -keysize 2048 -validity 3650 -dname "CN=OwnBridge throwaway"
           fi
           echo "OWNBRIDGE_SIGNING_FILE=$file" >> "$GITHUB_ENV"
           echo "OWNBRIDGE_SIGNING_PASSWORD=throwaway" >> "$GITHUB_ENV"
+      # There is no Gradle wrapper in this repository: the build names its Gradle version above, so
+      # there is no wrapper jar to check. If one is ever added, it must be validated first
+      # (gradle/actions/wrapper-validation), so a changed jar cannot slip in with a pull request.
+      - name: Check that no Gradle wrapper jar has been added without a validation step
+        run: |
+          jars=$(git ls-files '*gradle-wrapper.jar')
+          if [ -n "$jars" ]; then
+            echo "::error::A Gradle wrapper jar is in the repository ($jars). Add gradle/actions/wrapper-validation, pinned to a commit, before it."
+            exit 1
+          fi
       - name: Build, test the plain Java, and run Android's code checks
         run: |
           gradle --no-daemon -PbuildNumber=$GITHUB_RUN_NUMBER testDebugUnitTest lintDebug assembleDebug assembleDebugAndroidTest assembleRelease
@@ -186,8 +198,8 @@ jobs:
           rm -f "$RUNNER_TEMP/ownbridge.p12"
           "${tool}apksigner" verify --print-certs ownbridge.apk | grep SHA-256 | tee cert.txt
           {
-            echo "### Ownbridge release build"
-            echo "Version: 0.2.$GITHUB_RUN_NUMBER"
+            echo "### OwnBridge release build"
+            echo "Version: 0.3.$GITHUB_RUN_NUMBER"
             echo "Signed by the permanent key. Certificate fingerprint (must match the last build's):"
             echo '```'
             cat cert.txt
@@ -197,5 +209,36 @@ jobs:
         with:
           name: ownbridge
           path: ownbridge.apk
+          if-no-files-found: error
+          retention-days: 90
+
+  # A parts list for the release, made by GitHub from the repository's dependency graph (no build plugin,
+  # no code from the repository). It only runs after the sign job, so only for a real release. It never
+  # holds the signing key and never fails the run: a missing list is visible as a red job.
+  sbom:
+    needs: sign
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    continue-on-error: true
+    permissions:
+      contents: read
+    steps:
+      - name: Fetch the parts list (SPDX) from GitHub
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api -H "Accept: application/vnd.github+json" "repos/$GITHUB_REPOSITORY/dependency-graph/sbom" \
+            --jq '.sbom' > ownbridge-sbom.spdx.json
+          # An empty list would look like success, so the packages are counted and shown.
+          count=$(python3 -c 'import json; print(len(json.load(open("ownbridge-sbom.spdx.json")).get("packages", [])))')
+          {
+            echo "### Parts list (SBOM)"
+            echo "$count packages in GitHub's dependency graph for this repository. This is what GitHub can see in the build files, so parts that Gradle adds by itself (for example the Android Gradle Plugin's own dependencies) may be missing."
+          } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: ownbridge-sbom
+          path: ownbridge-sbom.spdx.json
           if-no-files-found: error
           retention-days: 90
