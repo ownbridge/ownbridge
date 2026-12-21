@@ -18,3 +18,8 @@ updates:
     open-pull-requests-limit: 5
     commit-message:
       prefix: "build"
+    # The Android Gradle Plugin's major versions need a newer Gradle and are done by hand as their own
+    # critical item (Ben, chat 34). Minor and patch updates still arrive.
+    ignore:
+      - dependency-name: "com.android.application"
+        update-types: ["version-update:semver-major"]
