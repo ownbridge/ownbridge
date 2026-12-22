@@ -23,7 +23,7 @@ The Guard (reads incoming mail and messages, flags scams), the assistant, and a 
 
 ## Trying it
 
-Android 12 or later. Official builds come from the Actions tab: open the latest run on `main` with a green tick and download the `ownbridge` file under Artifacts (you need a GitHub account). Unzip it and install the `.apk`. Your phone will ask you to allow installs from that source.
+Android 12 or later. Official builds are on the Releases page: open the newest one and download the `.apk`. Every signed build is kept there, so an older version can always be found. Your phone will ask you to allow installs from that source.
 
 To build it yourself: Android SDK 35 and Gradle, then `gradle assembleDebug`. A build on your own computer is signed with Android's debug key.
 

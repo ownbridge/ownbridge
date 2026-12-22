@@ -1,5 +1,5 @@
 name: Build OwnBridge
-# Four jobs. "check" and "phone" are meant to be required before a merge to main:
+# Five jobs. "check" and "phone" are meant to be required before a merge to main:
 #   check: compile, Android lint, plain tests, permissions. Runs on every push to a pull request.
 #          It never sees the permanent signing key.
 #   phone: the tests on a virtual phone. Runs on every push to a pull request and on every push to main.
@@ -11,6 +11,9 @@ name: Build OwnBridge
 #   sign:  signs the release build with the permanent key. Runs only on a push to main or to a tag that
 #          starts with v, only after check and phone have passed, and only after Ben approves it in
 #          GitHub (the "release" environment). It runs no code from the repository.
+#   release: after sign: keeps the signed app for good, as a GitHub Release named after its version. Run files
+#          are deleted after 90 days, releases are not. It never sees the signing key and runs no code from the
+#          repository. It is the only job that may write to the repository. No approval, no signed app, no release.
 #   sbom:  after sign, for a real release only: saves GitHub's parts list (SPDX) of the repository. It holds no
 #          key and cannot fail the run.
 #
@@ -214,6 +217,45 @@ jobs:
           path: ownbridge.apk
           if-no-files-found: error
           retention-days: 90
+
+  # Keeps every signed build, so an older version can always be found again. The app is not changed here: it is
+  # the exact file the sign job made. The tag this creates does not start another run, because GitHub does not
+  # start workflows for events made with a workflow's own token.
+  release:
+    needs: sign
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ownbridge
+          path: .
+      - name: Publish the signed app as a release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          version="0.3.$GITHUB_RUN_NUMBER"
+          file="ownbridge-$version.apk"
+          mv ownbridge.apk "$file"
+          sha256sum "$file" > "$file.sha256"
+          tool=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)
+          "${tool}apksigner" verify --print-certs "$file" | grep SHA-256 > cert.txt
+          # A push of a v* tag already has its tag. A push to main gets one named after the version.
+          if [ "$GITHUB_REF_TYPE" = tag ]; then tag="$GITHUB_REF_NAME"; else tag="v$version"; fi
+          {
+            echo "Early alpha, for developers and testers. Android 12 or later. See the README for the known limits."
+            echo
+            echo "Built from commit $GITHUB_SHA and signed with OwnBridge's permanent key. Certificate fingerprint:"
+            echo '```'
+            cat cert.txt
+            echo '```'
+          } > notes.md
+          gh release create "$tag" "$file" "$file.sha256" --target "$GITHUB_SHA" --prerelease \
+            --title "OwnBridge $version" --notes-file notes.md
 
   # A parts list for the release, made by GitHub from the repository's dependency graph (no build plugin,
   # no code from the repository). It only runs after the sign job, so only for a real release. It never
