@@ -1,7 +1,9 @@
 # Dependabot watches the parts the build uses and opens a pull request when a newer one is out.
 # It does not merge anything: every update goes through the same checks and the maintainer's review.
 # The workflow's actions are pinned to exact commits; Dependabot moves the commit and the version
-# comment together. Weekly, and a few at a time, so a quiet project does not drown in them.
+# comment together. Weekly, and grouped: one pull request for all actions and one for all build parts, so
+# there are never many near-identical ones to merge at once. If one update in a group breaks the build,
+# the whole group waits until that one is held back here.
 version: 2
 updates:
   - package-ecosystem: github-actions
@@ -11,6 +13,9 @@ updates:
     open-pull-requests-limit: 5
     commit-message:
       prefix: "ci"
+    groups:
+      actions:
+        patterns: ["*"]
   - package-ecosystem: gradle
     directory: /
     schedule:
@@ -18,6 +23,9 @@ updates:
     open-pull-requests-limit: 5
     commit-message:
       prefix: "build"
+    groups:
+      build-parts:
+        patterns: ["*"]
     # The Android Gradle Plugin needs a matching Gradle (8.13.2 needs 8.13, CI pins 8.11.1, and 9.x needs 9.6).
     # So AGP moves by hand, together with the Gradle version, as its own critical item (Ben, chat 34).
     # Only patch updates still arrive.
