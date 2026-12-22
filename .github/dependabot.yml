@@ -18,8 +18,9 @@ updates:
     open-pull-requests-limit: 5
     commit-message:
       prefix: "build"
-    # The Android Gradle Plugin's major versions need a newer Gradle and are done by hand as their own
-    # critical item (Ben, chat 34). Minor and patch updates still arrive.
+    # The Android Gradle Plugin needs a matching Gradle (8.13.2 needs 8.13, CI pins 8.11.1, and 9.x needs 9.6).
+    # So AGP moves by hand, together with the Gradle version, as its own critical item (Ben, chat 34).
+    # Only patch updates still arrive.
     ignore:
       - dependency-name: "com.android.application"
-        update-types: ["version-update:semver-major"]
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
