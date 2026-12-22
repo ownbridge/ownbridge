@@ -6,6 +6,8 @@ Your data stays on your phone. You choose which AI it talks to, and you can swit
 
 **Status: early alpha, for developers and testers.** It is the maintainer's daily home screen, but it has not had an independent security review, and the AI parts are not built yet. Do not trust it with anything important.
 
+**This page is a draft.** It will be checked line by line before we look for collaborators.
+
 ## Open pledge
 
 We intend the core of official OwnBridge to stay open source. If that ever changes, every version already released stays open under Apache 2.0.
