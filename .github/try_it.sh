@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# Copyright 2026 Ben Sanchez and the OwnBridge contributors.
+# SPDX-License-Identifier: Apache-2.0
 # Runs on GitHub's virtual phone: the tests, then OwnBridge as the home screen.
 set -euo pipefail
 APP=app.ownbridge

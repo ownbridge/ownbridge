@@ -1,3 +1,5 @@
+// Copyright 2026 Ben Sanchez and the OwnBridge contributors.
+// SPDX-License-Identifier: Apache-2.0
 package app.ownbridge;
 
 import static org.junit.Assert.assertEquals;

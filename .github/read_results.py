@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# Copyright 2026 Ben Sanchez and the OwnBridge contributors.
+# SPDX-License-Identifier: Apache-2.0
 """Reads what `am instrument -r` printed and says what happened, test by test.
 
 The plain text of a run shows a dot for a test that skipped itself (an Assume that did not hold),

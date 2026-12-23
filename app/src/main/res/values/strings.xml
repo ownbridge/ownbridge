@@ -106,7 +106,7 @@
     <string name="menu_uninstall">Uninstall</string>
     <string name="menu_uninstall_summary">Only for apps you installed yourself</string>
     <string name="about">About OwnBridge</string>
-    <string name="about_text">OwnBridge %1$s\nAn Android home screen with an AI assistant at the hub.</string>
+    <string name="about_text">OwnBridge %1$s\nAn Android home screen with an AI assistant at the hub.\n\nCopyright 2026 Ben Sanchez and the OwnBridge contributors.\nLicensed under the Apache License 2.0.</string>
     <string name="ownbridge_settings">OwnBridge settings</string>
     <string name="phone_settings">Phone settings</string>
     <string name="default_home">Choose the home screen app</string>

@@ -1,3 +1,5 @@
+# Copyright 2026 Ben Sanchez and the OwnBridge contributors.
+# SPDX-License-Identifier: Apache-2.0
 name: Build OwnBridge
 # Five jobs. "check" and "phone" are meant to be required before a merge to main:
 #   check: compile, Android lint, plain tests, permissions. Runs on every push to a pull request.
