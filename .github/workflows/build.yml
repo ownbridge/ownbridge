@@ -248,7 +248,21 @@ jobs:
           "${tool}apksigner" verify --print-certs "$file" | grep SHA-256 > cert.txt
           # A push of a v* tag already has its tag. A push to main gets one named after the version.
           if [ "$GITHUB_REF_TYPE" = tag ]; then tag="$GITHUB_REF_NAME"; else tag="v$version"; fi
+          # What changed is the "Unreleased" part of CHANGELOG.md at this commit, read as text and never run.
+          # A missing file or an empty part must not stop a signed app from being kept, so it is said instead.
+          gh api -H "Accept: application/vnd.github.raw+json" \
+            "repos/$GH_REPO/contents/CHANGELOG.md?ref=$GITHUB_SHA" > changelog.md || : > changelog.md
+          awk '/^## \[Unreleased\]/ {on=1; next} /^## / || /^\[[^]]*\]: / {on=0} on' changelog.md > changes.md
+          if ! grep -q '[^[:space:]]' changes.md; then echo "Nothing is listed for this version." > changes.md; fi
           {
+            echo "## What changed"
+            echo
+            cat changes.md
+            echo
+            echo "All versions: [changelog](https://github.com/$GH_REPO/blob/main/CHANGELOG.md)."
+            echo
+            echo "## About this build"
+            echo
             echo "Early alpha, for developers and testers. Android 12 or later. See the README for the known limits."
             echo
             echo "Built from commit $GITHUB_SHA and signed with OwnBridge's permanent key. Certificate fingerprint:"

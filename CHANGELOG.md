@@ -7,7 +7,12 @@ The layout follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
 
 ## [Unreleased]
 
-Nothing yet.
+The app itself is the same as 0.3.30, so there is no need to update.
+
+### Added
+
+- This changelog.
+- Each new release page now starts with what changed in that version.
 
 ## [0.3.30] - 2026-12-23
 
