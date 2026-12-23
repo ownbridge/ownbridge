@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# Copyright 2026 Ben Sanchez and the OwnBridge contributors.
+# Copyright 2026 Benjamin Sanchez and the OwnBridge contributors.
 # SPDX-License-Identifier: Apache-2.0
 """Reads what `am instrument -r` printed and says what happened, test by test.
 

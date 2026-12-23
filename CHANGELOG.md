@@ -7,6 +7,15 @@ The layout follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
 
 ## [Unreleased]
 
+### Changed
+
+- About OwnBridge now says "your own AI assistant", and says plainly that the assistant is not built yet.
+- The maintainer's full name, Benjamin Sanchez, is used everywhere.
+- The README now says how to run the tests, and that we are working towards the OpenSSF Best Practices badge but do not have it.
+- The contributing page now asks for tests with every major new feature.
+
+## [0.3.34] - 2026-12-23
+
 The app itself is the same as 0.3.30, so there is no need to update.
 
 ### Added
@@ -68,7 +77,8 @@ The first public version. It was not put on the Releases page.
 - Locked storage: two encrypted stores on the phone. One opens by itself, the other only with your fingerprint, face or screen lock. Nothing is stored in them yet.
 - No internet permission. The app asks for three permissions, listed in `permissions.txt`.
 
-[Unreleased]: https://github.com/ownbridge/ownbridge/compare/v0.3.30...HEAD
+[Unreleased]: https://github.com/ownbridge/ownbridge/compare/v0.3.34...HEAD
+[0.3.34]: https://github.com/ownbridge/ownbridge/releases/tag/v0.3.34
 [0.3.30]: https://github.com/ownbridge/ownbridge/releases/tag/v0.3.30
 [0.3.26]: https://github.com/ownbridge/ownbridge/releases/tag/v0.3.26
 [0.3.22]: https://github.com/ownbridge/ownbridge/commit/606ad27fb6fa76bf45848fd869a336bd7906db24

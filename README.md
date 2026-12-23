@@ -1,6 +1,6 @@
 # OwnBridge
 
-An Android home screen that you own, with an AI assistant at the hub and a guard between you and the outside world.
+An Android home screen that you own, with your own AI assistant at the hub and a guard between you and the outside world.
 
 Your data stays on your phone. You choose which AI it talks to, and you can switch.
 
@@ -29,6 +29,12 @@ Android 12 or later. Official builds are on the Releases page: open the newest o
 
 To build it yourself: Android SDK 35 and Gradle, then `gradle assembleDebug`. A build on your own computer is signed with Android's debug key.
 
+To run the tests:
+
+- **Plain Java tests:** `gradle testDebugUnitTest`. No phone needed.
+- **Phone tests:** start an emulator (we use Android 15), then `gradle connectedDebugAndroidTest`. Use an emulator, not your own phone: these tests clear the home screen's saved layout.
+- Both run by themselves on every pull request. See `.github/workflows/build.yml` and `.github/try_it.sh`.
+
 ## Known limits
 
 - No independent security review yet. If you know Android security and want to help, please get in touch.
@@ -38,7 +44,9 @@ To build it yourself: Android SDK 35 and Gradle, then `gradle assembleDebug`. A 
 
 ## How it is made
 
-One maintainer, Ben Sanchez, with much of the code written with Claude (an AI from Anthropic) and reviewed, tested and run daily by the maintainer. Every change goes through a pull request, plain Java tests and tests on a virtual phone.
+One maintainer, Benjamin Sanchez, with much of the code written with Claude (an AI from Anthropic) and reviewed, tested and run daily by the maintainer. Every change goes through a pull request, plain Java tests and tests on a virtual phone.
+
+**Working towards the OpenSSF Best Practices badge. We do not have it.** The aim is the [passing level](https://www.bestpractices.dev/en/criteria/0). Known to be missing: a main developer with knowledge of secure design and common security mistakes. We have not checked the whole list yet, so there may be more.
 
 ## Licence and contributing
 

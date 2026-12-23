@@ -1,4 +1,4 @@
-// Copyright 2026 Ben Sanchez and the OwnBridge contributors.
+// Copyright 2026 Benjamin Sanchez and the OwnBridge contributors.
 // SPDX-License-Identifier: Apache-2.0
 plugins { id 'com.android.application' }
 
@@ -24,7 +24,7 @@ android {
     //   debuggable app lets anyone with a USB cable and the unlocked phone read its files and memory.
     // - release: not debuggable. This is the app that goes on a real phone. Gradle does NOT sign it
     //   and never sees the permanent key: the workflow signs the finished file in a separate step
-    //   that only runs on main or a release tag, after Ben approves it in GitHub.
+    //   that only runs on main or a release tag, after the maintainer approves it in GitHub.
     //
     // A build on someone's own computer without OWNBRIDGE_SIGNING_FILE gets Android's own debug key.
     if (signingFile) {
