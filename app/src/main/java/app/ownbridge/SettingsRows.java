@@ -4,9 +4,12 @@ package app.ownbridge;
 
 import android.app.AlertDialog;
 import android.content.Context;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
+import android.widget.ImageButton;
 import android.widget.LinearLayout;
 import android.widget.SeekBar;
 import android.widget.Switch;
@@ -23,6 +26,10 @@ import java.util.function.IntFunction;
  */
 final class SettingsRows {
     private static final float GREYED = 0.4f;
+    private static final int CARD_DP = 20;
+    private static final int INNER_DP = 4;
+    /** Marks what stands on the page itself and not on a card: the title, headings and notes. */
+    private static final Object NOT_A_ROW = new Object();
 
     private final Context context;
     private final float dp;
@@ -32,25 +39,39 @@ final class SettingsRows {
         this.dp = context.getResources().getDisplayMetrics().density;
     }
 
-    /** The big title at the top of the page. */
-    View title(int text) {
-        TextView title = text(context.getString(text), 26, android.R.attr.textColorPrimary);
-        title.setPadding(px(20), px(16), px(20), px(8));
-        return title;
+    /** The top of a page: the cross that closes it, and its name. */
+    View title(int text, Runnable onClose) {
+        LinearLayout line = new LinearLayout(context);
+        line.setGravity(Gravity.CENTER_VERTICAL);
+        line.setPadding(0, px(8), 0, px(4));
+        ImageButton cross = new ImageButton(context);
+        cross.setId(R.id.page_close);
+        cross.setImageResource(R.drawable.ic_close);
+        cross.setContentDescription(context.getString(R.string.close));
+        cross.setBackgroundResource(ripple(android.R.attr.selectableItemBackgroundBorderless));
+        cross.setOnClickListener(view -> onClose.run());
+        line.addView(cross, new LinearLayout.LayoutParams(px(48), px(48)));
+        TextView name = text(context.getString(text), 20, android.R.attr.textColorPrimary);
+        name.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        name.setPadding(px(4), 0, px(16), 0);
+        line.addView(name);
+        line.setTag(NOT_A_ROW);
+        return line;
     }
 
     /** A heading above a group of rows. */
     View header(int text) {
-        TextView header = text(context.getString(text), 13, android.R.attr.colorAccent);
-        header.setAllCaps(true);
-        header.setPadding(px(20), px(24), px(20), px(4));
+        TextView header = text(context.getString(text), 14, android.R.attr.textColorSecondary);
+        header.setPadding(px(16), px(20), px(16), px(8));
+        header.setTag(NOT_A_ROW);
         return header;
     }
 
     /** A paragraph of plain words between rows. */
     View note(String words) {
         TextView note = text(words, 13, android.R.attr.textColorSecondary);
-        note.setPadding(px(20), px(8), px(20), px(8));
+        note.setPadding(px(16), px(8), px(16), px(8));
+        note.setTag(NOT_A_ROW);
         return note;
     }
 
@@ -101,7 +122,7 @@ final class SettingsRows {
             IntConsumer changing, Runnable released) {
         LinearLayout row = new LinearLayout(context);
         row.setOrientation(LinearLayout.VERTICAL);
-        row.setPadding(px(20), px(12), px(20), px(12));
+        row.setPadding(px(16), px(12), px(16), px(12));
 
         LinearLayout line = new LinearLayout(context);
         line.setOrientation(LinearLayout.HORIZONTAL);
@@ -146,7 +167,7 @@ final class SettingsRows {
         LinearLayout row = new LinearLayout(context);
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setPadding(px(20), px(12), px(20), px(12));
+        row.setPadding(px(16), px(12), px(16), px(12));
         row.setMinimumHeight(px(56));
 
         LinearLayout words = new LinearLayout(context);
@@ -158,11 +179,46 @@ final class SettingsRows {
         row.addView(words, new LinearLayout.LayoutParams(0,
                 LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
 
-        TypedValue ripple = new TypedValue();
-        if (context.getTheme().resolveAttribute(android.R.attr.selectableItemBackground, ripple, true)) {
-            row.setBackgroundResource(ripple.resourceId);
-        }
+        // In front, because behind the row is its card (see groupIntoCards).
+        row.setForeground(context.getDrawable(ripple(android.R.attr.selectableItemBackground)));
         return row;
+    }
+
+    private int ripple(int attribute) {
+        TypedValue found = new TypedValue();
+        context.getTheme().resolveAttribute(attribute, found, true);
+        return found.resourceId;
+    }
+
+    /**
+     * Gives every run of rows between two headings one card, cut into a slice for each row: round
+     * corners at the top of the first and the bottom of the last, and a hair of space between.
+     */
+    void groupIntoCards(LinearLayout page) {
+        page.setPadding(px(16), 0, px(16), px(24));
+        for (int i = 0; i < page.getChildCount(); i++) {
+            View row = page.getChildAt(i);
+            if (row.getTag() == NOT_A_ROW) {
+                continue;
+            }
+            float top = isRow(page, i - 1) ? px(INNER_DP) : px(CARD_DP);
+            float bottom = isRow(page, i + 1) ? px(INNER_DP) : px(CARD_DP);
+            GradientDrawable slice = new GradientDrawable();
+            slice.setColor(context.getColor(R.color.card));
+            slice.setCornerRadii(new float[] {top, top, top, top, bottom, bottom, bottom, bottom});
+            row.setBackground(slice);
+            row.setClipToOutline(true); // Keeps the ripple of a press inside the corners.
+            if (isRow(page, i + 1)) {
+                LinearLayout.LayoutParams place = (LinearLayout.LayoutParams) row.getLayoutParams();
+                place.bottomMargin = px(2);
+                row.setLayoutParams(place);
+            }
+        }
+    }
+
+    private static boolean isRow(LinearLayout page, int index) {
+        return index >= 0 && index < page.getChildCount()
+                && page.getChildAt(index).getTag() != NOT_A_ROW;
     }
 
     private TextView text(String words, int sp, int colourAttribute) {

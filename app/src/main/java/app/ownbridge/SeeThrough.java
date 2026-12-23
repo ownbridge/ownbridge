@@ -10,6 +10,8 @@ final class SeeThrough {
     static final int MIN_PERCENT = 0;
     static final int MAX_PERCENT = 60;
     static final int STEP_PERCENT = 5;
+    /** Finer for the floating bar, which starts at 32%. */
+    static final int BAR_STEP_PERCENT = 4;
 
     private SeeThrough() {
     }

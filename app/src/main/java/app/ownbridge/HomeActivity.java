@@ -53,7 +53,7 @@ public class HomeActivity extends LookedActivity {
     private InfoStrip infoStrip;
     private EditText search;
     private AppMenu appMenu;
-    private SideDrawers drawers;
+    private TabDrawers drawers;
     private WidgetDesk desk;
     private Desktop desktop;
     private PanelCarry carry;
@@ -137,7 +137,7 @@ public class HomeActivity extends LookedActivity {
                     }
                 });
         desktop.useCarryOrigin(carry::fromBarPlace);
-        drawers = new SideDrawers(this, look, desk);
+        drawers = new TabDrawers(this, look, desk);
         drawers.onChange(this::showDesktop);
         desktop.onCarry(this::carrying);
         carry.onCarry(this::carrying);
@@ -156,9 +156,10 @@ public class HomeActivity extends LookedActivity {
                 openFurther();
             }
         });
+        findViewById(R.id.panel_close).setOnClickListener(view -> showPanel(Panel.CLOSED));
         findViewById(R.id.web_search).setOnClickListener(view -> searchWeb());
         findViewById(R.id.make_default).setOnClickListener(view -> askToBeHome());
-        keepClearOfSystemBars(findViewById(R.id.root));
+        keepClearOfSystemBars(findViewById(R.id.screen));
     }
 
     @Override
@@ -179,6 +180,7 @@ public class HomeActivity extends LookedActivity {
         scheduleLookChange();
         desk.adoptArrived();
         redraw(); // Settings may have changed the icons, the rows or the menus.
+        drawers.refreshBar(); // Or the bar.
         RoleManager roles = getSystemService(RoleManager.class);
         findViewById(R.id.make_default).setVisibility(
                 roles.isRoleHeld(RoleManager.ROLE_HOME) ? View.GONE : View.VISIBLE);
@@ -524,8 +526,9 @@ public class HomeActivity extends LookedActivity {
     }
 
     /**
-     * The desktop's icons and widgets are out of sight while a drawer or panel is open, so they do
-     * not muddy a see-through drawer. The wallpaper and the bottom bar stay. While an app is
+     * The desktop's icons and widgets are out of sight while a panel is open, so they do not muddy a
+     * see-through one. The wallpaper and the bottom bar stay. A drawer covers the whole screen, so
+     * then all of the home screen but the wallpaper is out of sight. While an app is
      * carried the desktop is back, because it is where the app may be dropped. Not drawn, not
      * touched, but still there, so the widgets are not rebuilt.
      */
@@ -533,7 +536,12 @@ public class HomeActivity extends LookedActivity {
         if (drawers == null) {
             return;
         }
-        boolean hide = !carryOn && (panel != Panel.CLOSED || drawers.isOpen());
+        View all = findViewById(R.id.root);
+        int seen = drawers.isOpen() ? View.INVISIBLE : View.VISIBLE;
+        if (all.getVisibility() != seen) {
+            all.setVisibility(seen);
+        }
+        boolean hide = !carryOn && panel != Panel.CLOSED;
         View grid = findViewById(R.id.desktop_grid);
         int wanted = hide ? View.INVISIBLE : View.VISIBLE;
         if (grid.getVisibility() != wanted) {
@@ -550,7 +558,7 @@ public class HomeActivity extends LookedActivity {
         if (open) {
             drawers.close();
         }
-        drawers.showTabs(!open);
+        drawers.showBar(!open);
         showDesktop();
         AppButton button = findViewById(R.id.app_button);
         button.showOpen(panel == Panel.CLOSED ? AppButton.CLOSED
@@ -560,6 +568,7 @@ public class HomeActivity extends LookedActivity {
         }
         boolean all = panel == Panel.ALL;
         infoStrip.show(!all);
+        findViewById(R.id.panel_name).setVisibility(all ? View.VISIBLE : View.GONE);
         // Pinned sits low and small. All apps fills the screen, which puts search at the top.
         FrameLayout.LayoutParams size = (FrameLayout.LayoutParams) sheet.getLayoutParams();
         size.height = all ? ViewGroup.LayoutParams.MATCH_PARENT : ViewGroup.LayoutParams.WRAP_CONTENT;
@@ -581,7 +590,8 @@ public class HomeActivity extends LookedActivity {
         mostUsed.show(used);
 
         TextView title = findViewById(R.id.panel_title);
-        title.setText(all ? R.string.all_apps : R.string.pinned_apps);
+        title.setText(R.string.pinned_apps);
+        title.setVisibility(all ? View.GONE : View.VISIBLE); // The full list has its name at the top.
         findViewById(R.id.no_pins).setVisibility(!all && pinned.isEmpty() ? View.VISIBLE : View.GONE);
         findViewById(R.id.most_used_title).setVisibility(used.isEmpty() ? View.GONE : View.VISIBLE);
     }
@@ -750,14 +760,15 @@ public class HomeActivity extends LookedActivity {
     }
 
     /** The screen runs edge to edge, so make room for the status and navigation bars. */
-    private void keepClearOfSystemBars(ViewGroup root) {
-        root.setOnApplyWindowInsetsListener((view, insets) -> {
+    private void keepClearOfSystemBars(ViewGroup screen) {
+        screen.setOnApplyWindowInsetsListener((view, insets) -> {
             Insets bars = insets.getInsets(WindowInsets.Type.systemBars()
                     | WindowInsets.Type.displayCutout() | WindowInsets.Type.ime());
             // With the keyboard up, the bottom bar would only take room from the results.
             findViewById(R.id.bar).setVisibility(
                     insets.isVisible(WindowInsets.Type.ime()) ? View.GONE : View.VISIBLE);
-            view.setPadding(bars.left, bars.top, bars.right, bars.bottom);
+            findViewById(R.id.root).setPadding(bars.left, bars.top, bars.right, bars.bottom);
+            drawers.keepClearOf(bars);
             return WindowInsets.CONSUMED;
         });
     }

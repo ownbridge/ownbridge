@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Drawn from Google's Noto Emoji font, weight 500. Copyright 2013 Google LLC, SIL Open Font
+     License 1.1. The licence is in res/raw/noto_emoji_licence.txt. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp"
+    android:viewportWidth="24" android:viewportHeight="24">
+    <path android:fillColor="@color/art_line"
+        android:pathData="M12 21.6Q15.6 18.8 17.9 16.5Q20.2 14.1 21.3 12Q22.4 9.9 22.4 7.9Q22.4 6.8 22 5.8Q21.6 4.7 20.9 4Q20.2 3.2 19.3 2.8Q18.3 2.4 17.2 2.4Q16.1 2.4 15.1 2.8Q14 3.2 13.2 4Q12.4 4.7 12 5.6Q11.6 4.7 10.8 4Q10 3.2 8.9 2.8Q7.9 2.4 6.8 2.4Q5.7 2.4 4.7 2.8Q3.8 3.2 3.1 4Q2.4 4.7 2 5.8Q1.6 6.8 1.6 7.9Q1.6 9.9 2.7 12Q3.8 14.1 6.1 16.5Q8.4 18.8 12 21.6ZM11.6 20.2Q10.7 19.5 9.9 18.8V4.3Q10.3 4.7 10.7 5.2Q11.2 5.7 11.6 6.4ZM12.4 6.4Q12.8 5.7 13.3 5.2Q13.7 4.7 14.1 4.3V18.8Q13.3 19.5 12.4 20.2ZM9 3.7V18.1Q8.1 17.3 7.3 16.5V3.3Q8.2 3.4 9 3.7ZM15 18.1V3.8Q15.8 3.4 16.7 3.3V16.5Q15.9 17.3 15 18.1ZM17.6 15.6V3.3Q18.5 3.3 19.3 3.8V13.6Q18.6 14.6 17.6 15.6ZM6.4 3.3V15.6Q5.4 14.6 4.7 13.6V3.8Q5.5 3.3 6.4 3.3ZM20.2 12.4V4.4Q20.7 4.9 21 5.5Q21.6 6.6 21.6 7.9Q21.6 9.7 20.6 11.7Q20.4 12 20.2 12.4ZM3.8 4.4V12.4Q3.6 12 3.4 11.7Q2.4 9.7 2.4 7.9Q2.4 6.6 3 5.5Q3.3 4.9 3.8 4.4Z" />
+</vector>

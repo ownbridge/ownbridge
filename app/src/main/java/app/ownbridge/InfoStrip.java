@@ -27,8 +27,9 @@ final class InfoStrip {
         this.home = home;
         strip = home.findViewById(R.id.info_strip);
         alarm = home.findViewById(R.id.info_alarm);
-        // Day, date and month in the order this language puts them.
-        String date = DateFormat.getBestDateTimePattern(Locale.getDefault(), "EEEEdMMMM");
+        // In the order of the phone's own region, and short, to stay on one line beside the time.
+        String date = ShortDate.shorten(
+                DateFormat.getBestDateTimePattern(Locale.getDefault(), ShortDate.PARTS));
         TextClock day = home.findViewById(R.id.info_date);
         day.setFormat12Hour(date);
         day.setFormat24Hour(date);

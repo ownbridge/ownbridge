@@ -64,7 +64,7 @@ public final class StorageActivity extends LookedActivity {
             view.setPadding(bars.left, bars.top, bars.right, bars.bottom);
             return WindowInsets.CONSUMED;
         });
-        content.addView(rows.title(R.string.storage));
+        content.addView(rows.title(R.string.storage, this::finish));
     }
 
     @Override
@@ -121,7 +121,7 @@ public final class StorageActivity extends LookedActivity {
 
     private void render(Snapshot shown) {
         content.removeAllViews();
-        content.addView(rows.title(R.string.storage));
+        content.addView(rows.title(R.string.storage, this::finish));
         content.addView(rows.note(getString(R.string.storage_intro)));
 
         content.addView(rows.header(R.string.section_storage_working));
@@ -161,6 +161,7 @@ public final class StorageActivity extends LookedActivity {
         content.addView(rows.header(R.string.section_storage_erase));
         content.addView(rows.action(R.string.storage_erase,
                 getString(R.string.storage_erase_summary), this::confirmErase));
+        rows.groupIntoCards(content);
     }
 
     // ---- What the rows do -----------------------------------------------------------------

@@ -1,9 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Soft charcoal, not pure black. -->
-    <color name="panel">#F22B2B2E</color>
-    <color name="text">#FFECEAE6</color>
-    <color name="search">#1FFFFFFF</color>
+    <color name="text">#FFEAE5DC</color>
+    <color name="card">#FF232A34</color>
     <color name="hint">#FFA5A3A0</color>
     <color name="art_ground">#FF151A21</color>
     <color name="art_line">#FFEAE5DC</color>

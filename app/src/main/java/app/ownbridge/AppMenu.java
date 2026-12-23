@@ -10,8 +10,6 @@ import android.content.pm.ApplicationInfo;
 import android.content.pm.LauncherApps;
 import android.content.pm.PackageManager;
 import android.content.pm.ShortcutInfo;
-import android.content.res.ColorStateList;
-import android.content.res.TypedArray;
 import android.graphics.Color;
 import android.graphics.Paint;
 import android.graphics.Rect;
@@ -173,8 +171,8 @@ final class AppMenu {
             redraw.run();
         };
         PopupWindow[] window = new PopupWindow[1];
-        int base = themeColour(android.R.attr.colorBackgroundFloating);
-        int text = themeColour(android.R.attr.textColorPrimary);
+        int base = home.getColor(R.color.art_ground);
+        int text = home.getColor(R.color.text);
         LinearLayout row = new LinearLayout(home);
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.addView(column(lines, null, MENU_MIN_DP, base, text, window, pick));
@@ -227,7 +225,7 @@ final class AppMenu {
         box.setOrientation(LinearLayout.VERTICAL);
         GradientDrawable shape = new GradientDrawable();
         shape.setColor(colour);
-        shape.setCornerRadius(12 * density);
+        shape.setCornerRadius(20 * density);
         box.setBackground(shape);
         box.setElevation(6 * density);
         int pad = Math.round(8 * density);
@@ -264,17 +262,6 @@ final class AppMenu {
             box.addView(item);
         }
         return box;
-    }
-
-    /** A colour of the current theme. */
-    private int themeColour(int attribute) {
-        TypedArray values = home.obtainStyledAttributes(new int[] {attribute});
-        try {
-            ColorStateList colours = values.getColorStateList(0);
-            return colours == null ? Color.GRAY : colours.getDefaultColor();
-        } finally {
-            values.recycle();
-        }
     }
 
     /** {@code from} moved this share of the way towards {@code to}, fully opaque. */

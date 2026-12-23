@@ -21,7 +21,7 @@ final class GridPlan {
 
     /**
      * Apps per row on the desktop, for this many apps per row in the lists. The desktop is 104 dp
-     * narrower than the lists, because the side tabs need room, so with the same number its cells
+     * narrower than the lists, because the floating bar needs room, so with the same number its cells
      * would be narrower than the lists'. One fewer comes nearest to the same width.
      */
     static int desktopColumns(int listColumns) {

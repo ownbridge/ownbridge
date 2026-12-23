@@ -12,7 +12,7 @@ import java.util.List;
 
 /**
  * A finger carrying one child of a vertical column up or down to another place in it: a widget in
- * a drawer, or a tab on a side. The child follows the finger. The ones it passes slide a step out
+ * a drawer. The child follows the finger. The ones it passes slide a step out
  * of its way, so where it would land is plain to see. Nothing is changed until the finger lets go,
  * and then the owner of the column is told which place the child chose.
  *
@@ -58,7 +58,7 @@ final class ColumnDrag implements LongPressFrame.Drag {
     private float fingerX;
     private float fingerY;
     private boolean overBin;
-    /** The list the column scrolls in, or null (a column of tabs does not scroll). */
+    /** The list the column scrolls in, or null if it does not scroll. */
     private final ScrollView scroll;
     /** How far the finger has moved since the press, not counting the scrolling. */
     private float movedY;
@@ -221,7 +221,7 @@ final class ColumnDrag implements LongPressFrame.Drag {
 
     /**
      * Carried up out of its column, the child must not be cut off by the scrolling drawer round it,
-     * and must draw over the drawer's title. So every parent up to the root stops clipping, and the
+     * and must draw over the drawer's title. So every parent up to the whole screen stops clipping, and the
      * part of the screen holding the child is lifted over its neighbours. Undone in
      * {@link #putBack}.
      */
@@ -230,7 +230,7 @@ final class ColumnDrag implements LongPressFrame.Drag {
         View at = column;
         while (at.getParent() instanceof ViewGroup) {
             ViewGroup parent = (ViewGroup) at.getParent();
-            if (parent.getId() == R.id.root) {
+            if (parent.getId() == R.id.screen) {
                 break;
             }
             if (parent.getClipChildren()) {

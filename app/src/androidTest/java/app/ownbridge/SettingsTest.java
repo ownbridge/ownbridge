@@ -43,7 +43,7 @@ public class SettingsTest {
         try (ActivityScenario<SettingsActivity> page = ActivityScenario.launch(SettingsActivity.class)) {
             page.onActivity(activity -> {
                 LinearLayout rows = activity.findViewById(R.id.settings_content);
-                // A title, six headings and the rows between them.
+                // A title, the headings and the rows between them.
                 assertTrue("only " + rows.getChildCount() + " rows", rows.getChildCount() > 20);
             });
         }

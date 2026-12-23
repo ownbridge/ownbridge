@@ -8,8 +8,6 @@ import static org.junit.Assert.assertTrue;
 
 import android.content.Context;
 import android.os.SystemClock;
-import android.view.InputDevice;
-import android.view.MotionEvent;
 import android.view.View;
 import android.widget.GridView;
 import android.widget.TextView;
@@ -113,8 +111,12 @@ public class HomeTest {
                 activity.findViewById(R.id.tab_assistant).performClick();
                 activity.findViewById(R.id.app_button).performClick();
                 assertEquals(View.GONE, activity.findViewById(R.id.drawer).getVisibility());
-                assertEquals(View.GONE, activity.findViewById(R.id.left_tabs).getVisibility());
-                assertEquals(View.GONE, activity.findViewById(R.id.right_tabs).getVisibility());
+                assertEquals(View.VISIBLE, activity.findViewById(R.id.root).getVisibility());
+                assertEquals("the bar makes way", View.GONE,
+                        activity.findViewById(R.id.floating_bar).getVisibility());
+                activity.findViewById(R.id.panel_close).performClick();
+                assertEquals(View.GONE, activity.findViewById(R.id.panel).getVisibility());
+                assertEquals(View.VISIBLE, activity.findViewById(R.id.floating_bar).getVisibility());
             });
         }
     }
@@ -155,98 +157,27 @@ public class HomeTest {
         }
     }
 
+    /** Android's own patterns for some regions, not ones made up for a test on a computer. */
     @Test
-    public void draggedWidthIsRemembered() {
-        // Start from a wide but not full width (the narrowest a drawer goes is 240 dp, 630 px on the test phone, so it has room to shrink by 200). At full width the tab sits against the screen edge, where
-        // Android's own back gesture competes for the touch and this test failed now and then.
-        // How a real finger fares there is a question for the phone, not this test.
-        new LookStore(context).setDrawerWidth("CALENDAR", 850);
-        try (ActivityScenario<HomeActivity> home = ActivityScenario.launch(HomeActivity.class)) {
-            AtomicInteger before = new AtomicInteger();
-            home.onActivity(activity -> {
-                activity.findViewById(R.id.tab_calendar).performClick();
-                before.set(activity.findViewById(R.id.drawer).getLayoutParams().width);
-            });
-            // Let the tab finish sliding out with its drawer.
-            // A touch put in from outside goes to the window that has focus, so wait for that too, and for the tab to stop moving on the screen.
-            Waits.until(home, "the home screen never got window focus", activity -> activity.hasWindowFocus());
-            Waits.settled(home, activity -> {
-                int[] at = new int[2];
-                activity.findViewById(R.id.tab_calendar).getLocationOnScreen(at);
-                return activity.findViewById(R.id.tab_calendar).getTranslationX()
-                        + "/" + activity.findViewById(R.id.drawer).getTranslationX()
-                        + "/" + activity.findViewById(R.id.drawer).getWidth()
-                        + "/" + at[0] + "," + at[1] + "/" + activity.hasWindowFocus();
-            });
-
-            int[] place = new int[2];
-            home.onActivity(activity -> {
-                View tab = activity.findViewById(R.id.tab_calendar);
-                tab.getLocationOnScreen(place);
-                place[0] += tab.getWidth() / 2;
-                place[1] += tab.getHeight() / 2;
-            });
-            // Say what the screen looked like at the press, so a lost drag can be told from a tab that was not there.
-            StringBuilder state = new StringBuilder();
-            home.onActivity(activity -> state.append("focus=").append(activity.hasWindowFocus())
-                    .append(" drawerShown=").append(activity.findViewById(R.id.drawer).getVisibility() == View.VISIBLE)
-                    .append(" tabAt=").append(place[0]).append(',').append(place[1])
-                    .append(" widthBefore=").append(before.get()));
-            // This drawer is on the right, so a drag to the right makes it narrower.
-            dragOnScreen(place[0], place[1], 200);
-
-            home.onActivity(activity -> {
-                View tab = activity.findViewById(R.id.tab_calendar);
-                View drawer = activity.findViewById(R.id.drawer);
-                int[] after = new int[2];
-                tab.getLocationOnScreen(after);
-                assertEquals("drag lost? " + state + " tabNow=" + after[0] + "," + after[1]
-                        + " focusNow=" + activity.hasWindowFocus(),
-                        before.get() - 200, drawer.getLayoutParams().width);
-                tab.performClick();
-                tab.performClick();
-                assertEquals(before.get() - 200, drawer.getLayoutParams().width);
-            });
-        }
-    }
-
-    /** A finger on the screen itself, so Android decides which view gets it, as on a real phone. */
-    private static void dragOnScreen(float x, float y, float across) {
-        long down = SystemClock.uptimeMillis();
-        send(down, MotionEvent.ACTION_DOWN, x, y);
-        for (int step = 1; step <= 10; step++) {
-            send(down, MotionEvent.ACTION_MOVE, x + across * step / 10, y);
-        }
-        send(down, MotionEvent.ACTION_UP, x + across, y);
-        InstrumentationRegistry.getInstrumentation().waitForIdleSync();
-    }
-
-    private static void send(long down, int action, float x, float y) {
-        MotionEvent event =
-                MotionEvent.obtain(down, SystemClock.uptimeMillis(), action, x, y, 0);
-        event.setSource(InputDevice.SOURCE_TOUCHSCREEN);
-        InstrumentationRegistry.getInstrumentation().getUiAutomation().injectInputEvent(event, true);
-        event.recycle();
-    }
-
-    @Test
-    public void shutTabsLeaveASliverToTapWhileADrawerIsOut() {
-        try (ActivityScenario<HomeActivity> home = ActivityScenario.launch(HomeActivity.class)) {
-            home.onActivity(activity -> activity.findViewById(R.id.tab_librarian).performClick());
-            // Let the tabs finish sliding.
-            Waits.settled(home, activity -> activity.findViewById(R.id.tab_assistant).getTranslationX()
-                    + "/" + activity.findViewById(R.id.tab_librarian).getTranslationX());
-            home.onActivity(activity -> {
-                View assistant = activity.findViewById(R.id.tab_assistant);
-                assertTrue("a shut tab stays on screen", assistant.getVisibility() == View.VISIBLE);
-                assertTrue("a shut tab is pushed toward its edge", assistant.getTranslationX() < 0);
-                // A tap on the sliver swaps drawers.
-                assistant.performClick();
-            });
-            Waits.within(home, 5000, activity ->
-                    activity.findViewById(R.id.tab_assistant).getTranslationX() > 0);
-            home.onActivity(activity -> assertTrue("the tapped tab is out now",
-                    activity.findViewById(R.id.tab_assistant).getTranslationX() > 0));
+    public void theDateFollowsThePhonesRegion() {
+        java.util.Date day = new java.util.GregorianCalendar(2026, 11, 23).getTime();
+        String[][] wanted = {{"en-GB", "Wed, 23 Dec '26"}, {"en-NL", "Wed, 23 Dec '26"},
+                {"nl-NL", "wo 23 dec '26"}, {"en-US", "Wed, Dec 23 '26"}, {"zh-CN", "2026年12月23日周三"},
+                {"pt-BR", "qua., 23 de dez. de 2026"}};
+        java.util.Locale before = java.util.Locale.getDefault();
+        try {
+            for (String[] each : wanted) {
+                java.util.Locale region = java.util.Locale.forLanguageTag(each[0]);
+                String pattern = ShortDate.shorten(
+                        android.text.format.DateFormat.getBestDateTimePattern(region, ShortDate.PARTS));
+                // The clock on the screen writes its text with this same Android class.
+                java.util.Locale.setDefault(region);
+                assertEquals(each[0] + " with " + pattern, each[1],
+                        android.text.format.DateFormat.format(pattern, day).toString()
+                                .replace("dec.", "dec"));
+            }
+        } finally {
+            java.util.Locale.setDefault(before);
         }
     }
 }
