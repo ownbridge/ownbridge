@@ -63,6 +63,8 @@ final class TabDrawers {
         dp = home.getResources().getDisplayMetrics().density;
 
         endEditingOnTapBeside((View) widgets.getParent());
+        // No touch may reach the home screen behind, not even one that nothing in the drawer wants.
+        drawer.setOnTouchListener((view, event) -> true);
         home.findViewById(R.id.drawer_close).setOnClickListener(view -> close());
         home.findViewById(R.id.add_widget).setOnClickListener(view -> {
             if (open != null) {
@@ -182,6 +184,7 @@ final class TabDrawers {
         close();
         open = which;
         title.setText(which.label);
+        drawer.setAccessibilityPaneTitle(home.getString(R.string.drawer_of, home.getString(which.label)));
         job.setText(which.job);
         job.setVisibility(job.length() == 0 ? View.GONE : View.VISIBLE);
         showWidgets();

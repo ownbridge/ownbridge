@@ -8,11 +8,14 @@ import static org.junit.Assert.assertTrue;
 
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.graphics.Bitmap;
+import android.graphics.Color;
 import android.os.SystemClock;
 import android.view.InputDevice;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewConfiguration;
+import android.view.ViewGroup;
 import android.widget.TextView;
 
 import androidx.test.core.app.ActivityScenario;
@@ -71,6 +74,7 @@ public class FloatingBarTest {
                 from = to;
                 letAndroidHearOfTheGrip();
             }
+            home.onActivity(activity -> assertEquals("Android took a touch", 0, bar(activity).touchesLost()));
         }
     }
 
@@ -85,8 +89,9 @@ public class FloatingBarTest {
             float[] grip = middleOf(home, R.id.bar_grip);
             float[] screen = middleOf(home, R.id.floating_bar);
             swipe(2 * screen[0] - 2, grip[1], 2 * screen[0] - grip[0], grip[1]);
-            assertFalse("Android did not take the swipe, so this phone cannot test the back swipe",
-                    Waits.within(home, 1500, activity -> look.barEdge() == BarPlan.Edge.LEFT));
+            assertTrue("Android did not take the swipe, so this phone cannot test the back swipe",
+                    Waits.within(home, 3000, activity -> bar(activity).touchesLost() == 1));
+            assertEquals("a lost touch puts the bar back", BarPlan.Edge.RIGHT, look.barEdge());
         }
     }
 
@@ -182,12 +187,12 @@ public class FloatingBarTest {
         try (ActivityScenario<HomeActivity> home = ActivityScenario.launch(HomeActivity.class)) {
             ready(home);
             Waits.until(home, "the bar did not fade", activity -> Math.abs(
-                    ((FloatingBar) activity.findViewById(R.id.floating_bar)).solid() - 0.6f) < 0.01f);
+                    bar(activity).solid() - 0.6f) < 0.01f);
             float[] music = middleOf(home, R.id.tab_music);
             long down = SystemClock.uptimeMillis();
             send(down, MotionEvent.ACTION_DOWN, music[0], music[1]);
             Waits.until(home, "the bar did not wake", activity ->
-                    ((FloatingBar) activity.findViewById(R.id.floating_bar)).solid() == 1f);
+                    bar(activity).solid() == 1f);
             send(down, MotionEvent.ACTION_CANCEL, music[0], music[1]);
         }
     }
@@ -212,34 +217,234 @@ public class FloatingBarTest {
         assertEquals("NOTEPAD,CALENDAR,HEALTH,BUDGET", prefs.getString("tabOrder.right", ""));
     }
 
-    /** What an older build saved in all eight drawers is found again, as tall as it was, and untouched. */
+    /**
+     * The exact text that 0.3.39 saves for each drawer and the desktop, with a version to undo in
+     * one of them. It is found again, as tall as it was, and opening the drawers leaves it alone.
+     */
     @Test
     public void everyDrawerStillHasItsWidgetsAfterTheUpdate() {
-        WidgetStore store = new WidgetStore(context);
-        for (Drawer each : Drawer.values()) {
-            store.saveHistory(each.name(), LayoutHistory.startingWith(WidgetLayout.empty().with(
-                    new WidgetLayout.Placement(900 + each.ordinal(), each.name(), 120 + each.ordinal()))));
-        }
         SharedPreferences prefs = context.getSharedPreferences("widgets", Context.MODE_PRIVATE);
+        SharedPreferences.Editor older = prefs.edit();
+        for (Drawer each : Drawer.values()) {
+            older.putString("history." + each.name(), "at=0\nStart\t" + (900 + each.ordinal()) + ","
+                    + each.name() + "," + heightOf(each));
+        }
+        older.putString("history.MUSIC",
+                "at=1\nStart\t903,MUSIC,172\nAdded Clock\t903,MUSIC,172;950,MUSIC,240");
+        older.putString("history.desktop", "at=0\nStart\t960,desktop,120");
+        older.commit();
         java.util.Map<String, ?> before = new java.util.HashMap<>(prefs.getAll());
         float dp = context.getResources().getDisplayMetrics().density;
         try (ActivityScenario<HomeActivity> home = ActivityScenario.launch(HomeActivity.class)) {
             home.onActivity(activity -> {
+                assertEquals(960, activity.widgetDesk().desktopLayout().in("desktop").get(0).id);
                 for (Drawer each : Drawer.values()) {
                     activity.findViewById(each.tab).performClick();
-                    android.view.ViewGroup widgets = activity.findViewById(R.id.drawer_widgets);
-                    assertEquals(each.name(), 1, widgets.getChildCount());
-                    assertEquals(each.name(), Math.round((120 + each.ordinal()) * dp),
+                    ViewGroup widgets = activity.findViewById(R.id.drawer_widgets);
+                    assertEquals(each.name(), each == Drawer.MUSIC ? 2 : 1, widgets.getChildCount());
+                    assertEquals(each.name(), Math.round(heightOf(each) * dp),
                             widgets.getChildAt(0).getLayoutParams().height);
+                    assertEquals(each == Drawer.MUSIC,
+                            activity.findViewById(R.id.undo_widget).isEnabled());
                     activity.onBackPressed();
                     assertEquals(View.GONE, activity.findViewById(R.id.drawer).getVisibility());
                 }
             });
         }
-        for (Drawer each : Drawer.values()) {
-            String key = "history." + each.name();
+        for (String key : before.keySet()) {
             assertEquals(key, before.get(key), prefs.getAll().get(key));
         }
+    }
+
+    private static int heightOf(Drawer drawer) {
+        return 160 + 4 * drawer.ordinal();
+    }
+
+    /** A solid bar once hid its own symbols, because its shadow layer lay over them. */
+    @Test
+    public void theSymbolsCanBeSeenOnASolidBar() {
+        look.setBarSeeThrough(0);
+        try (ActivityScenario<HomeActivity> home = ActivityScenario.launch(HomeActivity.class)) {
+            ready(home);
+            home.onActivity(activity -> assertEquals(1f, bar(activity).solid(), 0f));
+            Bitmap screen = InstrumentationRegistry.getInstrumentation().getUiAutomation().takeScreenshot();
+            int ink = context.getColor(R.color.art_light); // The usual look is the dark one.
+            for (Drawer each : Drawer.values()) {
+                assertTrue(each + " cannot be seen", inkIn(screen, home, each.tab, ink) > 40);
+            }
+            assertTrue("the grip cannot be seen", dotsIn(screen, home, R.id.bar_grip) > 40);
+        }
+    }
+
+    private static int inkIn(Bitmap screen, ActivityScenario<HomeActivity> home, int id, int ink) {
+        int found = 0;
+        for (int dot : pixelsOf(screen, home, id)) {
+            if (Math.abs(Color.red(dot) - Color.red(ink)) < 24
+                    && Math.abs(Color.green(dot) - Color.green(ink)) < 24
+                    && Math.abs(Color.blue(dot) - Color.blue(ink)) < 24) {
+                found++;
+            }
+        }
+        return found;
+    }
+
+    /** The grip's line is a little see-through, so it is only looked for as clearly lighter dots. */
+    private static int dotsIn(Bitmap screen, ActivityScenario<HomeActivity> home, int id) {
+        int found = 0;
+        for (int dot : pixelsOf(screen, home, id)) {
+            if (Color.red(dot) > 130) {
+                found++;
+            }
+        }
+        return found;
+    }
+
+    /** The middle 24 dp or so of a view, on the picture, which stays inside the bar. */
+    private static int[] pixelsOf(Bitmap screen, ActivityScenario<HomeActivity> home, int id) {
+        float[] middle = middleOf(home, id);
+        float dp = InstrumentationRegistry.getInstrumentation().getTargetContext().getResources()
+                .getDisplayMetrics().density;
+        int half = Math.round(12 * dp);
+        int[] dots = new int[4 * half * half];
+        screen.getPixels(dots, 0, 2 * half, Math.round(middle[0]) - half, Math.round(middle[1]) - half,
+                2 * half, 2 * half);
+        return dots;
+    }
+
+    @Test
+    public void aFingerThatTremblesOnTheBorderOfTwoSymbolsMovesNothing() {
+        try (ActivityScenario<HomeActivity> home = ActivityScenario.launch(HomeActivity.class)) {
+            ready(home);
+            float[] music = middleOf(home, R.id.tab_music);
+            float[] calendar = middleOf(home, R.id.tab_calendar);
+            float border = (music[1] + calendar[1]) / 2;
+            long down = SystemClock.uptimeMillis();
+            send(down, MotionEvent.ACTION_DOWN, music[0], border - 3);
+            Waits.until(home, "the name did not show", activity ->
+                    activity.findViewById(R.id.bar_name).getVisibility() == View.VISIBLE);
+            for (int step = 0; step < 6; step++) {
+                send(down, MotionEvent.ACTION_MOVE, music[0], border + (step % 2 == 0 ? 3 : -3));
+            }
+            send(down, MotionEvent.ACTION_UP, music[0], border + 3);
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+            assertEquals("", look.barOrder());
+        }
+    }
+
+    @Test
+    public void aTouchThatAndroidTakesAwayPutsTheOrderBack() {
+        try (ActivityScenario<HomeActivity> home = ActivityScenario.launch(HomeActivity.class)) {
+            ready(home);
+            float[] music = middleOf(home, R.id.tab_music);
+            float[] assistant = middleOf(home, R.id.tab_assistant);
+            long down = SystemClock.uptimeMillis();
+            send(down, MotionEvent.ACTION_DOWN, music[0], music[1]);
+            Waits.until(home, "the name did not show", activity ->
+                    activity.findViewById(R.id.bar_name).getVisibility() == View.VISIBLE);
+            send(down, MotionEvent.ACTION_MOVE, music[0], assistant[1]);
+            send(down, MotionEvent.ACTION_CANCEL, music[0], assistant[1]);
+            Waits.until(home, "the touch was not seen as lost", activity -> bar(activity).touchesLost() == 1);
+            assertEquals("", look.barOrder());
+            assertEquals(music[1], middleOf(home, R.id.tab_music)[1], 1);
+        }
+    }
+
+    @Test
+    public void aTapOnTheGripOpensItsMenu() {
+        try (ActivityScenario<HomeActivity> home = ActivityScenario.launch(HomeActivity.class)) {
+            ready(home);
+            float[] grip = middleOf(home, R.id.bar_grip);
+            tap(grip[0], grip[1]);
+            Waits.until(home, "no menu took the focus", activity -> !activity.hasWindowFocus());
+            assertEquals(BarPlan.Edge.RIGHT, look.barEdge());
+        }
+    }
+
+    /** The bar's view covers the whole space, so a touch just beside the bar must fall through it. */
+    @Test
+    public void aSwipeUpBesideTheBarStillOpensTheApps() {
+        try (ActivityScenario<HomeActivity> home = ActivityScenario.launch(HomeActivity.class)) {
+            ready(home);
+            float[] middle = middleOf(home, R.id.floating_bar);
+            swipe(middle[0], middle[1] * 1.3f, middle[0], middle[1] * 0.7f);
+            Waits.until(home, "the apps did not open", activity ->
+                    activity.findViewById(R.id.panel).getVisibility() == View.VISIBLE);
+        }
+    }
+
+    /** Two widgets in one drawer: one is carried past the other, and then to the bin and back by undo. */
+    @Test
+    public void aWidgetIsCarriedInAFullScreenDrawerAndToTheBin() {
+        context.getSharedPreferences("widgets", Context.MODE_PRIVATE).edit().putString("history.MUSIC",
+                "at=0\nStart\t901,MUSIC,120;902,MUSIC,120").commit();
+        try (ActivityScenario<HomeActivity> home = ActivityScenario.launch(HomeActivity.class)) {
+            ready(home);
+            home.onActivity(activity -> activity.findViewById(R.id.tab_music).performClick());
+            Waits.settled(home, activity -> activity.findViewById(R.id.drawer).getTranslationY() + "");
+            float dp = context.getResources().getDisplayMetrics().density;
+            float[] first = widgetAt(home, 0);
+            carry(home, first, first[0], first[1] + 170 * dp);
+            Waits.until(home, "the widgets did not change places", activity -> ids(activity).equals("902,901"));
+
+            float[] bin = new float[2];
+            home.onActivity(activity -> System.arraycopy(
+                    activity.desktop().bins().centreOnScreen(DropBins.Bin.TOP), 0, bin, 0, 2));
+            carry(home, widgetAt(home, 0), bin[0], bin[1]);
+            Waits.until(home, "the bin did not take it", activity -> ids(activity).equals("901"));
+            home.onActivity(activity -> {
+                assertFalse("the bins are gone", activity.desktop().bins().isShown());
+                activity.findViewById(R.id.undo_widget).performClick();
+                assertEquals("902,901", ids(activity));
+            });
+        }
+    }
+
+    private static String ids(HomeActivity activity) {
+        StringBuilder ids = new StringBuilder();
+        for (WidgetLayout.Placement each : new WidgetStore(activity).history("MUSIC").current().in("MUSIC")) {
+            ids.append(ids.length() == 0 ? "" : ",").append(each.id);
+        }
+        return ids.toString();
+    }
+
+    private static float[] widgetAt(ActivityScenario<HomeActivity> home, int index) {
+        float[] middle = new float[2];
+        Waits.until(home, "no widget there", activity -> {
+            ViewGroup widgets = activity.findViewById(R.id.drawer_widgets);
+            return widgets.getChildCount() > index && widgets.getChildAt(index).getHeight() > 0;
+        });
+        home.onActivity(activity -> {
+            View widget = ((ViewGroup) activity.findViewById(R.id.drawer_widgets)).getChildAt(index);
+            int[] at = new int[2];
+            widget.getLocationOnScreen(at);
+            middle[0] = at[0] + widget.getWidth() / 2f;
+            middle[1] = at[1] + widget.getHeight() / 2f;
+        });
+        return middle;
+    }
+
+    private static void carry(ActivityScenario<HomeActivity> home, float[] from, float x, float y) {
+        long down = SystemClock.uptimeMillis();
+        send(down, MotionEvent.ACTION_DOWN, from[0], from[1]);
+        Waits.until(home, "the widget was not lifted", activity -> {
+            ViewGroup widgets = activity.findViewById(R.id.drawer_widgets);
+            for (int i = 0; i < widgets.getChildCount(); i++) {
+                if (((LongPressFrame) widgets.getChildAt(i)).isHeld()) {
+                    return true;
+                }
+            }
+            return false;
+        });
+        for (int step = 1; step <= 12; step++) {
+            SystemClock.sleep(STEP_MS);
+            send(down, MotionEvent.ACTION_MOVE, from[0] + (x - from[0]) * step / 12,
+                    from[1] + (y - from[1]) * step / 12);
+        }
+        send(down, MotionEvent.ACTION_UP, x, y);
+    }
+
+    private static FloatingBar bar(HomeActivity activity) {
+        return activity.findViewById(R.id.floating_bar);
     }
 
     @Test

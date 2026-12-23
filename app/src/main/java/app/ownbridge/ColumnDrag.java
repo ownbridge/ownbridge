@@ -221,7 +221,7 @@ final class ColumnDrag implements LongPressFrame.Drag {
 
     /**
      * Carried up out of its column, the child must not be cut off by the scrolling drawer round it,
-     * and must draw over the drawer's title. So every parent up to the root stops clipping, and the
+     * and must draw over the drawer's title. So every parent up to the whole screen stops clipping, and the
      * part of the screen holding the child is lifted over its neighbours. Undone in
      * {@link #putBack}.
      */

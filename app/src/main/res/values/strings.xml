@@ -146,6 +146,7 @@
     <string name="no_job" />
     <string name="empty_place">Empty place. Tap to choose an app to pin.</string>
     <string name="notepad_later">Your AI notepad and calculator. Coming later.</string>
+    <string name="drawer_of">%1$s drawer</string>
     <string name="close">Close</string>
     <string name="bar_grip">Move the tab bar</string>
     <string name="bar_menu">Where should the tab bar go?</string>

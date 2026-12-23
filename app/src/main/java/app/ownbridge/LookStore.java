@@ -271,7 +271,7 @@ final class LookStore {
         saved.edit().putInt("panelSeeThrough", SeeThrough.clamp(percent)).apply();
     }
 
-    /** How see-through the drawers behind the side tabs are, in percent, never past the floor. */
+    /** How see-through the drawers behind the tabs are, in percent, never past the floor. */
     int tabDrawerSeeThrough() {
         return SeeThrough.clamp(saved.getInt("tabDrawerSeeThrough", 0));
     }

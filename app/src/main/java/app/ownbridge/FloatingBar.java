@@ -65,6 +65,12 @@ public final class FloatingBar extends ViewGroup {
     private static final int NAME_AWAY_DP = 10;
     private static final int NAME_FROM_SCREEN_DP = 8;
     private static final int SHADOW_DP = 3;
+    /**
+     * Android draws a higher view over a lower one, whatever their order. So the symbols must be
+     * higher than the bar's shadow, or a solid bar covers them. A lifted one is higher still.
+     */
+    private static final int SYMBOL_HEIGHT_DP = SHADOW_DP + 1;
+    private static final int LIFTED_HEIGHT_DP = SYMBOL_HEIGHT_DP + 1;
 
     private final float dp;
     private final int slop;
@@ -105,6 +111,7 @@ public final class FloatingBar extends ViewGroup {
     private float alongBefore;
     private List<Tab> orderBefore;
     private final Runnable lift = this::lift;
+    private int touchesLost;
 
     public FloatingBar(Context context, AttributeSet attributes) {
         super(context, attributes);
@@ -125,11 +132,13 @@ public final class FloatingBar extends ViewGroup {
                 listener.openMenu();
             }
         });
+        grip.setElevation(SYMBOL_HEIGHT_DP * dp);
         addView(grip);
 
         Context swapped = swapped(context);
         for (Drawer each : Drawer.values()) {
             Tab tab = new Tab(context, each, swapped);
+            tab.setElevation(SYMBOL_HEIGHT_DP * dp);
             tabs.add(tab);
             addView(tab);
         }
@@ -145,6 +154,7 @@ public final class FloatingBar extends ViewGroup {
         pill.setColor(context.getColor(R.color.art_line));
         pill.setCornerRadius(100 * dp);
         name.setBackground(pill);
+        name.setElevation(LIFTED_HEIGHT_DP * dp);
         name.setVisibility(INVISIBLE);
         name.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
         addView(name);
@@ -251,7 +261,6 @@ public final class FloatingBar extends ViewGroup {
             name.setVisibility(INVISIBLE);
             return;
         }
-        name.setText(lifted.getContentDescription());
         name.measure(MeasureSpec.makeMeasureSpec(getWidth(), MeasureSpec.AT_MOST),
                 MeasureSpec.makeMeasureSpec(getHeight(), MeasureSpec.AT_MOST));
         float away = NAME_AWAY_DP * dp;
@@ -299,7 +308,7 @@ public final class FloatingBar extends ViewGroup {
         fading.start();
     }
 
-    /** Only the bar behind the symbols fades. The symbols stay solid, so they can always be read. */
+    /** Only the bar behind the symbols fades. The symbols stay solid, to be as readable as can be. */
     private void drawSolid() {
         face.setAlpha(Math.round(255 * solid));
         // A shadow shows through a see-through bar and dirties it, so it goes first.
@@ -388,6 +397,7 @@ public final class FloatingBar extends ViewGroup {
         }
         lifted = pressed;
         lifted.setLifted(true);
+        name.setText(lifted.drawer.label);
         performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
         placeName();
     }
@@ -402,11 +412,13 @@ public final class FloatingBar extends ViewGroup {
         }
         if (onGrip && moved) {
             carryBar(x, y);
-        } else if (lifted != null) {
+        } else if (lifted != null && moved) { // A finger that only trembles moves nothing.
             int to = Math.max(0, plan.tabAt(x, y));
             int from = tabs.indexOf(lifted);
             if (to != from) {
-                tabs.add(to, tabs.remove(from));
+                List<Tab> next = BarOrder.moved(tabs, from, to);
+                tabs.clear();
+                tabs.addAll(next);
                 performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
                 place(true);
             }
@@ -451,6 +463,7 @@ public final class FloatingBar extends ViewGroup {
         if (finger == NOBODY) {
             return;
         }
+        touchesLost++;
         edge = edgeBefore;
         along = alongBefore;
         tabs.clear();
@@ -481,6 +494,20 @@ public final class FloatingBar extends ViewGroup {
             order.add(each.drawer);
         }
         return order;
+    }
+
+    /** How often Android took a touch away, for the tests. */
+    int touchesLost() {
+        return touchesLost;
+    }
+
+    /** Out of sight in the middle of a touch, such as when a second finger opens the apps. */
+    @Override
+    public void onVisibilityAggregated(boolean isVisible) {
+        super.onVisibilityAggregated(isVisible);
+        if (!isVisible) {
+            fingerLost();
+        }
     }
 
     // ---- What is on the bar --------------------------------------------------------------
@@ -546,7 +573,7 @@ public final class FloatingBar extends ViewGroup {
             super(context);
             this.drawer = drawer;
             setId(drawer.tab);
-            setContentDescription(context.getString(drawer.label));
+            setContentDescription(context.getString(R.string.drawer_of, context.getString(drawer.label)));
             symbol = context.getDrawable(drawer.symbol).mutate();
             symbolLifted = swapped.getDrawable(drawer.symbol).mutate();
             round.setColor(context.getColor(R.color.art_line));
@@ -559,7 +586,7 @@ public final class FloatingBar extends ViewGroup {
 
         void setLifted(boolean on) {
             isLifted = on;
-            setTranslationZ(on ? 1 : 0); // Over the ones it passes.
+            setElevation((on ? LIFTED_HEIGHT_DP : SYMBOL_HEIGHT_DP) * dp); // Over the ones it passes.
             invalidate();
         }
 
@@ -581,7 +608,8 @@ public final class FloatingBar extends ViewGroup {
                 canvas.drawCircle(x, y, ROUND_DP * dp / 2, round);
             }
             Drawable drawn = isLifted ? symbolLifted : symbol;
-            int half = Math.round(drawer.symbolDp * dp / 2);
+            // On a low screen a tab gets less room than its symbol wants.
+            int half = Math.round(Math.min(drawer.symbolDp * dp, plan.tab * drawer.symbolDp / 28f) / 2);
             drawn.setBounds(Math.round(x) - half, Math.round(y) - half,
                     Math.round(x) + half, Math.round(y) + half);
             drawn.draw(canvas);

@@ -77,6 +77,9 @@
     <style name="RoundButton" parent="@android:style/Widget.DeviceDefault.Button.Borderless">
         <item name="android:layout_width">wrap_content</item>
         <item name="android:layout_height">48dp</item>
+        <item name="android:autoSizeMaxTextSize">15sp</item>
+        <item name="android:autoSizeMinTextSize">9sp</item>
+        <item name="android:autoSizeTextType">uniform</item>
         <item name="android:background">@drawable/round_button</item>
         <item name="android:drawablePadding">6dp</item>
         <item name="android:gravity">center</item>
@@ -93,8 +96,6 @@
     <!-- The button that matters most on its screen. -->
     <style name="RoundButton.Main">
         <item name="android:background">@drawable/round_button_main</item>
-        <item name="android:paddingStart">20dp</item>
-        <item name="android:paddingEnd">20dp</item>
         <item name="android:textColor">@color/art_ground</item>
     </style>
 </resources>

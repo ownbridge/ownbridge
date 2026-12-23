@@ -48,8 +48,8 @@ final class BarOrder {
     }
 
     /** The order after the tab at one place is carried to another. */
-    static List<String> moved(List<String> order, int from, int to) {
-        List<String> next = new ArrayList<>(order);
+    static <T> List<T> moved(List<T> order, int from, int to) {
+        List<T> next = new ArrayList<>(order);
         next.add(to, next.remove(from));
         return next;
     }
