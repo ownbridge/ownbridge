@@ -112,6 +112,8 @@ public final class FloatingBar extends ViewGroup {
     private List<Tab> orderBefore;
     private final Runnable lift = this::lift;
     private int touchesLost;
+    /** Whether Android is asked to keep its back swipe off the grip. Always, except in one test. */
+    private boolean gripIsKept = true;
 
     public FloatingBar(Context context, AttributeSet attributes) {
         super(context, attributes);
@@ -241,8 +243,19 @@ public final class FloatingBar extends ViewGroup {
         }
         grip.invalidate();
         placeName();
-        setSystemGestureExclusionRects(Collections.singletonList(
-                new Rect(grip.getLeft(), grip.getTop(), grip.getRight(), grip.getBottom())));
+        keepGripFromBackSwipe();
+    }
+
+    private void keepGripFromBackSwipe() {
+        setSystemGestureExclusionRects(gripIsKept ? Collections.singletonList(
+                new Rect(grip.getLeft(), grip.getTop(), grip.getRight(), grip.getBottom()))
+                : Collections.emptyList());
+    }
+
+    /** Only for the test that shows what happens without it. It stays off when the bar is placed again. */
+    void leaveGripToBackSwipe() {
+        gripIsKept = false;
+        keepGripFromBackSwipe();
     }
 
     private static void put(View view, float left, float top, float right, float bottom) {

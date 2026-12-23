@@ -27,7 +27,6 @@ import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
-import java.util.Collections;
 
 /**
  * Runs on a virtual phone with Android's swipe navigation on (see try_it.sh): the floating bar under
@@ -83,8 +82,7 @@ public class FloatingBarTest {
     public void withoutAskingAndroidTheSameDragIsTakenAsBack() {
         try (ActivityScenario<HomeActivity> home = ActivityScenario.launch(HomeActivity.class)) {
             ready(home);
-            home.onActivity(activity -> activity.findViewById(R.id.floating_bar)
-                    .setSystemGestureExclusionRects(Collections.emptyList()));
+            home.onActivity(activity -> bar(activity).leaveGripToBackSwipe());
             letAndroidHearOfTheGrip();
             float[] grip = middleOf(home, R.id.bar_grip);
             float[] screen = middleOf(home, R.id.floating_bar);
