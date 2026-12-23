@@ -18,6 +18,10 @@ import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.Toast;
 
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -83,14 +87,16 @@ public final class SettingsActivity extends LookedActivity {
     private void render() {
         int scrolledTo = scroll.getScrollY();
         content.removeAllViews();
-        content.addView(rows.title(R.string.ownbridge_settings));
+        content.addView(rows.title(R.string.ownbridge_settings, this::finish));
         addAskAssistant();
         addLook();
+        addTabBar();
         addDesktop();
         addDrawer();
         addBar();
         addAppMenu();
         addPhone();
+        rows.groupIntoCards(content);
         scroll.post(() -> scroll.scrollTo(0, scrolledTo));
     }
 
@@ -127,6 +133,19 @@ public final class SettingsActivity extends LookedActivity {
         content.addView(rows.slider(R.string.panel_see_through, SeeThrough.MIN_PERCENT,
                 SeeThrough.MAX_PERCENT, SeeThrough.STEP_PERCENT, look.panelSeeThrough(),
                 SettingsActivity::percent, look::setPanelSeeThrough, () -> { }));
+    }
+
+    private void addTabBar() {
+        content.addView(rows.header(R.string.section_tab_bar));
+        String[] widths = {getString(R.string.bar_slim), getString(R.string.bar_wide)};
+        int chosen = look.barIsWide() ? 1 : 0;
+        content.addView(rows.choice(R.string.bar_width, widths[chosen], widths, chosen, which -> {
+            look.setBarIsWide(which == 1);
+            render();
+        }));
+        content.addView(rows.slider(R.string.bar_see_through, SeeThrough.MIN_PERCENT,
+                SeeThrough.MAX_PERCENT, SeeThrough.BAR_STEP_PERCENT, look.barSeeThrough(),
+                SettingsActivity::percent, look::setBarSeeThrough, () -> { }));
         content.addView(rows.slider(R.string.tab_drawer_see_through, SeeThrough.MIN_PERCENT,
                 SeeThrough.MAX_PERCENT, SeeThrough.STEP_PERCENT, look.tabDrawerSeeThrough(),
                 SettingsActivity::percent, look::setTabDrawerSeeThrough, () -> { }));
@@ -233,6 +252,8 @@ public final class SettingsActivity extends LookedActivity {
         content.addView(rows.action(R.string.phone_settings, "",
                 () -> open(new Intent(Settings.ACTION_SETTINGS))));
         content.addView(rows.action(R.string.about, versionName(), this::showAbout));
+        content.addView(rows.action(R.string.licences, getString(R.string.licences_summary),
+                this::showLicences));
         content.addView(rows.action(R.string.send_feedback, getString(R.string.send_feedback_summary),
                 () -> open(new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(Feedback.address(
                         versionName(), android.os.Build.VERSION.RELEASE,
@@ -326,6 +347,26 @@ public final class SettingsActivity extends LookedActivity {
         new AlertDialog.Builder(this)
                 .setTitle(R.string.about)
                 .setMessage(getString(R.string.about_text, versionName()))
+                .setPositiveButton(android.R.string.ok, null)
+                .show();
+    }
+
+    /** The licence text of the one thing inside OwnBridge that others made: five icons. */
+    private void showLicences() {
+        String licence;
+        try (InputStream file = getResources().openRawResource(R.raw.noto_emoji_licence)) {
+            ByteArrayOutputStream text = new ByteArrayOutputStream();
+            byte[] piece = new byte[4096];
+            for (int read = file.read(piece); read >= 0; read = file.read(piece)) {
+                text.write(piece, 0, read);
+            }
+            licence = new String(text.toByteArray(), StandardCharsets.UTF_8);
+        } catch (IOException unreadable) {
+            licence = "SIL Open Font License 1.1"; // Our own file, so this should not happen.
+        }
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.licences)
+                .setMessage(getString(R.string.licences_intro) + "\n\n" + licence)
                 .setPositiveButton(android.R.string.ok, null)
                 .show();
     }

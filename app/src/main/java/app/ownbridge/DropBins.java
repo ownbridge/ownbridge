@@ -20,7 +20,7 @@ import android.widget.TextView;
  * The two bins that show while a finger carries an app: one along the top of the screen (take the
  * icon off the desktop, or cancel the carry when the app came from a list) and a small round one in
  * the bottom left corner, just above the bottom bar (uninstall). They are drawn over everything, in
- * the root's overlay. With a finger over it, the top one swaps dark and light, and the uninstall one
+ * the overlay of the whole screen, so they also show over an open drawer. With a finger over it, the top one swaps dark and light, and the uninstall one
  * turns red, because that is a real warning. This class only draws them and says
  * which one a point of the screen is in; what a drop there does is up to {@link Desktop}.
  */
@@ -76,7 +76,7 @@ final class DropBins {
             int pad = Math.round(CORNER_PAD_DP * dp);
             bottom.setPadding(pad, pad, pad, pad);
             bottom.setElevation(8 * dp);
-            root().getOverlay().add(bottom);
+            screen().getOverlay().add(bottom);
             bottom.setContentDescription(home.getString(R.string.uninstall));
             paint(bottom, home.getColor(R.color.art_ground), true);
         }
@@ -85,13 +85,13 @@ final class DropBins {
     }
 
     void hide() {
-        ViewGroup root = root();
+        ViewGroup screen = screen();
         if (top != null) {
-            root.getOverlay().remove(top);
+            screen.getOverlay().remove(top);
             top = null;
         }
         if (bottom != null) {
-            root.getOverlay().remove(bottom);
+            screen.getOverlay().remove(bottom);
             bottom = null;
         }
         lit = Bin.NONE;
@@ -162,7 +162,7 @@ final class DropBins {
         bin.setTextSize(sp);
         bin.setGravity(Gravity.CENTER);
         bin.setElevation(8 * dp);
-        root().getOverlay().add(bin);
+        screen().getOverlay().add(bin);
         return bin;
     }
 
@@ -174,14 +174,14 @@ final class DropBins {
         if (round) {
             shape.setShape(GradientDrawable.OVAL);
         } else {
-            shape.setCornerRadius(16 * dp);
+            shape.setCornerRadius(24 * dp);
         }
         shape.setColor(colour);
         bin.setBackground(shape);
     }
 
     private void layoutBins() {
-        ViewGroup root = root();
+        View root = root();
         int margin = Math.round(MARGIN_DP * dp);
         int height = Math.round(HEIGHT_DP * dp);
         int left = root.getPaddingLeft() + margin;
@@ -205,7 +205,12 @@ final class DropBins {
                 && y >= bin.getTop() && y < bin.getBottom();
     }
 
-    private ViewGroup root() {
+    /** The whole screen. The home screen in it (R.id.root) fills it, and keeps clear of Android's bars. */
+    private ViewGroup screen() {
+        return home.findViewById(R.id.screen);
+    }
+
+    private View root() {
         return home.findViewById(R.id.root);
     }
 }

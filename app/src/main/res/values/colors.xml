@@ -1,9 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="panel">#F2F4F2EE</color>
-    <color name="text">#FF202022</color>
-    <color name="search">#14000000</color>
-    <color name="hint">#FF6B6B70</color>
+    <!-- The rule sheet. Every panel, drawer and page stands on art_ground, with words in text and a
+         quieter hint. A card on it (a group of rows, the search box) is a step lighter. Corners:
+         panels 28 dp, cards 20 dp, buttons and bars fully round. -->
+    <color name="text">#FF151A21</color>
+    <color name="card">#FFF7F4EE</color>
+    <color name="hint">#FF5E6167</color>
     <!-- The drawings (from the maintainer): one half cool dark, the other warm light. -->
     <color name="art_dark">#FF151A21</color>
     <color name="art_light">#FFEAE5DC</color>

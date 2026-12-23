@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The one button that matters most on a screen: solid, in the opposite tone. -->
+<ripple xmlns:android="http://schemas.android.com/apk/res/android"
+    android:color="@color/hint">
+    <item>
+        <shape>
+            <solid android:color="@color/art_line" />
+            <corners android:radius="24dp" />
+        </shape>
+    </item>
+</ripple>

@@ -9,6 +9,25 @@ The layout follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
 
 ### Added
 
+- One floating bar for all your tabs. Drag it by its grip to the left, right or bottom edge, or tap the grip for a small menu.
+- Hold a symbol on the bar to see its name, and slide it to change the order.
+- Two new settings: the width of the bar, and how see-through it is when not in use.
+- Line-drawn icons for Music, Calendar, Health, Budget and Notepad, from Google's Noto Emoji. Settings has a Licences line that shows their licence.
+- A cross that closes every drawer, app panel and settings page. Back still works too.
+
+### Changed
+
+- Drawers now fill the whole screen. Your widgets are where you left them, and as tall.
+- One look for every panel, drawer, menu and settings page: cool dark, or warm light.
+
+### Removed
+
+- The eight tabs on the edges, and dragging a drawer to change its width.
+
+## [0.3.39] - 2026-12-23
+
+### Added
+
 - Time, date and next alarm above the pinned and most used apps.
 - App icons in the Hidden apps list.
 - A thin bar beside the widgets when a drawer holds more than fits.
@@ -95,7 +114,8 @@ The first public version. It was not put on the Releases page.
 - Locked storage: two encrypted stores on the phone. One opens by itself, the other only with your fingerprint, face or screen lock. Nothing is stored in them yet.
 - No internet permission. The app asks for three permissions, listed in `permissions.txt`.
 
-[Unreleased]: https://github.com/ownbridge/ownbridge/compare/bf94bf2...HEAD
+[Unreleased]: https://github.com/ownbridge/ownbridge/compare/v0.3.39...HEAD
+[0.3.39]: https://github.com/ownbridge/ownbridge/releases/tag/v0.3.39
 [0.3.37]: https://github.com/ownbridge/ownbridge/commit/bf94bf2
 [0.3.34]: https://github.com/ownbridge/ownbridge/releases/tag/v0.3.34
 [0.3.30]: https://github.com/ownbridge/ownbridge/releases/tag/v0.3.30

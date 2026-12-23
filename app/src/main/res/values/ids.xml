@@ -7,4 +7,17 @@
     <item name="settings_content" type="id" />
     <!-- The list of rows in the storage page. -->
     <item name="storage_content" type="id" />
+    <!-- The cross at the top of a page. -->
+    <item name="page_close" type="id" />
+    <!-- The floating bar's grip, the name of a held tab, and its tabs, which are made in code. -->
+    <item name="bar_grip" type="id" />
+    <item name="bar_name" type="id" />
+    <item name="tab_assistant" type="id" />
+    <item name="tab_librarian" type="id" />
+    <item name="tab_guardian" type="id" />
+    <item name="tab_music" type="id" />
+    <item name="tab_calendar" type="id" />
+    <item name="tab_health" type="id" />
+    <item name="tab_budget" type="id" />
+    <item name="tab_notepad" type="id" />
 </resources>

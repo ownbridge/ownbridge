@@ -110,21 +110,40 @@ public class DrawerMigrationTest {
         assertTrue(store.hasHistory("desktop"));
     }
 
+    /** The floating bar has keys of its own, so an owner who goes back a build finds the old layout. */
     @Test
-    public void aWidthSavedUnderADogNameIsFoundAndMovedWhenSavedAgain() {
+    public void theBarNeverTouchesWhatTheOldTabsSaved() {
         SharedPreferences prefs = sandbox.getSharedPreferences("look", Context.MODE_PRIVATE);
-        prefs.edit().putInt("drawerWidth.LUNA", 777).putInt("drawerWidth.MUSIC", 555).commit();
+        prefs.edit().putInt("drawerWidth.LUNA", 777).putInt("drawerWidth.MUSIC", 555)
+                .putString("tabOrder.left", "LUNA,PLUM,MUSIC,ROSE")
+                .putString("tabOrder.right", "BUDGET,HEALTH,CALENDAR,NOTEPAD").commit();
 
         LookStore look = new LookStore(sandbox);
-        assertEquals(777, look.drawerWidth("GUARDIAN", -1));
-        assertEquals(555, look.drawerWidth("MUSIC", -1));
-        assertEquals(-1, look.drawerWidth("ASSISTANT", -1));
+        look.setBarPlace(BarPlan.Edge.BOTTOM, 0.25f);
+        look.setBarOrder("MUSIC,BUDGET");
+        look.setBarIsWide(true);
+        look.setBarSeeThrough(99);
 
-        look.setDrawerWidth("GUARDIAN", 640);
-        assertFalse(prefs.contains("drawerWidth.LUNA"));
-        assertEquals(640, new LookStore(sandbox).drawerWidth("GUARDIAN", -1));
-        look.setDrawerWidth("MUSIC", 500);
-        assertEquals(500, new LookStore(sandbox).drawerWidth("MUSIC", -1));
+        assertEquals(777, prefs.getInt("drawerWidth.LUNA", -1));
+        assertEquals(555, prefs.getInt("drawerWidth.MUSIC", -1));
+        assertEquals("LUNA,PLUM,MUSIC,ROSE", prefs.getString("tabOrder.left", ""));
+        assertEquals("BUDGET,HEALTH,CALENDAR,NOTEPAD", prefs.getString("tabOrder.right", ""));
+
+        LookStore again = new LookStore(sandbox);
+        assertEquals(BarPlan.Edge.BOTTOM, again.barEdge());
+        assertEquals(0.25f, again.barAlong(), 0.001f);
+        assertEquals("MUSIC,BUDGET", again.barOrder());
+        assertTrue(again.barIsWide());
+        assertEquals("never past the floor", 60, again.barSeeThrough());
+    }
+
+    @Test
+    public void aNewOwnerGetsTheSlimBarOnTheRight() {
+        LookStore look = new LookStore(sandbox);
+        assertEquals(BarPlan.Edge.RIGHT, look.barEdge());
+        assertFalse(look.barIsWide());
+        assertEquals("", look.barOrder());
+        assertEquals(32, look.barSeeThrough());
     }
 
     @Test

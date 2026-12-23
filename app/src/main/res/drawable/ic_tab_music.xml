@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Drawn from Google's Noto Emoji font, weight 500. Copyright 2013 Google LLC, SIL Open Font
+     License 1.1. The licence is in res/raw/noto_emoji_licence.txt. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp"
+    android:viewportWidth="24" android:viewportHeight="24">
+    <path android:fillColor="@color/art_line"
+        android:pathData="M5.9 21.6Q5 21.6 4.4 21Q3.8 20.5 3.8 19.5Q3.8 18.7 4.2 18Q4.7 17.3 5.5 16.9Q6.3 16.5 7.4 16.4V4.1L20.2 2.4V16.5Q20.2 18.2 19.3 19.2Q18.5 20.1 17.1 20.1Q16.3 20.1 15.6 19.6Q15 19 15 18.1Q15 17.3 15.5 16.6Q15.9 15.9 16.7 15.4Q17.5 15 18.6 15V6.6L9 7.9V18Q9 19.6 8.1 20.6Q7.3 21.6 5.9 21.6Z" />
+</vector>

@@ -11,3 +11,11 @@ that it is the official OwnBridge.
 Official builds are the ones published by the project on its GitHub releases
 page (github.com/ownbridge/ownbridge) and on its own F-Droid and Google Play
 listings. Anything else is not an official build.
+
+Work of others in this product
+------------------------------
+
+Tab icons (app/src/main/res/drawable/ic_tab_*.xml) are drawn from the Noto Emoji
+font. Copyright 2013 Google LLC. Licensed under the SIL Open Font License,
+Version 1.1. The licence is in app/src/main/res/raw/noto_emoji_licence.txt, and
+in the app under Settings, Licences.

@@ -1,0 +1,270 @@
+// Copyright 2026 Benjamin Sanchez and the OwnBridge contributors.
+// SPDX-License-Identifier: Apache-2.0
+package app.ownbridge;
+
+import android.app.Activity;
+import android.content.res.Configuration;
+import android.graphics.Insets;
+import android.view.MotionEvent;
+import android.view.View;
+import android.view.ViewConfiguration;
+import android.view.WindowInsetsController;
+import android.widget.Button;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * The floating bar, and the full-screen drawer each of its tabs opens. One drawer view does for all
+ * of them: opening a tab fills it. It closes by back or by its cross.
+ */
+final class TabDrawers {
+    private static final int RISES_DP = 40;
+    private static final int RISES_MS = 200;
+    private static final int SIDE_DP = 16;
+    private static final int TOP_DP = 8;
+    private static final int BOTTOM_DP = 16;
+    private static final float OFF_ALPHA = 0.4f;
+    private static final int DARK_ICONS = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
+            | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
+
+    private final Activity home;
+    private final LookStore look;
+    private final WidgetDesk desk;
+    private final FloatingBar bar;
+    private final View drawer;
+    private final TextView title;
+    private final TextView job;
+    private final TextView body;
+    private final LinearLayout widgets;
+    private final Button undo;
+    private final Button redo;
+    private final float dp;
+    /** The drawer that is out, or null when all are shut. */
+    private Drawer open;
+    private Runnable onChange = () -> { };
+    /** How Android's own bars were drawn before a drawer covered the screen. */
+    private int barsBefore;
+
+    TabDrawers(Activity home, LookStore look, WidgetDesk desk) {
+        this.home = home;
+        this.look = look;
+        this.desk = desk;
+        bar = home.findViewById(R.id.floating_bar);
+        drawer = home.findViewById(R.id.drawer);
+        title = home.findViewById(R.id.drawer_title);
+        job = home.findViewById(R.id.drawer_job);
+        body = home.findViewById(R.id.drawer_body);
+        widgets = home.findViewById(R.id.drawer_widgets);
+        undo = home.findViewById(R.id.undo_widget);
+        redo = home.findViewById(R.id.redo_widget);
+        dp = home.getResources().getDisplayMetrics().density;
+
+        endEditingOnTapBeside((View) widgets.getParent());
+        home.findViewById(R.id.drawer_close).setOnClickListener(view -> close());
+        home.findViewById(R.id.add_widget).setOnClickListener(view -> {
+            if (open != null) {
+                desk.pick(open.name());
+            }
+        });
+        undo.setOnClickListener(view -> {
+            if (open != null) {
+                desk.undo(open.name());
+            }
+        });
+        redo.setOnClickListener(view -> {
+            if (open != null) {
+                desk.redo(open.name());
+            }
+        });
+        bar.setListener(new FloatingBar.Listener() {
+            @Override
+            public void open(Drawer which) {
+                TabDrawers.this.open(which);
+            }
+
+            @Override
+            public void openMenu() {
+                showBarMenu();
+            }
+
+            @Override
+            public void moved(BarPlan.Edge edge, float along) {
+                look.setBarPlace(edge, along);
+            }
+
+            @Override
+            public void reordered(List<Drawer> order) {
+                look.setBarOrder(BarOrder.format(namesOf(order), look.barOrder()));
+            }
+        });
+        refreshBar();
+    }
+
+    /** Told whenever a drawer opens or shuts. */
+    void onChange(Runnable told) {
+        onChange = told;
+    }
+
+    boolean isOpen() {
+        return open != null;
+    }
+
+    // ---- The bar -------------------------------------------------------------------------
+
+    /** Draws the bar from what is saved: its place, its order, and the two choices in settings. */
+    void refreshBar() {
+        bar.show(look.barEdge(), look.barAlong(), savedOrder(), look.barIsWide(), look.barSeeThrough());
+    }
+
+    private List<Drawer> savedOrder() {
+        List<String> left = new ArrayList<>();
+        List<String> right = new ArrayList<>();
+        for (Drawer each : Drawer.values()) {
+            (each.wasOnRight ? right : left).add(each.name());
+        }
+        List<Drawer> order = new ArrayList<>();
+        for (String name : BarOrder.of(left, look.tabOrder(false), right, look.tabOrder(true),
+                look.barOrder())) {
+            order.add(Drawer.valueOf(name));
+        }
+        return order;
+    }
+
+    private static List<String> namesOf(List<Drawer> drawers) {
+        List<String> names = new ArrayList<>();
+        for (Drawer each : drawers) {
+            names.add(each.name());
+        }
+        return names;
+    }
+
+    /** The bar's own menu, a way to move it without dragging. */
+    private void showBarMenu() {
+        BarPlan.Edge[] edges = {BarPlan.Edge.LEFT, BarPlan.Edge.RIGHT, BarPlan.Edge.BOTTOM};
+        String[] labels = {home.getString(R.string.bar_left), home.getString(R.string.bar_right),
+                home.getString(R.string.bar_bottom)};
+        boolean[] enabled = new boolean[edges.length];
+        for (int i = 0; i < edges.length; i++) {
+            enabled[i] = edges[i] != look.barEdge(); // Where it is already is greyed out.
+        }
+        ChoiceDialog.show(home, home.getString(R.string.bar_menu), labels, enabled, which -> {
+            look.setBarPlace(edges[which], look.barAlong());
+            refreshBar();
+        });
+    }
+
+    /** The bar makes way for the panel of apps. */
+    void showBar(boolean show) {
+        int wanted = show ? View.VISIBLE : View.GONE;
+        if (bar.getVisibility() != wanted) {
+            bar.setVisibility(wanted);
+            if (show) {
+                bar.wake();
+            }
+        }
+    }
+
+    // ---- The drawer ----------------------------------------------------------------------
+
+    /** The drawer runs under Android's own bars. What is in it keeps clear of them. */
+    void keepClearOf(Insets bars) {
+        drawer.setPadding(bars.left + Math.round(SIDE_DP * dp), bars.top + Math.round(TOP_DP * dp),
+                bars.right + Math.round(SIDE_DP * dp), bars.bottom + Math.round(BOTTOM_DP * dp));
+    }
+
+    private void open(Drawer which) {
+        if (open == which) {
+            return;
+        }
+        close();
+        open = which;
+        title.setText(which.label);
+        job.setText(which.job);
+        job.setVisibility(job.length() == 0 ? View.GONE : View.VISIBLE);
+        showWidgets();
+        // A copy of the drawable, so nothing else drawn in this colour changes with it.
+        drawer.getBackground().mutate().setAlpha(SeeThrough.alpha(look.tabDrawerSeeThrough()));
+        drawer.setVisibility(View.VISIBLE);
+        drawer.setTranslationY(RISES_DP * dp);
+        drawer.setAlpha(0);
+        drawer.animate().translationY(0).alpha(1).setDuration(RISES_MS);
+        darkenBarIcons(true);
+        onChange.run();
+    }
+
+    /** On a light drawer Android's clock and icons must be dark, whatever the wallpaper asked for. */
+    private void darkenBarIcons(boolean drawerOut) {
+        WindowInsetsController bars = home.getWindow().getInsetsController();
+        if (bars == null) {
+            return;
+        }
+        if (drawerOut) {
+            barsBefore = bars.getSystemBarsAppearance() & DARK_ICONS;
+            boolean night = (home.getResources().getConfiguration().uiMode
+                    & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
+            bars.setSystemBarsAppearance(night ? 0 : DARK_ICONS, DARK_ICONS);
+        } else {
+            bars.setSystemBarsAppearance(barsBefore, DARK_ICONS);
+        }
+    }
+
+    /**
+     * A tap on the scroll area that no widget took is Done for the widget being edited. A touch on a
+     * widget never gets here, because the widget's own frame takes it. The listener returns false,
+     * so scrolling still works.
+     */
+    private void endEditingOnTapBeside(View scrollArea) {
+        scrollArea.setOnTouchListener((view, event) -> {
+            if (event.getAction() == MotionEvent.ACTION_UP && isTap(event)) {
+                desk.stopEditing();
+            }
+            return false;
+        });
+    }
+
+    /** True when the finger lifted soon after it came down, so it was not a scroll or a hold. */
+    private static boolean isTap(MotionEvent up) {
+        return up.getEventTime() - up.getDownTime() < ViewConfiguration.getTapTimeout();
+    }
+
+    /** Draws the open drawer's widgets again, after the layout changed. */
+    void refresh() {
+        if (open != null) {
+            showWidgets();
+        }
+    }
+
+    private void showWidgets() {
+        desk.fill(widgets, open.name());
+        if (open == Drawer.NOTEPAD) {
+            body.setText(R.string.notepad_later);
+            body.setVisibility(View.VISIBLE);
+        } else {
+            body.setText(R.string.drawer_empty);
+            body.setVisibility(desk.hasWidgets(open.name()) ? View.GONE : View.VISIBLE);
+        }
+        switchOn(undo, desk.canUndo(open.name()));
+        switchOn(redo, desk.canRedo(open.name()));
+    }
+
+    private static void switchOn(Button button, boolean on) {
+        button.setEnabled(on);
+        button.setAlpha(on ? 1 : OFF_ALPHA);
+    }
+
+    void close() {
+        desk.stopEditing(); // A widget left in edit mode must not still be so when the tab opens again.
+        if (open == null) {
+            return;
+        }
+        open = null;
+        drawer.animate().cancel();
+        drawer.setVisibility(View.GONE);
+        darkenBarIcons(false);
+        bar.wake();
+        onChange.run();
+    }
+}

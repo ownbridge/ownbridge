@@ -31,6 +31,12 @@ adb logcat -G 16M || true
 adb shell settings put global hide_error_dialogs 1 || true
 adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS >/dev/null || true
 
+# The floating bar's grip must win from Android's back swipe, so that swipe must be on: this turns on
+# Android's swipe navigation, and prints the mode (2 is swipes) so the log shows it.
+adb shell cmd overlay enable-exclusive --category com.android.internal.systemui.navbar.gestural || true
+sleep 5
+echo "navigation mode: $(adb shell settings get secure navigation_mode)"
+
 # am instrument says "OK" for a test that skipped itself, and exits 0 when tests fail, so ask for its
 # raw report and read it test by test (read_results.py): it names the failed and the skipped ones.
 run_tests() {
@@ -83,7 +89,7 @@ adb shell input keyevent KEYCODE_HOME
 sleep 20
 mkdir -p screens
 adb exec-out screencap -p > screens/1-home.png
-# Press the Assistant tab, the top left one, then back.
+# Press the Assistant tab on the floating bar, then back.
 adb shell uiautomator dump /sdcard/ui.xml
 read -r tx ty < <(adb shell cat /sdcard/ui.xml | python3 -c '
 import re, sys
@@ -130,3 +136,44 @@ adb shell input tap "$x" "$y"; shot 6-most-used 3
 back
 adb shell input swipe $(at 50 35) $(at 50 35) 1200; shot 7-long-press 2
 
+# The floating bar in its other places, and the pages, dark and then light. What the owner would have
+# chosen is written straight into the saved settings of this test build.
+look() { # the settings, as XML entries
+  adb shell am force-stop "$APP"
+  echo "<?xml version='1.0' encoding='utf-8' standalone='yes' ?><map>$1</map>" |
+    adb shell "run-as $APP sh -c 'cat > shared_prefs/look.xml'"
+  adb shell input keyevent KEYCODE_HOME; sleep 5
+}
+tap_id() {
+  adb shell uiautomator dump /sdcard/ui.xml >/dev/null
+  read -r ix iy < <(adb shell cat /sdcard/ui.xml | python3 -c '
+import re, sys
+b = re.search(r"resource-id=\"app.ownbridge:id/" + sys.argv[1] + r"\"[^>]*bounds=\"\[(\d+),(\d+)\]\[(\d+),(\d+)\]\"", sys.stdin.read())
+l, t, r, d = map(int, b.groups())
+print((l + r) // 2, (t + d) // 2)' "$1")
+  adb shell input tap "$ix" "$iy"
+}
+pages() {
+  for theme in 0 1; do
+    look "<int name='theme' value='$theme' /><string name='bar.edge'>BOTTOM</string>"
+    shot "8-$theme-bottom" 1
+    tap_id bar_grip; shot "8-$theme-menu" 2; back
+    tap_id tab_guardian; shot "8-$theme-drawer" 2; back
+    tap_id app_button; shot "8-$theme-pinned" 2
+    tap_id app_button; shot "8-$theme-all" 2; back
+    look "<int name='theme' value='$theme' /><string name='bar.edge'>LEFT</string><boolean name='bar.wide' value='true' />"
+    shot "8-$theme-left-wide" 1
+    adb shell input swipe $(at 50 50) $(at 50 50) 1200; sleep 2
+    # The last line of the desktop's menu is settings.
+    adb shell uiautomator dump /sdcard/ui.xml >/dev/null
+    read -r ix iy < <(adb shell cat /sdcard/ui.xml | python3 -c '
+  import re, sys
+  b = re.search(r"text=\"OwnBridge settings\"[^>]*bounds=\"\[(\d+),(\d+)\]\[(\d+),(\d+)\]\"", sys.stdin.read())
+  l, t, r, d = map(int, b.groups())
+  print((l + r) // 2, (t + d) // 2)')
+    adb shell input tap "$ix" "$iy"; shot "8-$theme-settings" 3
+    adb shell input keyevent KEYCODE_HOME; sleep 2
+  done
+}
+# Pictures to look at, not a test: a button that could not be found must not fail the run.
+pages || echo "::warning::Not all pictures of the pages could be made."

@@ -22,6 +22,9 @@ final class LookStore {
 
     private static final int STANDARD_COLUMNS = 6;
     private static final int MIDDLE = 1;
+    /** Where the bar starts: on the right, a little below the middle. */
+    private static final float FIRST_ALONG = 0.6f;
+    private static final int FIRST_BAR_SEE_THROUGH = 32;
 
     private final SharedPreferences saved;
 
@@ -206,30 +209,57 @@ final class LookStore {
         return now.get(java.util.Calendar.HOUR_OF_DAY) * 60 + now.get(java.util.Calendar.MINUTE);
     }
 
-    /** How wide the owner last left a drawer, in pixels. */
-    int drawerWidth(String drawer, int unset) {
-        String old = DrawerIds.oldName(drawer);
-        // A drawer renamed since its width was saved still finds it under the old key.
-        int fromOld = old == null ? unset : saved.getInt("drawerWidth." + old, unset);
-        return saved.getInt("drawerWidth." + drawer, fromOld);
+    // ---- The floating bar ------------------------------------------------------------------
+
+    /** The edge the bar is on. */
+    BarPlan.Edge barEdge() {
+        return BarPlan.Edge.named(saved.getString("bar.edge", ""));
     }
 
-    void setDrawerWidth(String drawer, int width) {
-        SharedPreferences.Editor edit = saved.edit();
-        String old = DrawerIds.oldName(drawer);
-        if (old != null) {
-            edit.remove("drawerWidth." + old);
-        }
-        edit.putInt("drawerWidth." + drawer, width).apply();
+    /** Where along its edge the bar is: 0 is as far up or left as it goes, 1 is the other end. */
+    float barAlong() {
+        return BarPlan.clampShare(saved.getFloat("bar.along", FIRST_ALONG));
     }
 
-    /** The tabs of one side in the order the owner left them, as {@link TabOrder} reads it. */
+    void setBarPlace(BarPlan.Edge edge, float along) {
+        saved.edit().putString("bar.edge", edge.name())
+                .putFloat("bar.along", BarPlan.clampShare(along)).apply();
+    }
+
+    /** The order of the tabs as {@link BarOrder} reads it, or empty until one is moved. */
+    String barOrder() {
+        return saved.getString("bar.order", "");
+    }
+
+    void setBarOrder(String order) {
+        saved.edit().putString("bar.order", order).apply();
+    }
+
+    /** Whether the bar has Google's width instead of the slim one. */
+    boolean barIsWide() {
+        return saved.getBoolean("bar.wide", false);
+    }
+
+    void setBarIsWide(boolean wide) {
+        saved.edit().putBoolean("bar.wide", wide).apply();
+    }
+
+    /** How see-through the bar is when not in use, in percent, never past the floor. */
+    int barSeeThrough() {
+        return SeeThrough.clamp(saved.getInt("bar.seeThrough", FIRST_BAR_SEE_THROUGH));
+    }
+
+    void setBarSeeThrough(int percent) {
+        saved.edit().putInt("bar.seeThrough", SeeThrough.clamp(percent)).apply();
+    }
+
+    /**
+     * The order of the tabs down one side, from before there was one bar. Only read, for the first
+     * start with the bar. This and the old drawer widths ("drawerWidth." and a drawer) stay saved as
+     * they are, so that an owner who goes back to an older build finds the old layout.
+     */
     String tabOrder(boolean onRight) {
         return saved.getString(onRight ? "tabOrder.right" : "tabOrder.left", "");
-    }
-
-    void setTabOrder(boolean onRight, String order) {
-        saved.edit().putString(onRight ? "tabOrder.right" : "tabOrder.left", order).apply();
     }
 
     /** How see-through the app panel (pinned and all apps) is, in percent, never past the floor. */

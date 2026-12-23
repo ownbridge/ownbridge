@@ -1,5 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<!-- The home screen, and over all of it the drawer that a tab opens. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/screen"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+<LinearLayout
     android:id="@+id/root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
@@ -39,7 +45,8 @@
             android:text="@string/make_default"
             android:visibility="gone" />
 
-        <!-- The desktop: widgets and icons on a grid of cells. Room is left each side for the tabs. -->
+        <!-- The desktop: widgets and icons on a grid of cells. Room is left each side for the slim
+             floating bar, 44 dp and a 4 dp gap (see BarPlan). -->
         <app.ownbridge.DesktopGrid
             android:id="@+id/desktop_grid"
             android:layout_width="match_parent"
@@ -47,175 +54,11 @@
             android:layout_marginHorizontal="52dp"
             android:layout_marginTop="36dp" />
 
-        <View
-            android:id="@+id/outside_drawer"
+        <!-- The tabs. It covers this whole space, but takes only touches on the bar itself. -->
+        <app.ownbridge.FloatingBar
+            android:id="@+id/floating_bar"
             android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:importantForAccessibility="no"
-            android:soundEffectsEnabled="false"
-            android:visibility="gone" />
-
-        <LinearLayout
-            android:id="@+id/drawer"
-            android:layout_width="300dp"
-            android:layout_height="match_parent"
-            android:layout_marginVertical="24dp"
-            android:background="@drawable/drawer"
-            android:orientation="vertical"
-            android:padding="18dp"
-            android:visibility="gone">
-
-            <TextView
-                android:id="@+id/drawer_title"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:textColor="@color/text"
-                android:textSize="24sp" />
-
-            <TextView
-                android:id="@+id/drawer_job"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:textColor="@color/hint"
-                android:textSize="14sp" />
-
-            <TextView
-                android:id="@+id/drawer_body"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="24dp"
-                android:textColor="@color/text"
-                android:textSize="15sp" />
-
-            <!-- The thin bar shows only when there is more than fits. It sits in the drawer's own
-                 margin, so it takes no room from the widgets. -->
-            <ScrollView
-                android:layout_width="match_parent"
-                android:layout_height="0dp"
-                android:layout_marginTop="12dp"
-                android:layout_marginEnd="-10dp"
-                android:layout_weight="1"
-                android:fadeScrollbars="false"
-                android:overScrollMode="never"
-                android:paddingEnd="10dp"
-                android:scrollbarSize="3dp"
-                android:scrollbarStyle="outsideOverlay"
-                android:scrollbarThumbVertical="@drawable/scroll_thumb"
-                android:scrollbars="vertical">
-
-                <LinearLayout
-                    android:id="@+id/drawer_widgets"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:orientation="vertical" />
-            </ScrollView>
-
-            <!-- Side by side, or stacked in a narrow drawer (see SideDrawers). -->
-            <LinearLayout
-                android:id="@+id/drawer_buttons"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:gravity="center_vertical"
-                android:orientation="horizontal">
-
-                <Button
-                    android:id="@+id/add_widget"
-                    style="@style/SmallButton"
-                    android:layout_width="0dp"
-                    android:layout_weight="1"
-                    android:text="@string/add_widget" />
-
-                <LinearLayout
-                    android:id="@+id/undo_and_redo"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginStart="6dp"
-                    android:orientation="horizontal">
-
-                    <Button
-                        android:id="@+id/undo_widget"
-                        style="@style/SmallButton"
-                        android:drawableStart="@drawable/ic_undo"
-                        android:text="@string/undo" />
-
-                    <Button
-                        android:id="@+id/redo_widget"
-                        style="@style/SmallButton"
-                        android:layout_marginStart="6dp"
-                        android:drawableStart="@drawable/ic_redo"
-                        android:text="@string/redo" />
-                </LinearLayout>
-            </LinearLayout>
-        </LinearLayout>
-
-        <LinearLayout
-            android:id="@+id/left_tabs"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_gravity="start|center_vertical"
-            android:clipChildren="false"
-            android:orientation="vertical">
-
-            <app.ownbridge.DrawerTab
-                android:id="@+id/tab_assistant"
-                android:layout_width="44dp"
-                android:layout_gravity="start"
-                android:layout_height="140dp"
-                android:layout_marginBottom="6dp" />
-            <app.ownbridge.DrawerTab
-                android:id="@+id/tab_librarian"
-                android:layout_width="44dp"
-                android:layout_gravity="start"
-                android:layout_height="140dp"
-                android:layout_marginBottom="6dp" />
-            <app.ownbridge.DrawerTab
-                android:id="@+id/tab_guardian"
-                android:layout_width="44dp"
-                android:layout_gravity="start"
-                android:layout_height="140dp"
-                android:layout_marginBottom="6dp" />
-            <app.ownbridge.DrawerTab
-                android:id="@+id/tab_music"
-                android:layout_width="44dp"
-                android:layout_gravity="start"
-                android:layout_height="140dp"
-                android:layout_marginBottom="6dp" />
-        </LinearLayout>
-
-        <LinearLayout
-            android:id="@+id/right_tabs"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_gravity="end|center_vertical"
-            android:clipChildren="false"
-            android:orientation="vertical">
-
-            <app.ownbridge.DrawerTab
-                android:id="@+id/tab_calendar"
-                android:layout_width="44dp"
-                android:layout_gravity="end"
-                android:layout_height="140dp"
-                android:layout_marginBottom="6dp" />
-            <app.ownbridge.DrawerTab
-                android:id="@+id/tab_health"
-                android:layout_width="44dp"
-                android:layout_gravity="end"
-                android:layout_height="140dp"
-                android:layout_marginBottom="6dp" />
-            <app.ownbridge.DrawerTab
-                android:id="@+id/tab_budget"
-                android:layout_width="44dp"
-                android:layout_gravity="end"
-                android:layout_height="140dp"
-                android:layout_marginBottom="6dp" />
-            <app.ownbridge.DrawerTab
-                android:id="@+id/tab_notepad"
-                android:layout_width="44dp"
-                android:layout_gravity="end"
-                android:layout_height="140dp"
-                android:layout_marginBottom="6dp" />
-        </LinearLayout>
+            android:layout_height="match_parent" />
 
         <LinearLayout
             android:id="@+id/panel"
@@ -225,42 +68,65 @@
             android:layout_margin="8dp"
             android:background="@drawable/panel"
             android:orientation="vertical"
-            android:padding="12dp"
+            android:padding="16dp"
             android:visibility="gone">
 
-            <!-- OwnBridge's own space above the apps: time, date and next alarm for now (see InfoStrip).
-                 The clocks keep themselves right. -->
+            <!-- The cross, and then the info strip above the pinned apps or the name of the full list. -->
             <LinearLayout
-                android:id="@+id/info_strip"
                 android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginBottom="10dp"
-                android:baselineAligned="true"
-                android:orientation="horizontal"
-                android:paddingHorizontal="4dp">
+                android:layout_height="48dp"
+                android:layout_marginBottom="6dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
 
-                <TextClock
-                    android:id="@+id/info_time"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:textColor="@color/text"
-                    android:textSize="28sp" />
+                <ImageButton
+                    android:id="@+id/panel_close"
+                    style="@style/Cross" />
 
-                <TextClock
-                    android:id="@+id/info_date"
+                <!-- OwnBridge's own space above the apps: time, date and next alarm for now (see InfoStrip).
+                     The clocks keep themselves right. -->
+                <LinearLayout
+                    android:id="@+id/info_strip"
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
-                    android:layout_marginHorizontal="12dp"
                     android:layout_weight="1"
-                    android:textColor="@color/text"
-                    android:textSize="14sp" />
+                    android:baselineAligned="true"
+                    android:orientation="horizontal"
+                    android:paddingHorizontal="4dp">
+
+                    <TextClock
+                        android:id="@+id/info_time"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:textColor="@color/text"
+                        android:textSize="28sp" />
+
+                    <TextClock
+                        android:id="@+id/info_date"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginHorizontal="12dp"
+                        android:layout_weight="1"
+                        android:textColor="@color/text"
+                        android:textSize="14sp" />
+
+                    <TextView
+                        android:id="@+id/info_alarm"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:textColor="@color/hint"
+                        android:textSize="14sp" />
+                </LinearLayout>
 
                 <TextView
-                    android:id="@+id/info_alarm"
-                    android:layout_width="wrap_content"
+                    android:id="@+id/panel_name"
+                    style="@style/PanelName"
+                    android:layout_width="0dp"
                     android:layout_height="wrap_content"
-                    android:textColor="@color/hint"
-                    android:textSize="14sp" />
+                    android:layout_weight="1"
+                    android:layout_marginStart="4dp"
+                    android:text="@string/all_apps"
+                    android:visibility="gone" />
             </LinearLayout>
 
             <EditText
@@ -351,3 +217,117 @@
         <ImageView android:id="@+id/bar_4" style="@style/BarPlace" />
     </LinearLayout>
 </LinearLayout>
+
+    <!-- One full-screen drawer for every tab (see TabDrawers). Its padding is set in code, clear of
+         Android's own bars. It takes every touch, so none reaches the home screen behind it. -->
+    <LinearLayout
+        android:id="@+id/drawer"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="@color/art_ground"
+        android:clickable="true"
+        android:clipToPadding="false"
+        android:focusable="false"
+        android:importantForAccessibility="no"
+        android:orientation="vertical"
+        android:soundEffectsEnabled="false"
+        android:visibility="gone">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:minHeight="48dp"
+            android:orientation="horizontal">
+
+            <ImageButton
+                android:id="@+id/drawer_close"
+                style="@style/Cross" />
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="4dp"
+                android:layout_weight="1"
+                android:orientation="vertical">
+
+                <TextView
+                    android:id="@+id/drawer_title"
+                    style="@style/PanelName"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content" />
+
+                <TextView
+                    android:id="@+id/drawer_job"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:textColor="@color/hint"
+                    android:textSize="14sp" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <TextView
+            android:id="@+id/drawer_body"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:paddingHorizontal="16dp"
+            android:textColor="@color/text"
+            android:textSize="16sp" />
+
+        <!-- The thin bar shows only when there is more than fits. It sits in the drawer's own
+             margin, so it takes no room from the widgets. -->
+        <ScrollView
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_marginTop="12dp"
+            android:layout_marginEnd="-10dp"
+            android:layout_weight="1"
+            android:fadeScrollbars="false"
+            android:overScrollMode="never"
+            android:paddingEnd="10dp"
+            android:scrollbarSize="3dp"
+            android:scrollbarStyle="outsideOverlay"
+            android:scrollbarThumbVertical="@drawable/scroll_thumb"
+            android:scrollbars="vertical">
+
+            <LinearLayout
+                android:id="@+id/drawer_widgets"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical" />
+        </ScrollView>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <Button
+                android:id="@+id/undo_widget"
+                style="@style/RoundButton"
+                android:drawableStart="@drawable/ic_undo"
+                android:text="@string/undo" />
+
+            <Button
+                android:id="@+id/redo_widget"
+                style="@style/RoundButton"
+                android:layout_marginStart="8dp"
+                android:drawableStart="@drawable/ic_redo"
+                android:text="@string/redo" />
+
+            <View
+                android:layout_width="0dp"
+                android:layout_height="1dp"
+                android:layout_weight="1" />
+
+            <Button
+                android:id="@+id/add_widget"
+                style="@style/RoundButton.Main"
+                android:layout_marginStart="8dp"
+                android:text="@string/add_widget" />
+        </LinearLayout>
+    </LinearLayout>
+</FrameLayout>

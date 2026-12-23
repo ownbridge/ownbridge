@@ -8,12 +8,23 @@
         <item name="android:windowActionBar">false</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:colorAccent">@color/art_line</item>
+        <item name="android:alertDialogTheme">@style/DialogTheme</item>
     </style>
 
     <!-- The settings page is an ordinary opaque screen, dark or light with the rest of OwnBridge. -->
     <style name="SettingsTheme" parent="@android:style/Theme.DeviceDefault.DayNight">
         <item name="android:windowNoTitle">true</item>
         <item name="android:windowActionBar">false</item>
+        <item name="android:windowBackground">@color/art_ground</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">@bool/light_look</item>
+        <item name="android:windowLightNavigationBar">@bool/light_look</item>
+        <item name="android:colorAccent">@color/art_line</item>
+        <item name="android:textColorPrimary">@color/text</item>
+        <item name="android:textColorSecondary">@color/hint</item>
+        <item name="android:alertDialogTheme">@style/DialogTheme</item>
     </style>
 
     <!-- The pin question is a box over whatever app asked it. -->
@@ -21,6 +32,7 @@
         <item name="android:windowBackground">@android:color/transparent</item>
         <item name="android:windowIsTranslucent">true</item>
         <item name="android:windowNoTitle">true</item>
+        <item name="android:alertDialogTheme">@style/DialogTheme</item>
     </style>
 
     <style name="BarPlace">
@@ -31,20 +43,58 @@
         <item name="android:padding">2dp</item>
     </style>
 
-    <!-- A text button in a drawer: low, with a faint outline and the text in the middle. -->
-    <style name="SmallButton" parent="@android:style/Widget.DeviceDefault.Button.Borderless">
+    <!-- Questions and lists over a screen. DialogBase is light or dark (see values-night). -->
+    <style name="DialogBase" parent="@android:style/Theme.DeviceDefault.Light.Dialog.Alert" />
+
+    <style name="DialogTheme" parent="DialogBase">
+        <item name="android:windowBackground">@drawable/dialog</item>
+        <item name="android:colorAccent">@color/art_line</item>
+        <item name="android:textColorPrimary">@color/text</item>
+        <item name="android:textColorSecondary">@color/hint</item>
+        <item name="android:textColorAlertDialogListItem">@color/text</item>
+    </style>
+
+    <!-- The name of a panel, drawer or page, beside its cross. -->
+    <style name="PanelName">
+        <item name="android:ellipsize">end</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:maxLines">1</item>
+        <item name="android:textColor">@color/text</item>
+        <item name="android:textSize">20sp</item>
+    </style>
+
+    <!-- The cross that closes a panel, drawer or page. -->
+    <style name="Cross">
+        <item name="android:layout_width">48dp</item>
+        <item name="android:layout_height">48dp</item>
+        <item name="android:background">?android:attr/selectableItemBackgroundBorderless</item>
+        <item name="android:contentDescription">@string/close</item>
+        <item name="android:scaleType">center</item>
+        <item name="android:src">@drawable/ic_close</item>
+    </style>
+
+    <!-- A text button: fully round, with a faint outline. -->
+    <style name="RoundButton" parent="@android:style/Widget.DeviceDefault.Button.Borderless">
         <item name="android:layout_width">wrap_content</item>
-        <item name="android:layout_height">38dp</item>
-        <item name="android:background">@drawable/small_button</item>
-        <item name="android:drawablePadding">4dp</item>
+        <item name="android:layout_height">48dp</item>
+        <item name="android:background">@drawable/round_button</item>
+        <item name="android:drawablePadding">6dp</item>
         <item name="android:gravity">center</item>
         <item name="android:maxLines">1</item>
         <item name="android:minHeight">0dp</item>
         <item name="android:minWidth">0dp</item>
-        <item name="android:paddingStart">8dp</item>
-        <item name="android:paddingEnd">8dp</item>
+        <item name="android:paddingStart">14dp</item>
+        <item name="android:paddingEnd">14dp</item>
         <item name="android:paddingTop">0dp</item>
         <item name="android:paddingBottom">0dp</item>
         <item name="android:textColor">@color/text</item>
+    </style>
+
+    <!-- The button that matters most on its screen. -->
+    <style name="RoundButton.Main">
+        <item name="android:background">@drawable/round_button_main</item>
+        <item name="android:paddingStart">20dp</item>
+        <item name="android:paddingEnd">20dp</item>
+        <item name="android:textColor">@color/art_ground</item>
     </style>
 </resources>
