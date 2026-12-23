@@ -13,6 +13,7 @@ The app itself is the same as 0.3.30, so there is no need to update.
 
 - This changelog.
 - Each new release page now starts with what changed in that version.
+- The contributing page now says how to sign off work made with AI.
 
 ## [0.3.30] - 2026-12-23
 
