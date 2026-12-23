@@ -14,12 +14,19 @@ final class ShortDate {
     private ShortDate() {
     }
 
+    /** Behind a letter of the pattern: true only when that letter is not inside quoted words. */
+    private static final String NOT_QUOTED = "(?=(?:[^']*'[^']*')*[^']*$)";
+
     /**
      * The region's pattern with its year cut to two figures, as '26. Only a year that stands by itself
      * at the end is cut. Where it comes first or has a word of its own, as in Chinese or Spanish, a
-     * cut year would read wrongly, so the pattern stays as it is.
+     * cut year would read wrongly, so there it is shown in full. Android's clock text shows a single y
+     * as two figures, so a full year has to be asked for as yyyy. It cannot show an era (G) at all.
      */
     static String shorten(String pattern) {
-        return pattern.matches(".*[Md],? y+") ? pattern.replaceFirst(",? y+$", " ''yy") : pattern;
+        String dated = pattern.replaceAll(" ?G+" + NOT_QUOTED, "").trim();
+        return dated.matches(".*[Md],? y+")
+                ? dated.replaceFirst(",? y+$", " ''yy")
+                : dated.replaceAll("y+" + NOT_QUOTED, "yyyy");
     }
 }

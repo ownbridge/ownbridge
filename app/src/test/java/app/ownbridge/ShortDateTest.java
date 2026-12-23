@@ -28,4 +28,17 @@ public class ShortDateTest {
         assertEquals("23 de Dec de 2026", shown("d 'de' MMM 'de' y").replace("  ", " "));
         assertEquals("23. Dec 2026.", shown("d. MMM y."));
     }
+
+    @Test
+    public void aFullYearIsAskedForInTheWayAndroidsClockTextNeeds() {
+        assertEquals("yyyy MMM d", ShortDate.shorten("y MMM d"));
+        assertEquals("d 'de' MMM 'de' yyyy", ShortDate.shorten("d 'de' MMM 'de' y"));
+        assertEquals("A y in words stays", "d MMM 'y' yyyy.", ShortDate.shorten("d MMM 'y' y."));
+    }
+
+    @Test
+    public void anEraIsLeftOutBecauseAndroidsClockTextCannotShowIt() {
+        assertEquals("d MMM ''yy", ShortDate.shorten("d MMM G y"));
+        assertEquals("yyyy MMM d", ShortDate.shorten("G y MMM d"));
+    }
 }
