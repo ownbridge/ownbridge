@@ -322,7 +322,7 @@ public class FloatingBarTest {
             send(down, MotionEvent.ACTION_DOWN, music[0], border - 3);
             Waits.until(home, "the name did not show", activity ->
                     activity.findViewById(R.id.bar_name).getVisibility() == View.VISIBLE);
-            for (int step = 0; step < 6; step++) {
+            for (int step = 0; step < 7; step++) { // Odd, so it ends on the other side.
                 send(down, MotionEvent.ACTION_MOVE, music[0], border + (step % 2 == 0 ? 3 : -3));
             }
             send(down, MotionEvent.ACTION_UP, music[0], border + 3);
