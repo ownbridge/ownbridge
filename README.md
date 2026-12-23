@@ -15,7 +15,7 @@ We intend the core of official OwnBridge to stay open source. If that ever chang
 ## What works today
 
 - A launcher: desktop grid with widgets and app icons, drag and drop, pinned and most used apps, a bottom bar, search.
-- One floating bar of tabs, on the left, right or bottom edge. Each tab opens a full-screen drawer of widgets with its own undo history.
+- One floating bar of tabs, on the left, right or bottom edge. Each tab opens a full-screen drawer of widgets with its own undo history. You can add, rename and remove tabs of your own.
 - Settings for look, sizes, and dark, light, follow the phone or by time of day. A Send feedback row opens a ready-filled GitHub issue in your browser (it holds the app and Android version, nothing else, and nothing is sent until you submit it there).
 - Locked storage (below), built and tested, but nothing is stored in it yet.
 

@@ -1,0 +1,363 @@
+// Copyright 2026 Benjamin Sanchez and the OwnBridge contributors.
+// SPDX-License-Identifier: Apache-2.0
+package app.ownbridge;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
+
+import android.app.UiAutomation;
+import android.content.Context;
+import android.content.SharedPreferences;
+import android.os.Bundle;
+import android.os.SystemClock;
+import android.view.InputDevice;
+import android.view.MotionEvent;
+import android.view.View;
+import android.view.ViewGroup;
+import android.view.accessibility.AccessibilityNodeInfo;
+import android.widget.TextView;
+
+import androidx.test.core.app.ActivityScenario;
+import androidx.test.ext.junit.runners.AndroidJUnit4;
+import androidx.test.platform.app.InstrumentationRegistry;
+
+import org.junit.After;
+import org.junit.Before;
+import org.junit.Test;
+import org.junit.runner.RunWith;
+
+import java.util.function.Predicate;
+
+/**
+ * Runs on a virtual phone: the owner's own tabs, through the same menu and questions the owner uses,
+ * and a desktop widget carried onto a tab. The widgets are numbers Android does not know, which show
+ * as a note, because only where they are saved matters here.
+ */
+@RunWith(AndroidJUnit4.class)
+public class OwnTabsTest {
+    private static final String ALL_EIGHT =
+            "ASSISTANT,LIBRARIAN,GUARDIAN,MUSIC,CALENDAR,HEALTH,BUDGET,NOTEPAD";
+
+    private final Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
+    private final SharedPreferences widgets =
+            context.getSharedPreferences("widgets", Context.MODE_PRIVATE);
+    private final SharedPreferences look = context.getSharedPreferences("look", Context.MODE_PRIVATE);
+
+    @Before
+    @After
+    public void startAndEndWithTheUsualTabs() {
+        look.edit().clear().commit();
+        widgets.edit().clear().commit();
+    }
+
+    @Test
+    public void nothingIsSavedAboutTabsUntilTheOwnerChangesOne() {
+        try (ActivityScenario<HomeActivity> home = ActivityScenario.launch(HomeActivity.class)) {
+            ready(home);
+            assertEquals(ALL_EIGHT, onTheBar());
+            for (String key : look.getAll().keySet()) {
+                assertFalse(key, key.startsWith("tab"));
+            }
+        }
+    }
+
+    @Test
+    public void aTabGetsAnotherNameAndIconAndKeepsItsWidgets() {
+        widgets.edit().putString("history.MUSIC", "at=0\nStart\t901,MUSIC,160").commit();
+        try (ActivityScenario<HomeActivity> home = ActivityScenario.launch(HomeActivity.class)) {
+            ready(home);
+            chooseInMenu(home, "Edit a tab");
+            click("Music");
+            type("Radio; \"1, 2\"");
+            click("Coffee");
+            click("Save");
+            Waits.until(home, "the new name is not on the bar", activity ->
+                    tabCalled(activity, "Radio; \"1, 2\"") != null);
+            home.recreate();
+            ready(home);
+            home.onActivity(activity -> {
+                tabCalled(activity, "Radio; \"1, 2\"").performClick();
+                assertEquals("Radio; \"1, 2\"",
+                        ((TextView) activity.findViewById(R.id.drawer_title)).getText().toString());
+                assertEquals(1, shownWidgets(activity));
+            });
+            assertEquals(ALL_EIGHT, onTheBar());
+            assertEquals("COFFEE", look.getString("tab.icon.MUSIC", ""));
+        }
+    }
+
+    @Test
+    public void aRemovedTabKeepsItsWidgetsAndComesBackAfterARestart() {
+        String saved = "at=1\nStart\t\nAdded Clock\t901,HEALTH,160";
+        widgets.edit().putString("history.HEALTH", saved).commit();
+        try (ActivityScenario<HomeActivity> home = ActivityScenario.launch(HomeActivity.class)) {
+            ready(home);
+            chooseInMenu(home, "Edit a tab");
+            click("Health");
+            click("Remove tab");
+            find(node -> says(node, text -> text.startsWith("It holds 1 widget.")), "the count");
+            click("Remove");
+            Waits.until(home, "the tab is still there", activity ->
+                    activity.findViewById(R.id.tab_health) == null);
+            assertEquals("its widgets stay saved", saved, widgets.getString("history.HEALTH", ""));
+        }
+        try (ActivityScenario<HomeActivity> home = ActivityScenario.launch(HomeActivity.class)) {
+            ready(home);
+            home.onActivity(activity -> assertNull(activity.findViewById(R.id.tab_health)));
+            chooseInMenu(home, "Bring back Health");
+            Waits.until(home, "the tab did not come back", activity ->
+                    activity.findViewById(R.id.tab_health) != null);
+            assertEquals("in its old place", ALL_EIGHT, onTheBar());
+            home.onActivity(activity -> {
+                activity.findViewById(R.id.tab_health).performClick();
+                assertEquals(1, shownWidgets(activity));
+            });
+        }
+    }
+
+    @Test
+    public void aSecondRemovedTabLetsTheFirstGoAndMakesRoomForANewOne() {
+        widgets.edit().putString("history.MUSIC", "at=0\nStart\t901,MUSIC,160").commit();
+        try (ActivityScenario<HomeActivity> home = ActivityScenario.launch(HomeActivity.class)) {
+            ready(home);
+            remove(home, "Music", R.id.tab_music);
+            assertTrue(widgets.contains("history.MUSIC"));
+            remove(home, "Budget", R.id.tab_budget);
+            Waits.until(home, "what Music held is still saved", activity ->
+                    !widgets.contains("history.MUSIC"));
+
+            chooseInMenu(home, "Add a tab");
+            type("Fishing");
+            click("Fish");
+            click("Add");
+            Waits.until(home, "no new tab", activity -> tabCalled(activity, "Fishing") != null);
+            assertEquals("ASSISTANT,LIBRARIAN,GUARDIAN,CALENDAR,HEALTH,NOTEPAD,T1", onTheBar());
+            home.recreate();
+            ready(home);
+            home.onActivity(activity -> {
+                tabCalled(activity, "Fishing").performClick();
+                assertEquals(0, shownWidgets(activity));
+            });
+        }
+    }
+
+    /** Saved as a tab of the owner's is, with a widget in it. A name may hold any sign. */
+    @Test
+    public void aTabTheOwnerMadeKeepsItsWidgetsAndItsOrder() {
+        look.edit().putString("tabs.own", "MUSIC,T1").putString("tab.name.T1", "A,b;c\t|")
+                .putString("tab.icon.T1", "FROM_A_LATER_BUILD").putInt("tabs.next", 2)
+                .putString("bar.order", "T1,GUARDIAN,ASSISTANT,LIBRARIAN,MUSIC").commit();
+        widgets.edit().putString("history.T1", "at=0\nStart\t901,T1,160").commit();
+        try (ActivityScenario<HomeActivity> home = ActivityScenario.launch(HomeActivity.class)) {
+            ready(home);
+            assertEquals("T1,GUARDIAN,ASSISTANT,LIBRARIAN,MUSIC", onTheBar());
+            home.onActivity(activity -> {
+                tabCalled(activity, "A,b;c\t|").performClick();
+                assertEquals(1, shownWidgets(activity));
+            });
+        }
+    }
+
+    @Test
+    public void aDesktopWidgetIsCarriedOntoATabAndUndoOnEitherSideBringsItBack() {
+        widgets.edit().putString("history.desktop",
+                "at=0\nStart\t960,desktop,120,1,1,2,2,").commit();
+        try (ActivityScenario<HomeActivity> home = ActivityScenario.launch(HomeActivity.class)) {
+            ready(home);
+            carryOntoTab(home, R.id.tab_health, "Health");
+            Waits.until(home, "it is not in the drawer", activity -> in(activity, "HEALTH") == 1);
+            home.onActivity(activity -> {
+                assertEquals("it is still on the desktop", 0, in(activity, "desktop"));
+                assertEquals("the name is gone", View.INVISIBLE,
+                        activity.findViewById(R.id.bar_name).getVisibility());
+                assertFalse("the bins are gone", activity.desktop().bins().isShown());
+                assertEquals("no drawer opened", View.GONE,
+                        activity.findViewById(R.id.drawer).getVisibility());
+
+                activity.widgetDesk().undo("desktop");
+                assertEquals(1, in(activity, "desktop"));
+                assertEquals("it is in two places", 0, in(activity, "HEALTH"));
+                activity.widgetDesk().redo("desktop");
+                assertEquals(0, in(activity, "desktop"));
+                assertEquals(1, in(activity, "HEALTH"));
+
+                activity.findViewById(R.id.tab_health).performClick();
+                assertEquals(1, shownWidgets(activity));
+                activity.findViewById(R.id.undo_widget).performClick();
+                assertEquals(0, shownWidgets(activity));
+                assertEquals("undo in the drawer puts it back", 1, in(activity, "desktop"));
+            });
+        }
+        WidgetStore store = new WidgetStore(context);
+        assertEquals("saved too", 1, store.history("desktop").current().in("desktop").size());
+        assertEquals(0, store.history("HEALTH").current().in("HEALTH").size());
+    }
+
+    @Test
+    public void theServicesSayTheyAreNotSetUpAboveThePinnedAppsOnly() {
+        try (ActivityScenario<HomeActivity> home = ActivityScenario.launch(HomeActivity.class)) {
+            ready(home);
+            home.onActivity(activity -> activity.findViewById(R.id.app_button).performClick());
+            Waits.until(home, "the places have no size", activity ->
+                    activity.findViewById(R.id.info_services).getHeight() > 0);
+            home.onActivity(activity -> {
+                ViewGroup places = activity.findViewById(R.id.info_services);
+                String[] names = {"Guardian", "Assistant", "Librarian", "Spare"};
+                assertEquals(names.length, places.getChildCount());
+                for (int i = 0; i < names.length; i++) {
+                    TextView name = places.getChildAt(i).findViewById(R.id.service_name);
+                    TextView status = places.getChildAt(i).findViewById(R.id.service_status);
+                    assertEquals(names[i], name.getText().toString());
+                    assertEquals("Not set up", status.getText().toString());
+                    assertEquals(names[i] + " is cut off", 0, name.getLayout().getEllipsisCount(0));
+                    assertEquals("the status is cut off", 0, status.getLayout().getEllipsisCount(0));
+                }
+                activity.findViewById(R.id.app_button).performClick();
+                assertEquals(View.GONE, places.getVisibility());
+            });
+        }
+    }
+
+    // ---- What there is -------------------------------------------------------------------
+
+    private String onTheBar() {
+        return String.join(",", new TabStore(context, new LookStore(context)).shownIds());
+    }
+
+    private static int in(HomeActivity activity, String place) {
+        return activity.widgetDesk().widgetCount(place);
+    }
+
+    private static int shownWidgets(HomeActivity activity) {
+        return ((ViewGroup) activity.findViewById(R.id.drawer_widgets)).getChildCount();
+    }
+
+    private static View tabCalled(HomeActivity activity, String name) {
+        ViewGroup bar = activity.findViewById(R.id.floating_bar);
+        for (int i = 0; i < bar.getChildCount(); i++) {
+            if ((name + " drawer").contentEquals(String.valueOf(
+                    bar.getChildAt(i).getContentDescription()))) {
+                return bar.getChildAt(i);
+            }
+        }
+        return null;
+    }
+
+    private static void ready(ActivityScenario<HomeActivity> home) {
+        Waits.until(home, "the home screen never got focus, or has no bar", activity ->
+                activity.hasWindowFocus() && activity.findViewById(R.id.bar_grip).getWidth() > 0);
+    }
+
+    // ---- The menu and its questions ------------------------------------------------------
+
+    private static void remove(ActivityScenario<HomeActivity> home, String name, int id) {
+        chooseInMenu(home, "Edit a tab");
+        click(name);
+        click("Remove tab");
+        click("Remove");
+        Waits.until(home, name + " is still there", activity -> activity.findViewById(id) == null);
+    }
+
+    private static void chooseInMenu(ActivityScenario<HomeActivity> home, String choice) {
+        ready(home);
+        home.onActivity(activity -> activity.findViewById(R.id.bar_grip).performClick());
+        click(choice);
+    }
+
+    /** Presses what has exactly these words, as a screen reader would. */
+    private static void click(String words) {
+        AccessibilityNodeInfo node = find(each -> says(each, words::equals), words);
+        while (node != null && !node.isClickable()) {
+            node = node.getParent();
+        }
+        assertNotNull("cannot be pressed: " + words, node);
+        assertTrue("greyed out: " + words, node.isEnabled());
+        assertTrue("was not pressed: " + words, node.performAction(AccessibilityNodeInfo.ACTION_CLICK));
+        InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+    }
+
+    private static void type(String text) {
+        Bundle words = new Bundle();
+        words.putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, text);
+        assertTrue(find(AccessibilityNodeInfo::isEditable, "a field to type in")
+                .performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, words));
+    }
+
+    private static boolean says(AccessibilityNodeInfo node, Predicate<String> wanted) {
+        return (node.getText() != null && wanted.test(node.getText().toString()))
+                || (node.getContentDescription() != null
+                        && wanted.test(node.getContentDescription().toString()));
+    }
+
+    private static AccessibilityNodeInfo find(Predicate<AccessibilityNodeInfo> wanted, String what) {
+        UiAutomation screen = InstrumentationRegistry.getInstrumentation().getUiAutomation();
+        long end = SystemClock.uptimeMillis() + Waits.LONG_MS;
+        while (SystemClock.uptimeMillis() < end) {
+            AccessibilityNodeInfo found = search(screen.getRootInActiveWindow(), wanted);
+            if (found != null) {
+                return found;
+            }
+            SystemClock.sleep(50);
+        }
+        throw new AssertionError("not on the screen: " + what);
+    }
+
+    private static AccessibilityNodeInfo search(AccessibilityNodeInfo from,
+            Predicate<AccessibilityNodeInfo> wanted) {
+        if (from == null || wanted.test(from)) {
+            return from;
+        }
+        for (int i = 0; i < from.getChildCount(); i++) {
+            AccessibilityNodeInfo found = search(from.getChild(i), wanted);
+            if (found != null) {
+                return found;
+            }
+        }
+        return null;
+    }
+
+    // ---- Fingers -------------------------------------------------------------------------
+
+    private static void carryOntoTab(ActivityScenario<HomeActivity> home, int tab, String name) {
+        Waits.until(home, "the widget was not drawn on the desktop", activity -> {
+            View first = Waits.firstOnDesktop(activity);
+            return first != null && first.getWidth() > 0;
+        });
+        float[] from = new float[2];
+        float[] to = new float[2];
+        home.onActivity(activity -> {
+            middle(Waits.firstOnDesktop(activity), from);
+            middle(activity.findViewById(tab), to);
+        });
+        long down = SystemClock.uptimeMillis();
+        send(down, MotionEvent.ACTION_DOWN, from[0], from[1]);
+        Waits.until(home, "the widget was not lifted", Waits::firstOnDesktopIsHeld);
+        for (int step = 1; step <= 12; step++) {
+            SystemClock.sleep(12);
+            send(down, MotionEvent.ACTION_MOVE, from[0] + (to[0] - from[0]) * step / 12,
+                    from[1] + (to[1] - from[1]) * step / 12);
+        }
+        Waits.until(home, "the tab did not say its name", activity -> {
+            TextView shown = activity.findViewById(R.id.bar_name);
+            return shown.getVisibility() == View.VISIBLE && name.contentEquals(shown.getText());
+        });
+        send(down, MotionEvent.ACTION_UP, to[0], to[1]);
+    }
+
+    private static void middle(View view, float[] middle) {
+        int[] at = new int[2];
+        view.getLocationOnScreen(at);
+        middle[0] = at[0] + view.getWidth() / 2f;
+        middle[1] = at[1] + view.getHeight() / 2f;
+    }
+
+    private static void send(long down, int action, float x, float y) {
+        MotionEvent event = MotionEvent.obtain(down, SystemClock.uptimeMillis(), action, x, y, 0);
+        event.setSource(InputDevice.SOURCE_TOUCHSCREEN);
+        InstrumentationRegistry.getInstrumentation().getUiAutomation().injectInputEvent(event, true);
+        event.recycle();
+    }
+}

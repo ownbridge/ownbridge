@@ -10,8 +10,8 @@ import java.util.List;
  *
  * <p>What is saved is the tabs' ids with commas between them, and nothing else. An id is letters,
  * digits and underscores only ({@link #isId}). It never changes once made, because widgets are saved
- * under it. The owner may call a tab anything, so a name must never be part of this text: a tab that
- * the owner adds (the next build) keeps its name and icon under keys of its own.
+ * under it. The owner may call a tab anything, so a name must never be part of this text: names and
+ * icons are kept under keys of their own (see {@link TabStore}).
  *
  * <p>Before the bar, tabs were saved as two orders, one for each side of the screen. The first start
  * puts the left ones first and then the right ones. Those two old orders are only read.
@@ -29,8 +29,8 @@ final class BarOrder {
     }
 
     /**
-     * What to save for this order. Ids in the old text that this build does not know, such as a tab
-     * added by a later one, are kept at the end, so that going back a version loses nobody's place.
+     * What to save for this order. Ids in the old text that are not on the bar, such as a tab that
+     * was removed and may come back, or one from a later build, are kept at the end.
      */
     static String format(List<String> shown, String saved) {
         List<String> all = new ArrayList<>(shown);

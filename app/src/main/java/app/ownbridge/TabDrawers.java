@@ -32,6 +32,8 @@ final class TabDrawers {
 
     private final Activity home;
     private final LookStore look;
+    private final TabStore tabs;
+    private final TabEditor editor;
     private final WidgetDesk desk;
     private final FloatingBar bar;
     private final View drawer;
@@ -43,15 +45,17 @@ final class TabDrawers {
     private final Button redo;
     private final float dp;
     /** The drawer that is out, or null when all are shut. */
-    private Drawer open;
+    private BarTab open;
     private Runnable onChange = () -> { };
     /** How Android's own bars were drawn before a drawer covered the screen. */
     private int barsBefore;
 
-    TabDrawers(Activity home, LookStore look, WidgetDesk desk) {
+    TabDrawers(Activity home, LookStore look, TabStore tabs, WidgetDesk desk) {
         this.home = home;
         this.look = look;
+        this.tabs = tabs;
         this.desk = desk;
+        editor = new TabEditor(home, tabs, desk, this::refreshBar);
         bar = home.findViewById(R.id.floating_bar);
         drawer = home.findViewById(R.id.drawer);
         title = home.findViewById(R.id.drawer_title);
@@ -68,22 +72,22 @@ final class TabDrawers {
         home.findViewById(R.id.drawer_close).setOnClickListener(view -> close());
         home.findViewById(R.id.add_widget).setOnClickListener(view -> {
             if (open != null) {
-                desk.pick(open.name());
+                desk.pick(open.id);
             }
         });
         undo.setOnClickListener(view -> {
             if (open != null) {
-                desk.undo(open.name());
+                desk.undo(open.id);
             }
         });
         redo.setOnClickListener(view -> {
             if (open != null) {
-                desk.redo(open.name());
+                desk.redo(open.id);
             }
         });
         bar.setListener(new FloatingBar.Listener() {
             @Override
-            public void open(Drawer which) {
+            public void open(BarTab which) {
                 TabDrawers.this.open(which);
             }
 
@@ -98,8 +102,12 @@ final class TabDrawers {
             }
 
             @Override
-            public void reordered(List<Drawer> order) {
-                look.setBarOrder(BarOrder.format(namesOf(order), look.barOrder()));
+            public void reordered(List<BarTab> order) {
+                List<String> ids = new ArrayList<>();
+                for (BarTab each : order) {
+                    ids.add(each.id);
+                }
+                look.setBarOrder(BarOrder.format(ids, look.barOrder()));
             }
         });
         refreshBar();
@@ -116,46 +124,34 @@ final class TabDrawers {
 
     // ---- The bar -------------------------------------------------------------------------
 
-    /** Draws the bar from what is saved: its place, its order, and the two choices in settings. */
+    /** Draws the bar from what is saved: its place, its tabs, and the two choices in settings. */
     void refreshBar() {
-        bar.show(look.barEdge(), look.barAlong(), savedOrder(), look.barIsWide(), look.barSeeThrough());
+        bar.show(look.barEdge(), look.barAlong(), tabs.shown(), look.barIsWide(), look.barSeeThrough());
     }
 
-    private List<Drawer> savedOrder() {
-        List<String> left = new ArrayList<>();
-        List<String> right = new ArrayList<>();
-        for (Drawer each : Drawer.values()) {
-            (each.wasOnRight ? right : left).add(each.name());
-        }
-        List<Drawer> order = new ArrayList<>();
-        for (String name : BarOrder.of(left, look.tabOrder(false), right, look.tabOrder(true),
-                look.barOrder())) {
-            order.add(Drawer.valueOf(name));
-        }
-        return order;
-    }
-
-    private static List<String> namesOf(List<Drawer> drawers) {
-        List<String> names = new ArrayList<>();
-        for (Drawer each : drawers) {
-            names.add(each.name());
-        }
-        return names;
-    }
-
-    /** The bar's own menu, a way to move it without dragging. */
+    /** The bar's own menu: a way to move it without dragging, and to change the tabs. */
     private void showBarMenu() {
         BarPlan.Edge[] edges = {BarPlan.Edge.LEFT, BarPlan.Edge.RIGHT, BarPlan.Edge.BOTTOM};
-        String[] labels = {home.getString(R.string.bar_left), home.getString(R.string.bar_right),
-                home.getString(R.string.bar_bottom)};
-        boolean[] enabled = new boolean[edges.length];
+        int[] words = {R.string.bar_left, R.string.bar_right, R.string.bar_bottom};
+        List<String> labels = new ArrayList<>();
+        List<Boolean> enabled = new ArrayList<>();
+        List<Runnable> actions = new ArrayList<>();
         for (int i = 0; i < edges.length; i++) {
-            enabled[i] = edges[i] != look.barEdge(); // Where it is already is greyed out.
+            BarPlan.Edge edge = edges[i];
+            labels.add(home.getString(words[i]));
+            enabled.add(edge != look.barEdge()); // Where it is already is greyed out.
+            actions.add(() -> {
+                look.setBarPlace(edge, look.barAlong());
+                refreshBar();
+            });
         }
-        ChoiceDialog.show(home, home.getString(R.string.bar_menu), labels, enabled, which -> {
-            look.setBarPlace(edges[which], look.barAlong());
-            refreshBar();
-        });
+        editor.addChoices(labels, enabled, actions);
+        boolean[] on = new boolean[enabled.size()];
+        for (int i = 0; i < on.length; i++) {
+            on[i] = enabled.get(i);
+        }
+        ChoiceDialog.show(home, home.getString(R.string.bar_menu), labels.toArray(new String[0]), on,
+                which -> actions.get(which).run());
     }
 
     /** The bar makes way for the panel of apps. */
@@ -177,16 +173,16 @@ final class TabDrawers {
                 bars.right + Math.round(SIDE_DP * dp), bars.bottom + Math.round(BOTTOM_DP * dp));
     }
 
-    private void open(Drawer which) {
+    private void open(BarTab which) {
         if (open == which) {
             return;
         }
         close();
         open = which;
-        title.setText(which.label);
-        drawer.setAccessibilityPaneTitle(home.getString(R.string.drawer_of, home.getString(which.label)));
+        title.setText(which.name);
+        drawer.setAccessibilityPaneTitle(home.getString(R.string.drawer_of, which.name));
         job.setText(which.job);
-        job.setVisibility(job.length() == 0 ? View.GONE : View.VISIBLE);
+        job.setVisibility(which.job.isEmpty() ? View.GONE : View.VISIBLE);
         showWidgets();
         // A copy of the drawable, so nothing else drawn in this colour changes with it.
         drawer.getBackground().mutate().setAlpha(SeeThrough.alpha(look.tabDrawerSeeThrough()));
@@ -241,16 +237,22 @@ final class TabDrawers {
     }
 
     private void showWidgets() {
-        desk.fill(widgets, open.name());
-        if (open == Drawer.NOTEPAD) {
+        desk.fill(widgets, open.id);
+        if (isUsualNotepad(open)) {
             body.setText(R.string.notepad_later);
             body.setVisibility(View.VISIBLE);
         } else {
             body.setText(R.string.drawer_empty);
-            body.setVisibility(desk.hasWidgets(open.name()) ? View.GONE : View.VISIBLE);
+            body.setVisibility(desk.hasWidgets(open.id) ? View.GONE : View.VISIBLE);
         }
-        switchOn(undo, desk.canUndo(open.name()));
-        switchOn(redo, desk.canRedo(open.name()));
+        switchOn(undo, desk.canUndo(open.id));
+        switchOn(redo, desk.canRedo(open.id));
+    }
+
+    /** The Notepad says what it will be, but not when the owner made another tab of it. */
+    private boolean isUsualNotepad(BarTab tab) {
+        return tab.id.equals(Drawer.NOTEPAD.name())
+                && tab.name.equals(home.getString(Drawer.NOTEPAD.label));
     }
 
     private static void switchOn(Button button, boolean on) {

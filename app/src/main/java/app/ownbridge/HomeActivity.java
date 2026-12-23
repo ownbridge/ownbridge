@@ -108,8 +108,9 @@ public class HomeActivity extends LookedActivity {
         search = findViewById(R.id.search);
         infoStrip = new InfoStrip(this);
         showVersion();
+        TabStore tabs = new TabStore(this, look);
         DesktopGrid desktopGrid = findViewById(R.id.desktop_grid);
-        desk = new WidgetDesk(this, desktopGrid, new WidgetStore(this), this::drawWidgets);
+        desk = new WidgetDesk(this, desktopGrid, new WidgetStore(this), tabs, this::drawWidgets);
         desktop = new Desktop(this, desktopGrid, desk, look, key -> byKey().get(key), this::open,
                 (view, app) -> appMenu.show(view, app));
         appMenu = new AppMenu(this, store, look, appList, () -> byKey().keySet(),
@@ -137,7 +138,8 @@ public class HomeActivity extends LookedActivity {
                     }
                 });
         desktop.useCarryOrigin(carry::fromBarPlace);
-        drawers = new TabDrawers(this, look, desk);
+        drawers = new TabDrawers(this, look, tabs, desk);
+        desktop.useTabs(findViewById(R.id.floating_bar));
         drawers.onChange(this::showDesktop);
         desktop.onCarry(this::carrying);
         carry.onCarry(this::carrying);

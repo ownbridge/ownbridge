@@ -85,6 +85,11 @@ final class LayoutHistory {
         return versions.get(at).layout;
     }
 
+    /** The layout of one version, oldest first from 0, or null if there is no such version. */
+    WidgetLayout at(int index) {
+        return index < 0 || index >= versions.size() ? null : versions.get(index).layout;
+    }
+
     /**
      * Saves a new version and makes it the current one. Returns the widget ids that no version
      * holds any more, so the caller can give them back to Android. Nothing changes if the layout

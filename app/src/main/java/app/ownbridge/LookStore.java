@@ -25,6 +25,7 @@ final class LookStore {
     /** Where the bar starts: on the right, a little below the middle. */
     private static final float FIRST_ALONG = 0.6f;
     private static final int FIRST_BAR_SEE_THROUGH = 32;
+    static final String BAR_ORDER = "bar.order";
 
     private final SharedPreferences saved;
 
@@ -228,11 +229,11 @@ final class LookStore {
 
     /** The order of the tabs as {@link BarOrder} reads it, or empty until one is moved. */
     String barOrder() {
-        return saved.getString("bar.order", "");
+        return saved.getString(BAR_ORDER, "");
     }
 
     void setBarOrder(String order) {
-        saved.edit().putString("bar.order", order).apply();
+        saved.edit().putString(BAR_ORDER, order).apply();
     }
 
     /** Whether the bar has Google's width instead of the slim one. */

@@ -20,4 +20,6 @@
     <item name="tab_health" type="id" />
     <item name="tab_budget" type="id" />
     <item name="tab_notepad" type="id" />
+    <!-- Where the owner types the name of a tab. -->
+    <item name="tab_name_field" type="id" />
 </resources>
