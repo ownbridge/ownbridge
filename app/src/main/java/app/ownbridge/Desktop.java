@@ -534,6 +534,16 @@ final class Desktop implements WidgetDesk.DesktopSide, PanelCarry.Target {
         keep(home.getString(R.string.version_resized, nameOf(placed)), next);
     }
 
+    @Override
+    public boolean hasRoomFor(int id) {
+        for (DesktopPlan.Slot each : slots()) {
+            if (!each.placement.isApp() && each.placement.id == id) {
+                return each.cells != null || !grid.isMeasured();
+            }
+        }
+        return false;
+    }
+
     boolean has(String appKey) {
         return desk.desktopLayout().findApp(appKey) != null;
     }

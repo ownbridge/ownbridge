@@ -16,7 +16,7 @@
         android:drawablePadding="5dp"
         android:ellipsize="end"
         android:gravity="center_vertical"
-        android:maxLines="1"
+        android:maxLines="2"
         android:textColor="@color/hint"
         android:textSize="12sp" />
 
@@ -25,7 +25,8 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:ellipsize="end"
-        android:maxLines="1"
+        android:maxLines="2"
+        android:gravity="center_horizontal"
         android:text="@string/not_set_up"
         android:textColor="@color/hint"
         android:textSize="11sp" />

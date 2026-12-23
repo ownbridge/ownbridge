@@ -15,6 +15,7 @@ import android.view.ViewGroup;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -30,8 +31,8 @@ import java.util.Set;
  * Other apps' widgets, shown in the drawers and on the desktop, with a version history of where
  * they are (and, on the desktop, of the app icons placed there too). OwnBridge is the widget host: Android runs the widgets, we give them room on screen.
  *
- * Each place (a drawer, or the desktop) has its own version history, so undoing in one tab never
- * changes another. A history keeps the layout only (which widget, where, how tall), not what a
+ * Each place (a drawer, or the desktop) has its own version history, so undoing in one tab leaves
+ * the others alone, but for a widget that was moved between them. A history keeps the layout only (which widget, where, how tall), not what a
  * widget shows. A widget taken off stays alive in Android until its last version falls out of the
  * history, so undo brings it back as it was, settings and all. A widget carried from the desktop into
  * a drawer is in two histories, and {@link OnePlace} keeps those in step.
@@ -46,9 +47,12 @@ final class WidgetDesk {
     static final int HOST_ID = 1024;
     private static final int GAP_DP = 8;
 
-    /** What the desktop does when a widget on it is made wider or taller. */
+    /** What only the desktop's grid can do or say. */
     interface DesktopSide {
         void resize(WidgetLayout.Placement placed, int cols, int rows);
+
+        /** Whether this widget of the desktop's could be drawn. On a full desktop it waits. */
+        boolean hasRoomFor(int id);
     }
 
     private final Activity home;
@@ -177,18 +181,22 @@ final class WidgetDesk {
      */
     void adoptArrived() {
         WidgetLayout arrived = store.arrived();
-        for (String place : places()) {
-            for (WidgetLayout.Placement each : arrived.in(place)) {
-                AppWidgetProviderInfo info = manager.getAppWidgetInfo(each.id);
-                if (info == null) {
-                    // Android never attached a widget to this number, so there is nothing to show.
-                    host.deleteAppWidgetId(each.id);
-                    continue;
-                }
-                commit(place, home.getString(R.string.version_added,
-                        info.loadLabel(home.getPackageManager())),
-                        historyOf(place).current().with(each));
+        List<String> shown = shownPlaces();
+        for (WidgetLayout.Placement each : arrived.all()) {
+            if (allHeldIds().contains(each.id)) {
+                continue; // Placed already, just before the app was stopped.
             }
+            AppWidgetProviderInfo info = manager.getAppWidgetInfo(each.id);
+            if (info == null) {
+                // Android never attached a widget to this number, so there is nothing to show.
+                host.deleteAppWidgetId(each.id);
+                continue;
+            }
+            // The tab may have been removed while the question was still open.
+            String place = shown.contains(each.place) ? each.place : WidgetLayout.DESKTOP;
+            commit(place, home.getString(R.string.version_added,
+                    info.loadLabel(home.getPackageManager())), historyOf(place).current()
+                    .with(new WidgetLayout.Placement(each.id, place, each.heightDp)));
         }
         // Cleared last: if the app dies above, the next start finds the arrivals still waiting.
         store.clearArrived();
@@ -427,7 +435,32 @@ final class WidgetDesk {
     /** Goes to another version of a place, and keeps every widget in one place only. */
     private void goTo(String place, int version) {
         Set<Integer> before = allHeldIds();
-        keep(OnePlace.goTo(allHistories(), place, version, shownPlaces()), before);
+        Set<Integer> onDesktop = desktopLayout().ids();
+        OnePlace step = onePlace();
+        step.goTo(place, version);
+        keep(step.changed(), before);
+        if (!place.equals(WidgetLayout.DESKTOP) && desktopSide != null) {
+            for (int id : desktopLayout().ids()) {
+                if (!onDesktop.contains(id) && !desktopSide.hasRoomFor(id)) {
+                    Toast.makeText(home, home.getString(R.string.back_but_no_room, nameOf(id)),
+                            Toast.LENGTH_LONG).show();
+                }
+            }
+        }
+    }
+
+    private OnePlace onePlace() {
+        return new OnePlace(allHistories(), shownPlaces(), (id, to) ->
+                home.getString(R.string.version_moved_to, nameOf(id), placeName(to)));
+    }
+
+    private String placeName(String place) {
+        for (BarTab each : tabs.shown()) {
+            if (each.id.equals(place)) {
+                return each.name;
+            }
+        }
+        return home.getString(R.string.pin_desktop);
     }
 
     // ---- Tabs ----------------------------------------------------------------------------
@@ -436,8 +469,9 @@ final class WidgetDesk {
     void moveToDrawer(WidgetLayout.Placement placed, BarTab tab, int heightDp) {
         editor.end(); // The border and buttons of the long press go with the widget.
         Set<Integer> before = allHeldIds();
-        keep(OnePlace.move(allHistories(), placed.id, tab.id, heightDp,
-                home.getString(R.string.version_moved_to, nameOf(placed.id), tab.name)), before);
+        OnePlace step = onePlace();
+        step.move(placed.id, tab.id, heightDp);
+        keep(step.changed(), before);
     }
 
     int widgetCount(String place) {

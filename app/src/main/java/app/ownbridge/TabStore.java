@@ -14,11 +14,13 @@ import java.util.List;
  * bar is kept apart ({@link LookStore#barOrder}), as ids only. Until the owner changes something,
  * nothing is saved here and the tabs are those of {@link Drawer}.
  *
- * <p>An older build knows none of these keys. It shows its eight tabs, and leaves the rest alone.
+ * <p>An older build knows none of these keys and shows its eight tabs. It does not know either that a
+ * widget can be in the histories of two places, so it may give back one that was carried into a tab.
  */
 final class TabStore {
     private static final String OWN = "tabs.own";
     private static final String REMOVED = "tabs.removed";
+    private static final String GONE = "tabs.gone";
     private static final String NEXT = "tabs.next";
     private static final String NAME = "tab.name.";
     private static final String ICON = "tab.icon.";
@@ -52,7 +54,8 @@ final class TabStore {
             own.add(read(id));
         }
         String removed = saved.getString(REMOVED, "");
-        return new TabBook(fixed, own, BarOrder.isId(removed) ? read(removed) : null,
+        boolean isOwn = own.stream().anyMatch(each -> each.id.equals(removed)); // Only by damage.
+        return new TabBook(fixed, own, BarOrder.isId(removed) && !isOwn ? read(removed) : null,
                 saved.getInt(NEXT, 1));
     }
 
@@ -78,10 +81,24 @@ final class TabStore {
         if (gone != null) {
             List<String> order = TabBook.readIds(look.barOrder());
             order.remove(gone.id);
-            edit.remove(NAME + gone.id).remove(ICON + gone.id)
+            edit.putString(GONE, gone.id).remove(NAME + gone.id).remove(ICON + gone.id)
                     .putString(LookStore.BAR_ORDER, String.join(",", order));
         }
         edit.commit();
+    }
+
+    /** A tab that is gone for good, whose widgets were not all given back yet. Usually null. */
+    String gone() {
+        String id = saved.getString(GONE, "");
+        TabBook book = book();
+        boolean inUse = Drawer.named(id) != null && Drawer.named(id).isFixed()
+                || book.removed() != null && book.removed().id.equals(id)
+                || book.own().stream().anyMatch(each -> each.id.equals(id));
+        return BarOrder.isId(id) && !inUse ? id : null;
+    }
+
+    void goneIsDone() {
+        saved.edit().remove(GONE).apply();
     }
 
     private static void write(SharedPreferences.Editor edit, TabBook.Own tab) {

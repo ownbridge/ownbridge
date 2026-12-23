@@ -12,10 +12,12 @@ import org.junit.Before;
 import org.junit.Test;
 
 import java.util.Arrays;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
+import java.util.Set;
 
 /** A widget carried from the desktop into a drawer, and undo on either side. */
 public class OnePlaceTest {
@@ -47,15 +49,23 @@ public class OnePlaceTest {
     }
 
     private void undo(String place) {
-        OnePlace.goTo(all, place, all.get(place).position() - 1, SHOWN);
+        goTo(place, all.get(place).position() - 1, SHOWN);
     }
 
     private void redo(String place) {
-        OnePlace.goTo(all, place, all.get(place).position() + 1, SHOWN);
+        goTo(place, all.get(place).position() + 1, SHOWN);
     }
 
     private void move(int id, String to) {
-        OnePlace.move(all, id, to, 200, "Moved " + id + " to " + to);
+        onePlace(SHOWN).move(id, to, 200);
+    }
+
+    private void goTo(String place, int version, List<String> shown) {
+        onePlace(shown).goTo(place, version);
+    }
+
+    private OnePlace onePlace(List<String> shown) {
+        return new OnePlace(all, shown, (id, to) -> "Moved " + id + " to " + to);
     }
 
     private String ids(String place) {
@@ -145,11 +155,85 @@ public class OnePlaceTest {
     }
 
     @Test
-    public void aDrawerThatIsNotShownNeverGetsAWidgetBack() {
+    public void redoIntoATabThatWasRemovedLeavesTheWidgetOnTheDesktop() {
         move(1, "MUSIC");
         undo(DESKTOP);
-        OnePlace.goTo(all, DESKTOP, all.get(DESKTOP).position() + 1, Arrays.asList(DESKTOP, "HEALTH"));
-        expect("[2]", "[3]");
+        List<String> withoutMusic = Arrays.asList(DESKTOP, "HEALTH");
+        goTo(DESKTOP, all.get(DESKTOP).position() + 1, withoutMusic);
+        expect("[2, 1]", "[3]");
+        goTo(DESKTOP, all.get(DESKTOP).position() - 1, withoutMusic);
+        expect("[2, 1]", "[3]");
+    }
+
+    @Test
+    public void redoOnTheDesktopAfterTheDrawerWasChangedMovesItAgain() {
+        move(1, "MUSIC");
+        add("MUSIC", 4);
+        undo(DESKTOP);
+        redo(DESKTOP);
+        expect("[2]", "[3, 4, 1]");
+    }
+
+    @Test
+    public void farBackAndForwardInTheListOfVersionsKeepsTheWidget() {
+        move(1, "MUSIC");
+        add(DESKTOP, 4);
+        goTo(DESKTOP, 2, SHOWN);
+        expect("[1, 2]", "[3]");
+        goTo(DESKTOP, 4, SHOWN);
+        expect("[2, 4]", "[3, 1]");
+    }
+
+    @Test
+    public void undoInTheDrawerAndThenOnTheDesktopSendsItToTheDrawerAgain() {
+        move(1, "MUSIC");
+        add(DESKTOP, 4);
+        undo("MUSIC");
+        undo(DESKTOP);
+        expect("[2, 4]", "[3, 1]");
+    }
+
+    @Test
+    public void undoInTheDrawerWorksWhenTheDesktopHasForgottenTheWidget() {
+        move(1, "MUSIC");
+        for (int i = 0; i < LayoutHistory.MAX_VERSIONS + 5; i++) {
+            add(DESKTOP, 100 + i);
+        }
+        undo("MUSIC");
+        assertNotNull(all.get(DESKTOP).current().find(1));
+        assertEquals("not on a cell yet", -1, all.get(DESKTOP).current().find(1).row);
+        assertEquals("[3]", ids("MUSIC"));
+    }
+
+    @Test
+    public void undoHereLeavesWhatCanBeRedoneThere() {
+        move(1, "MUSIC");
+        add("MUSIC", 4);
+        add("MUSIC", 5);
+        undo("MUSIC");
+        undo(DESKTOP);
+        expect("[1, 2]", "[3, 4]");
+        assertTrue("widget 5 would go back to Android", OnePlace.heldIds(all.values()).contains(5));
+        redo("MUSIC");
+        expect("[1, 2]", "[3, 4, 5]");
+    }
+
+    @Test
+    public void whereAWidgetCameFromIsSavedAndAnOlderBuildCanReadTheRest() {
+        move(1, "MUSIC");
+        String saved = all.get("MUSIC").format();
+        assertTrue(saved, saved.contains("\nmove=1,desktop\nMoved 1 to MUSIC\t"));
+        for (String place : SHOWN) {
+            all.put(place, LayoutHistory.parse(all.get(place).format()));
+        }
+        assertEquals(saved, all.get("MUSIC").format());
+        undo("MUSIC");
+        expect("[1, 2]", "[3]");
+        for (String line : saved.split("\n")) { // 0.3.52 leaves out every line without a tab.
+            assertEquals(line, line.startsWith("move=") || line.startsWith("at="), !line.contains("\t"));
+        }
+        assertEquals("[3]", LayoutHistory.parse("at=9\nmove=x\nmove=1\nmove=1,2,3\nA\t3,MUSIC,100")
+                .current().ids().toString());
     }
 
     @Test
@@ -172,48 +256,70 @@ public class OnePlaceTest {
         assertNotNull(all.get("MUSIC"));
     }
 
-    /** Thousands of random steps: no widget is ever in two places at once. */
+    /**
+     * Thousands of random steps, also far jumps, and Health is now and then hidden. A widget is never
+     * in two places, and it only goes from the screen by the step that added it or removed it.
+     */
     @Test
-    public void whateverIsDoneNoWidgetIsInTwoPlaces() {
-        Random random = new Random(43);
-        String[] places = {DESKTOP, "MUSIC", "HEALTH"};
-        int next = 10;
-        for (int step = 0; step < 20000; step++) {
-            String place = places[random.nextInt(3)];
-            Integer[] here = all.get(place).current().ids().toArray(new Integer[0]);
-            switch (random.nextInt(6)) {
-                case 0:
+    public void whateverIsDoneAWidgetIsInOnePlaceAndNeverGetsLost() {
+        int moved = 0;
+        for (int seed = 0; seed < 60; seed++) {
+            all.clear();
+            start();
+            Random random = new Random(seed);
+            int next = 10;
+            for (int step = 0; step < 1500; step++) {
+                List<String> shown = random.nextInt(4) == 0 ? Arrays.asList(DESKTOP, "MUSIC") : SHOWN;
+                String place = shown.get(random.nextInt(shown.size()));
+                Integer[] here = all.get(place).current().ids().toArray(new Integer[0]);
+                int one = here.length == 0 ? -1 : here[random.nextInt(here.length)];
+                Set<Integer> before = onScreen();
+                Set<Integer> mayGo = new HashSet<>();
+                int what = random.nextInt(9);
+                if (what == 0) {
                     add(place, next++);
-                    break;
-                case 1:
-                    if (here.length > 0) {
-                        remove(place, here[random.nextInt(here.length)]);
+                } else if (what == 1 && one > 0) {
+                    remove(place, one);
+                    mayGo.add(one);
+                } else if (what <= 3 && one > 0 && place.equals(DESKTOP)) {
+                    onePlace(shown).move(one, shown.get(1 + random.nextInt(shown.size() - 1)), 200);
+                    moved++;
+                } else {
+                    LayoutHistory history = all.get(place);
+                    int versions = history.labels().size();
+                    int to = what < 6 ? history.position() - 1 : what < 8 ? history.position() + 1
+                            : random.nextInt(versions);
+                    to = Math.max(0, Math.min(versions - 1, to));
+                    List<String> labels = history.labels();
+                    for (int i = Math.min(to, history.position()) + 1;
+                            i <= Math.max(to, history.position()); i++) {
+                        String[] words = labels.get(i).split(" ");
+                        if (words[0].equals(to < history.position() ? "Added" : "Removed")) {
+                            mayGo.add(Integer.parseInt(words[1]));
+                        }
                     }
-                    break;
-                case 2:
-                    if (place.equals(DESKTOP) && here.length > 0) {
-                        int id = here[random.nextInt(here.length)];
-                        move(id, places[1 + random.nextInt(2)]);
-                        assertNull(all.get(DESKTOP).current().find(id));
-                    }
-                    break;
-                case 3:
-                    if (all.get(place).canRedo()) {
-                        redo(place);
-                    }
-                    break;
-                default:
-                    if (all.get(place).canUndo()) {
-                        undo(place);
-                    }
+                    goTo(place, to, shown);
+                    assertTrue(all.get(place).labels().size() <= LayoutHistory.MAX_VERSIONS);
+                }
+                Set<Integer> lost = new HashSet<>(before);
+                lost.removeAll(onScreen()); // This also checks that none is in two places.
+                lost.removeAll(mayGo);
+                assertTrue("seed " + seed + ", step " + step + ": lost " + lost, lost.isEmpty());
+                for (Map.Entry<String, LayoutHistory> each : all.entrySet()) {
+                    each.setValue(LayoutHistory.parse(each.getValue().format())); // As after a restart.
+                }
             }
-            int total = 0;
-            java.util.Set<Integer> seen = new java.util.HashSet<>();
-            for (LayoutHistory each : all.values()) {
-                total += each.current().ids().size();
-                seen.addAll(each.current().ids());
-            }
-            assertEquals("step " + step, seen.size(), total);
         }
+        assertTrue("hardly anything was moved", moved > 5000);
+    }
+
+    private Set<Integer> onScreen() {
+        Set<Integer> seen = new HashSet<>();
+        for (LayoutHistory each : all.values()) {
+            for (int id : each.current().ids()) {
+                assertTrue(id + " is in two places", seen.add(id));
+            }
+        }
+        return seen;
     }
 }

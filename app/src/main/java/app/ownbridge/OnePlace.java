@@ -2,21 +2,43 @@
 // SPDX-License-Identifier: Apache-2.0
 package app.ownbridge;
 
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
 /**
  * A widget is in one place only: on the desktop or in one drawer. Each place has a history of its
  * own, so a widget carried from the desktop into a drawer is in two of them. This keeps the two in
- * step: undoing the move on either side undoes it on both, and so does redoing it. Plain Java, so it
- * can be tested on a computer.
+ * step. Plain Java, so it can be tested on a computer.
  *
- * <p>Widgets are only ever carried from the desktop into a drawer, and the rules here lean on that.
+ * <p>Every version that takes a widget in from another place, or sends it there, says so
+ * ({@link LayoutHistory.Move}). When undo or redo in one place takes a widget away, that is how a
+ * widget that was moved is told from one that was added or removed. The moved one goes to the other
+ * place. If that place is gone, the widget stays where it is. So a widget that is on the screen only
+ * goes away when the step is the very one that added or removed it.
  */
 final class OnePlace {
-    private OnePlace() {
+    /** Says in words that a widget moved, for the history of a place. */
+    interface Words {
+        String moved(int id, String to);
+    }
+
+    private final Map<String, LayoutHistory> all;
+    private final Collection<String> shown;
+    private final Words words;
+    private final Set<String> changed = new LinkedHashSet<>();
+
+    /**
+     * @param all every place that has something saved
+     * @param shown the places the owner can see. A widget never goes to any other.
+     */
+    OnePlace(Map<String, LayoutHistory> all, Collection<String> shown, Words words) {
+        this.all = all;
+        this.shown = shown;
+        this.words = words;
     }
 
     /** Every widget that any version of any place still holds. Only the others may be let go. */
@@ -28,60 +50,64 @@ final class OnePlace {
         return held;
     }
 
-    /** Moves a desktop widget into a drawer, last in it and this tall. Both get a new version. */
-    static Set<String> move(Map<String, LayoutHistory> all, int id, String drawer, int heightDp,
-            String label) {
-        Set<String> changed = new LinkedHashSet<>();
+    /** The places that have a new version, or are at another one, and have to be saved. */
+    Set<String> changed() {
+        return changed;
+    }
+
+    /** Moves a desktop widget into a drawer, last in it and this tall. */
+    void move(int id, String drawer, int heightDp) {
         LayoutHistory desktop = all.get(WidgetLayout.DESKTOP);
         LayoutHistory into = all.get(drawer);
         if (into == null || into == desktop || desktop.current().find(id) == null) {
-            return changed;
+            return;
         }
-        into.commit(label, into.current().without(id)
-                .with(new WidgetLayout.Placement(id, drawer, WidgetLayout.clampHeight(heightDp))));
-        desktop.commit(label, desktop.current().without(id));
+        String label = words.moved(id, drawer);
+        into.commit(label, into.current().without(id).with(
+                new WidgetLayout.Placement(id, drawer, WidgetLayout.clampHeight(heightDp))),
+                new LayoutHistory.Move(id, WidgetLayout.DESKTOP));
+        desktop.commit(label, desktop.current().without(id), new LayoutHistory.Move(id, drawer));
         changed.add(drawer);
         changed.add(WidgetLayout.DESKTOP);
-        return changed;
     }
 
-    /**
-     * Goes to another version of one place, by undo, redo, or a choice from the list. Returns the
-     * places that changed.
-     *
-     * @param shown the places the owner can see. A widget never comes back in another.
-     */
-    static Set<String> goTo(Map<String, LayoutHistory> all, String place, int version,
-            Collection<String> shown) {
-        Set<String> changed = new LinkedHashSet<>();
+    /** Goes to another version of one place, by undo, redo, or a choice from the list. */
+    void goTo(String place, int version) {
         LayoutHistory here = all.get(place);
-        boolean back = version < here.position();
-        String undone = here.undoLabel();
-        Set<Integer> before = here.current().ids();
+        int from = here.position();
+        WidgetLayout before = here.current();
         here.jumpTo(version);
+        int to = here.position();
         changed.add(place);
-        Set<Integer> now = here.current().ids();
 
-        for (int id : now) { // Whatever is here now is nowhere else.
-            for (Map.Entry<String, LayoutHistory> other : all.entrySet()) {
-                if (!other.getKey().equals(place) && other.getValue().current().find(id) != null) {
-                    letGo(other.getValue(), id, back, back ? undone : here.undoLabel());
-                    changed.add(other.getKey());
+        for (int id : here.current().ids()) { // Whatever is here now is nowhere else.
+            for (String other : all.keySet()) {
+                if (!other.equals(place) && all.get(other).current().find(id) != null) {
+                    letGo(other, id, to < from ? -1 : 1, place);
                 }
             }
         }
-        for (int id : before) {
-            if (!now.contains(id) && !isAnywhere(all, id)) {
-                String to = back ? backOnDesktop(all, place, id) : againInDrawer(all, place, id, shown);
-                if (to != null) {
-                    changed.add(to);
-                }
+        // Read before anything is slipped in here, because that shifts the versions.
+        List<LayoutHistory.Move> left = new ArrayList<>();
+        for (int id : before.ids()) {
+            LayoutHistory.Move move = here.current().find(id) == null && !isAnywhere(id)
+                    ? moveCrossed(here, id, from, to) : null;
+            if (move != null) {
+                left.add(move);
             }
         }
-        return changed;
+        for (LayoutHistory.Move move : left) {
+            if (shown.contains(move.elsewhere) && all.containsKey(move.elsewhere)
+                    && !move.elsewhere.equals(place)) {
+                takeIn(move.elsewhere, move.id, to < from ? -1 : 1, place, before.find(move.id));
+            } else {
+                WidgetLayout.Placement stays = before.find(move.id);
+                here.slipIn(words.moved(move.id, place), move, layout -> with(layout, stays));
+            }
+        }
     }
 
-    private static boolean isAnywhere(Map<String, LayoutHistory> all, int id) {
+    private boolean isAnywhere(int id) {
         for (LayoutHistory each : all.values()) {
             if (each.current().find(id) != null) {
                 return true;
@@ -90,64 +116,62 @@ final class OnePlace {
         return false;
     }
 
+    /**
+     * The move by which a widget left, on the way from one version to another. Null if it left
+     * because the owner had added it (and that was undone) or removed it (and that was redone).
+     */
+    private static LayoutHistory.Move moveCrossed(LayoutHistory here, int id, int from, int to) {
+        int step = to < from ? -1 : 1;
+        for (int i = from; i != to; i += step) {
+            if (here.at(i + step).find(id) == null) {
+                LayoutHistory.Move move = here.moveAt(Math.max(i, i + step));
+                return move != null && move.id == id ? move : null;
+            }
+        }
+        return null;
+    }
+
     /** By a step the same way if that changes nothing else, or else as a new version. */
-    private static void letGo(LayoutHistory other, int id, boolean back, String label) {
-        WidgetLayout without = other.current().without(id);
-        int step = other.position() + (back ? -1 : 1);
-        if (same(other.at(step), without)) {
-            other.jumpTo(step);
+    private void letGo(String other, int id, int step, String goesTo) {
+        LayoutHistory history = all.get(other);
+        WidgetLayout next = history.at(history.position() + step);
+        if (next != null && next.format().equals(history.current().without(id).format())) {
+            history.jumpTo(history.position() + step);
         } else {
-            other.commit(label, without);
+            history.slipIn(words.moved(id, goesTo), new LayoutHistory.Move(id, goesTo),
+                    layout -> layout.without(id));
         }
+        changed.add(other);
     }
 
-    /** The move into a drawer was undone in that drawer, so the widget goes back to the desktop. */
-    private static String backOnDesktop(Map<String, LayoutHistory> all, String place, int id) {
-        LayoutHistory desktop = all.get(WidgetLayout.DESKTOP);
-        if (place.equals(WidgetLayout.DESKTOP)) {
-            return null; // It was added to the desktop, and that was undone.
+    /** The other half of {@link #letGo}. The widget gets the place it had there, if that is known. */
+    private void takeIn(String other, int id, int step, String comesFrom, WidgetLayout.Placement was) {
+        LayoutHistory history = all.get(other);
+        changed.add(other);
+        WidgetLayout next = history.at(history.position() + step);
+        if (next != null && next.find(id) != null
+                && next.without(id).format().equals(history.current().format())) {
+            history.jumpTo(history.position() + step);
+            return;
         }
-        int step = desktop.position() - 1;
-        WidgetLayout older = desktop.at(step);
-        if (older != null && older.find(id) != null && same(older.without(id), desktop.current())) {
-            desktop.jumpTo(step);
-            return WidgetLayout.DESKTOP;
-        }
-        // The desktop was changed since. The widget goes back to the cells it had, as a new version.
-        for (int i = desktop.labels().size() - 1; i >= 0; i--) {
-            WidgetLayout.Placement had = desktop.at(i).find(id);
+        WidgetLayout.Placement had = lastPlaceOf(history, id);
+        WidgetLayout.Placement comes = had != null ? had
+                : new WidgetLayout.Placement(id, other, was.heightDp);
+        history.slipIn(words.moved(id, other), new LayoutHistory.Move(id, comesFrom),
+                layout -> with(layout, comes));
+    }
+
+    private static WidgetLayout.Placement lastPlaceOf(LayoutHistory history, int id) {
+        for (int i = history.labels().size() - 1; i >= 0; i--) {
+            WidgetLayout.Placement had = history.at(i).find(id);
             if (had != null) {
-                desktop.commit(all.get(place).redoLabel(), desktop.current().with(had));
-                return WidgetLayout.DESKTOP;
+                return had;
             }
         }
-        return null; // It was added in the drawer itself.
+        return null;
     }
 
-    /** The move was redone on the desktop, so the widget goes into its drawer again. */
-    private static String againInDrawer(Map<String, LayoutHistory> all, String place, int id,
-            Collection<String> shown) {
-        if (!place.equals(WidgetLayout.DESKTOP)) {
-            return null;
-        }
-        String redone = all.get(place).undoLabel();
-        for (String drawer : shown) {
-            LayoutHistory history = all.get(drawer);
-            if (history == null || drawer.equals(place)) {
-                continue;
-            }
-            WidgetLayout newer = history.at(history.position() + 1);
-            // The same words, so that a widget taken off by the bin is not mistaken for a moved one.
-            if (newer != null && newer.find(id) != null && same(newer.without(id), history.current())
-                    && history.redoLabel().equals(redone)) {
-                history.jumpTo(history.position() + 1);
-                return drawer;
-            }
-        }
-        return null; // Taken off the desktop. Undo still has it.
-    }
-
-    private static boolean same(WidgetLayout one, WidgetLayout other) {
-        return one != null && one.format().equals(other.format());
+    private static WidgetLayout with(WidgetLayout layout, WidgetLayout.Placement added) {
+        return layout.find(added.id) != null ? layout : layout.with(added);
     }
 }

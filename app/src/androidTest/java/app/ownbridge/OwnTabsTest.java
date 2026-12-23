@@ -144,6 +144,28 @@ public class OwnTabsTest {
         }
     }
 
+    /** The app was stopped after the list was saved and before the widgets were let go. */
+    @Test
+    public void aRemovalThatWasCutShortIsFinishedAtTheNextStart() {
+        look.edit().putString("tabs.own", "CALENDAR,HEALTH").putString("tabs.removed", "BUDGET")
+                .putString("tabs.gone", "MUSIC").commit();
+        widgets.edit().putString("history.MUSIC", "at=0\nStart\t901,MUSIC,160")
+                .putString("history.BUDGET", "at=0\nStart\t902,BUDGET,160")
+                .putString("history.HEALTH", "at=0\nStart\t903,HEALTH,160").commit();
+        try (ActivityScenario<HomeActivity> home = ActivityScenario.launch(HomeActivity.class)) {
+            ready(home);
+            assertFalse(widgets.contains("history.MUSIC"));
+            assertFalse(look.contains("tabs.gone"));
+            assertTrue("the one that can come back", widgets.contains("history.BUDGET"));
+            assertTrue(widgets.contains("history.HEALTH"));
+        }
+        look.edit().putString("tabs.gone", "HEALTH").commit(); // Damage: a tab that is in use.
+        try (ActivityScenario<HomeActivity> home = ActivityScenario.launch(HomeActivity.class)) {
+            ready(home);
+            assertTrue("a tab in use lost its widgets", widgets.contains("history.HEALTH"));
+        }
+    }
+
     /** Saved as a tab of the owner's is, with a widget in it. A name may hold any sign. */
     @Test
     public void aTabTheOwnerMadeKeepsItsWidgetsAndItsOrder() {

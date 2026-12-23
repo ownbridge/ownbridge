@@ -43,6 +43,7 @@ final class TabEditor {
         this.desk = desk;
         this.changed = changed;
         dp = home.getResources().getDisplayMetrics().density;
+        letGoOfGone();
     }
 
     /** Puts what can be done with the tabs in the bar's menu. */
@@ -79,21 +80,31 @@ final class TabEditor {
     void change(TabBook.Own tab, String name, TabIcon icon) {
         TabBook book = tabs.book();
         String clean = TabBook.cleanName(name);
-        // Its first name is not saved, so that it goes on following the phone's language.
-        book.change(tab.id, clean.equals(tabs.firstNameOf(tab)) ? "" : clean, icon.name());
+        // The first name of a tab we named is not saved, so that it follows the phone's language.
+        boolean first = Drawer.named(tab.id) != null && clean.equals(tabs.firstNameOf(tab));
+        book.change(tab.id, first ? "" : clean, icon.name());
         tabs.save(book, null);
         changed.run();
     }
 
-    /** The list is saved before any widget is let go, so a stop in between can lose none in use. */
+    /**
+     * The list is saved before any widget is let go, so a stop in between can lose none in use. The
+     * next start then lets go of the rest.
+     */
     void remove(TabBook.Own tab) {
         TabBook book = tabs.book();
         TabBook.Own gone = book.remove(tab.id);
         tabs.save(book, gone);
-        if (gone != null) {
-            desk.forget(gone.id);
-        }
+        letGoOfGone();
         changed.run();
+    }
+
+    private void letGoOfGone() {
+        String gone = tabs.gone();
+        if (gone != null) {
+            desk.forget(gone);
+            tabs.goneIsDone();
+        }
     }
 
     void bringBack() {

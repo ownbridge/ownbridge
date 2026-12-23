@@ -153,6 +153,11 @@ final class WidgetLayout {
         return found;
     }
 
+    /** Everything, whatever place it is in. */
+    List<Placement> all() {
+        return items;
+    }
+
     /** The widget with this Android number, or null. */
     Placement find(int id) {
         for (Placement each : items) {
