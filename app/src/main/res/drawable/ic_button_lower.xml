@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- From the maintainer's own drawing. The app button: the lower half of the hexagon and the two banks. It never moves. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="52dp" android:height="52dp"
+    android:viewportWidth="100" android:viewportHeight="100">
+    <path android:fillColor="@color/art_dark" android:strokeColor="@color/art_line"
+        android:strokeWidth="2.8" android:strokeLineJoin="miter" android:strokeMiterLimit="4"
+        android:pathData="M67.00 86.44L84.00 57.00L74.76 57.00L62.38 78.44L37.62 78.44L25.24 57.00L16.00 57.00L33.00 86.44Z" />
+    <path android:fillColor="@color/art_line"
+        android:pathData="M2,55.6H17V58.4H2z M83,55.6H98V58.4H83z" />
+</vector>

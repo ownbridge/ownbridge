@@ -7,6 +7,24 @@ The layout follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
 
 ## [Unreleased]
 
+### Added
+
+- Time, date and next alarm above the pinned and most used apps.
+- App icons in the Hidden apps list.
+- A thin bar beside the widgets when a drawer holds more than fits.
+
+### Changed
+
+- A new look from the maintainer's own drawings: a hexagon, half dark and half light, that works as a drawbridge. It is on the launcher icon, the app button, the side tabs and the bins.
+- The app button: bridge up with water is closed, the water goes for pinned and most used, and the bridge comes down for all apps.
+- Colour is now only for warnings. The uninstall bin turns red under your finger. The border round a widget you are resizing is no longer pink.
+- Undo and redo have their own drawings and look like buttons.
+- The gaps in the bottom bar are all the same.
+
+## [0.3.37] - 2026-12-23
+
+Texts only. The app works the same as 0.3.30, so there is no need to update.
+
 ### Changed
 
 - About OwnBridge now says "your own AI assistant", and says plainly that the assistant is not built yet.
@@ -77,7 +95,8 @@ The first public version. It was not put on the Releases page.
 - Locked storage: two encrypted stores on the phone. One opens by itself, the other only with your fingerprint, face or screen lock. Nothing is stored in them yet.
 - No internet permission. The app asks for three permissions, listed in `permissions.txt`.
 
-[Unreleased]: https://github.com/ownbridge/ownbridge/compare/v0.3.34...HEAD
+[Unreleased]: https://github.com/ownbridge/ownbridge/compare/bf94bf2...HEAD
+[0.3.37]: https://github.com/ownbridge/ownbridge/commit/bf94bf2
 [0.3.34]: https://github.com/ownbridge/ownbridge/releases/tag/v0.3.34
 [0.3.30]: https://github.com/ownbridge/ownbridge/releases/tag/v0.3.30
 [0.3.26]: https://github.com/ownbridge/ownbridge/releases/tag/v0.3.26

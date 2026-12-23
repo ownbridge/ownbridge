@@ -26,6 +26,7 @@ import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.GridView;
 import android.widget.ImageView;
+import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -49,6 +50,7 @@ public class HomeActivity extends LookedActivity {
     private AppList appList;
     private PinStore store;
     private LookStore look;
+    private InfoStrip infoStrip;
     private EditText search;
     private AppMenu appMenu;
     private SideDrawers drawers;
@@ -104,6 +106,7 @@ public class HomeActivity extends LookedActivity {
         look = new LookStore(this);
         shownTheme = look.lookNow();
         search = findViewById(R.id.search);
+        infoStrip = new InfoStrip(this);
         showVersion();
         DesktopGrid desktopGrid = findViewById(R.id.desktop_grid);
         desk = new WidgetDesk(this, desktopGrid, new WidgetStore(this), this::drawWidgets);
@@ -550,11 +553,13 @@ public class HomeActivity extends LookedActivity {
         drawers.showTabs(!open);
         showDesktop();
         AppButton button = findViewById(R.id.app_button);
-        button.showRing(panel == Panel.CLOSED ? 0 : panel == Panel.PINNED ? 180 : 360);
+        button.showOpen(panel == Panel.CLOSED ? AppButton.CLOSED
+                : panel == Panel.PINNED ? AppButton.PINNED : AppButton.ALL_APPS);
         if (!open) {
             return;
         }
         boolean all = panel == Panel.ALL;
+        infoStrip.show(!all);
         // Pinned sits low and small. All apps fills the screen, which puts search at the top.
         FrameLayout.LayoutParams size = (FrameLayout.LayoutParams) sheet.getLayoutParams();
         size.height = all ? ViewGroup.LayoutParams.MATCH_PARENT : ViewGroup.LayoutParams.WRAP_CONTENT;
@@ -640,6 +645,7 @@ public class HomeActivity extends LookedActivity {
             barView.getLayoutParams().height = IconSize.barHeight(icon, density);
             barView.requestLayout();
         }
+        spaceBar(barView, places, icon);
         for (int i = 0; i < places.length; i++) {
             final int placeNumber = i;
             ImageView place = findViewById(places[i]);
@@ -671,6 +677,30 @@ public class HomeActivity extends LookedActivity {
                 }
                 return carry.onTouch(view, event);
             });
+        }
+    }
+
+    /**
+     * Shares the bar's width so that the gaps are all the same: at both ends, and between the icons
+     * and the app button. Each place is its icon and half a gap on either side, so there is no dead
+     * space between two places for a carried app to fall into.
+     */
+    private void spaceBar(View barView, int[] places, int icon) {
+        DisplayMetrics metrics = getResources().getDisplayMetrics();
+        int button = Math.round(AppButton.FACE_DP * metrics.density);
+        int gap = IconSize.barGap(metrics.widthPixels, icon, button);
+        barView.setPadding(gap / 2, 0, gap / 2, 0);
+        for (int id : places) {
+            setWeight(findViewById(id), icon + gap);
+        }
+        setWeight(findViewById(R.id.app_button), button + gap);
+    }
+
+    private static void setWeight(View view, float weight) {
+        LinearLayout.LayoutParams share = (LinearLayout.LayoutParams) view.getLayoutParams();
+        if (share.weight != weight) {
+            share.weight = weight;
+            view.setLayoutParams(share);
         }
     }
 

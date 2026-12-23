@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- From the maintainer's own drawing. Assistant: two halves of the hexagon, linked. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp"
+    android:viewportWidth="100" android:viewportHeight="100">
+    <path android:fillColor="@color/art_dark" android:strokeColor="@color/art_line"
+        android:strokeWidth="3.6" android:strokeLineJoin="miter" android:strokeMiterLimit="4"
+        android:pathData="M64.72 84.00L64.72 74.76L43.28 62.38L43.28 37.62L48.30 34.72L40.30 30.10L35.28 33.00L35.28 67.00ZM64.72 25.24L64.72 16.00L51.70 23.52L59.70 28.14Z" />
+    <path android:fillColor="@color/art_light" android:strokeColor="@color/art_line"
+        android:strokeWidth="3.6" android:strokeLineJoin="miter" android:strokeMiterLimit="4"
+        android:pathData="M35.28 16.00L35.28 25.24L56.72 37.62L56.72 62.38L51.70 65.28L59.70 69.90L64.72 67.00L64.72 33.00ZM35.28 74.76L35.28 84.00L48.30 76.48L40.30 71.86Z" />
+</vector>

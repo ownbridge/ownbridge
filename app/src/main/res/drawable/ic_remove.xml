@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- From the maintainer's own drawing. Remove, always beside the word. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="20dp" android:height="20dp"
+    android:viewportWidth="76" android:viewportHeight="76">
+    <group android:translateX="-12" android:translateY="-12">
+        <path android:fillColor="@color/art_dark" android:strokeColor="@color/art_line"
+            android:strokeWidth="3" android:strokeLineJoin="miter" android:strokeMiterLimit="1.9"
+            android:pathData="M48.64 26.81L48.64 36.05L60.06 42.64L55.81 50.00L80.81 50.00L68.31 28.35L64.06 35.71Z" />
+        <path android:fillColor="@color/art_light" android:strokeColor="@color/art_line"
+            android:strokeWidth="3" android:strokeLineJoin="miter" android:strokeMiterLimit="1.9"
+            android:pathData="M27.19 73.19L27.19 48.43L48.64 36.05L48.64 26.81L19.19 43.81L19.19 73.19Z" />
+    </group>
+</vector>

@@ -5,6 +5,7 @@ package app.ownbridge;
 import android.app.Activity;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
+import android.graphics.drawable.Drawable;
 import android.widget.Toast;
 
 /**
@@ -17,6 +18,7 @@ final class DesktopMenu {
     private static final int ADD_WIDGET = 2;
     private static final int UNDO_REDO = 3;
     private static final int SETTINGS = 4;
+    private static final int ICON_DP = 24;
 
     private final Activity home;
     private final WidgetDesk desk;
@@ -60,7 +62,10 @@ final class DesktopMenu {
                         : home.getString(R.string.nothing_to_redo),
                 home.getString(R.string.version_history)};
         boolean[] enabled = {canUndo, canRedo, true};
-        ChoiceDialog.show(home, home.getString(R.string.undo_or_redo), labels, enabled, which -> {
+        Drawable[] icons = {home.getDrawable(R.drawable.ic_undo),
+                home.getDrawable(R.drawable.ic_redo), null};
+        ChoiceDialog.show(home, home.getString(R.string.undo_or_redo), labels, enabled, icons,
+                ICON_DP, which -> {
             if (which == 0) {
                 desk.undo(WidgetLayout.DESKTOP);
             } else if (which == 1) {

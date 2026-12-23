@@ -2,6 +2,9 @@
 <resources>
     <string name="app_name">OwnBridge</string>
     <string name="app_button">Apps</string>
+    <string name="alarm_at">Alarm %1$s</string>
+    <string name="alarm_on_day">Alarm %1$s %2$s</string>
+    <string name="no_alarm">No alarm</string>
     <string name="all_apps">All apps</string>
     <string name="pinned_apps">Pinned</string>
     <string name="no_pins">Press the app button again for all apps. Hold an app there to pin it.</string>

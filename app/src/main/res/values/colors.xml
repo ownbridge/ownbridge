@@ -4,11 +4,14 @@
     <color name="text">#FF202022</color>
     <color name="search">#14000000</color>
     <color name="hint">#FF6B6B70</color>
-    <color name="button">#F22B2B2E</color>
-    <color name="ring">#FFFF9DAA</color>
-    <color name="ring_edge">#B3000000</color>
-    <color name="tab_face">#FFD3D1CD</color>
-    <color name="tab_edge">#FF8C8A86</color>
-    <color name="tab_line">#FFAEACA8</color>
-    <color name="tab_plate">#FFF4F2EE</color>
+    <!-- The drawings (from the maintainer): one half cool dark, the other warm light. -->
+    <color name="art_dark">#FF151A21</color>
+    <color name="art_light">#FFEAE5DC</color>
+    <!-- What the drawings stand on, and the lines on it. They swap between dark and light. -->
+    <color name="art_ground">#FFEAE5DC</color>
+    <color name="art_line">#FF151A21</color>
+    <!-- The outline of a small text button: the lines, but faint. -->
+    <color name="faint_line">#40151A21</color>
+    <!-- Colour is only for status and warnings. Red: something is about to be uninstalled. -->
+    <color name="warning">#FFD0402F</color>
 </resources>

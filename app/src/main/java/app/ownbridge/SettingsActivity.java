@@ -7,6 +7,7 @@ import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.graphics.Insets;
+import android.graphics.drawable.Drawable;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -18,6 +19,7 @@ import android.widget.ScrollView;
 import android.widget.Toast;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -30,6 +32,8 @@ import java.util.function.IntConsumer;
  * Rows for things that are not built yet are greyed out and do nothing.
  */
 public final class SettingsActivity extends LookedActivity {
+    private static final int HIDDEN_ICON_DP = 36;
+
     private final ExecutorService background = Executors.newSingleThreadExecutor();
     private final Handler main = new Handler(Looper.getMainLooper());
 
@@ -301,18 +305,21 @@ public final class SettingsActivity extends LookedActivity {
     }
 
     private void showHiddenList(List<AppEntry> hidden) {
-        AlertDialog.Builder dialog = new AlertDialog.Builder(this).setTitle(R.string.tap_to_unhide);
         if (hidden.isEmpty()) {
-            dialog.setMessage(R.string.nothing_hidden);
-        } else {
-            String[] labels = hidden.stream().map(app -> app.label).toArray(String[]::new);
-            dialog.setItems(labels, (shown, which) -> {
-                KeyList list = store.hidden();
-                list.remove(hidden.get(which).key);
-                store.saveHidden(list);
-            });
+            new AlertDialog.Builder(this).setTitle(R.string.tap_to_unhide)
+                    .setMessage(R.string.nothing_hidden).show();
+            return;
         }
-        dialog.show();
+        String[] labels = hidden.stream().map(app -> app.label).toArray(String[]::new);
+        Drawable[] icons = hidden.stream().map(AppEntry::iconCopy).toArray(Drawable[]::new);
+        boolean[] enabled = new boolean[labels.length];
+        Arrays.fill(enabled, true);
+        ChoiceDialog.show(this, getString(R.string.tap_to_unhide), labels, enabled, icons,
+                HIDDEN_ICON_DP, which -> {
+                    KeyList list = store.hidden();
+                    list.remove(hidden.get(which).key);
+                    store.saveHidden(list);
+                });
     }
 
     private void showAbout() {

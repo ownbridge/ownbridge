@@ -3,7 +3,13 @@
 package app.ownbridge;
 
 import android.app.Activity;
+import android.content.Context;
+import android.content.res.Configuration;
+import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
+import android.text.SpannableString;
+import android.text.Spanned;
+import android.text.style.ImageSpan;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
@@ -14,7 +20,8 @@ import android.widget.TextView;
  * The two bins that show while a finger carries an app: one along the top of the screen (take the
  * icon off the desktop, or cancel the carry when the app came from a list) and a small round one in
  * the bottom left corner, just above the bottom bar (uninstall). They are drawn over everything, in
- * the root's overlay, and a finger over one lights it up. This class only draws them and says
+ * the root's overlay. With a finger over it, the top one swaps dark and light, and the uninstall one
+ * turns red, because that is a real warning. This class only draws them and says
  * which one a point of the screen is in; what a drop there does is up to {@link Desktop}.
  */
 final class DropBins {
@@ -26,20 +33,27 @@ final class DropBins {
     private static final int CORNER_DP = 56;
     /** Space round the bin drawing inside the round bin. */
     private static final int CORNER_PAD_DP = 13;
-    private static final int TOP_COLOUR = 0xDD3A3350;
-    private static final int TOP_LIT = 0xFFB07A8C;
-    private static final int BOTTOM_COLOUR = 0xDD4A2A2A;
-    private static final int BOTTOM_LIT = 0xFFD94F4F;
+    /** Before the words of the top bin, when it removes something. */
+    private static final int ICON_DP = 24;
 
     private final Activity home;
     private final float dp;
     private TextView top;
     private ImageView bottom;
     private Bin lit = Bin.NONE;
+    private int topText;
+    /** The same screen in the other mode, dark for light or light for dark: the top bin when lit. */
+    private final Context swapped;
 
     DropBins(Activity home) {
         this.home = home;
         dp = home.getResources().getDisplayMetrics().density;
+        Configuration other = new Configuration(home.getResources().getConfiguration());
+        boolean night = (other.uiMode & Configuration.UI_MODE_NIGHT_MASK)
+                == Configuration.UI_MODE_NIGHT_YES;
+        other.uiMode = (other.uiMode & ~Configuration.UI_MODE_NIGHT_MASK)
+                | (night ? Configuration.UI_MODE_NIGHT_NO : Configuration.UI_MODE_NIGHT_YES);
+        swapped = home.createConfigurationContext(other);
     }
 
     boolean isShown() {
@@ -52,8 +66,9 @@ final class DropBins {
      */
     void show(int topLabel, boolean withUninstall) {
         hide();
-        top = make(home.getString(topLabel), 16);
-        paint(top, TOP_COLOUR, false);
+        topText = topLabel;
+        top = make(16);
+        paintTop(false);
         if (withUninstall) {
             bottom = new ImageView(home);
             bottom.setImageResource(R.drawable.ic_bin);
@@ -63,7 +78,7 @@ final class DropBins {
             bottom.setElevation(8 * dp);
             root().getOverlay().add(bottom);
             bottom.setContentDescription(home.getString(R.string.uninstall));
-            paint(bottom, BOTTOM_COLOUR, true);
+            paint(bottom, home.getColor(R.color.art_ground), true);
         }
         lit = Bin.NONE;
         layoutBins();
@@ -100,8 +115,31 @@ final class DropBins {
             return;
         }
         lit = over;
-        paint(top, over == Bin.TOP ? TOP_LIT : TOP_COLOUR, false);
-        paint(bottom, over == Bin.BOTTOM ? BOTTOM_LIT : BOTTOM_COLOUR, true);
+        paintTop(over == Bin.TOP);
+        paint(bottom, home.getColor(over == Bin.BOTTOM ? R.color.warning : R.color.art_ground), true);
+    }
+
+    /** The top bin's colours and words, with dark and light swapped when it is lit. */
+    private void paintTop(boolean isLit) {
+        if (top == null) {
+            return;
+        }
+        Context look = isLit ? swapped : home;
+        paint(top, look.getColor(R.color.art_ground), false);
+        top.setTextColor(look.getColor(R.color.art_line));
+        String words = home.getString(topText);
+        if (topText == R.string.bin_cancel) {
+            top.setText(words); // Nothing is removed, so it has no drawing.
+            return;
+        }
+        Drawable arrow = look.getDrawable(R.drawable.ic_remove);
+        int size = Math.round(ICON_DP * dp);
+        arrow.setBounds(0, 0, size, size);
+        SpannableString withArrow = new SpannableString("  " + words);
+        withArrow.setSpan(new ImageSpan(arrow, ImageSpan.ALIGN_CENTER), 0, 1,
+                Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        top.setText(withArrow);
+        top.setContentDescription(words);
     }
 
     /** The middle of a bin on the screen, for the tests. */
@@ -119,10 +157,8 @@ final class DropBins {
                 origin[1] + home.findViewById(R.id.bar).getTop() - margin - size / 2f};
     }
 
-    private TextView make(String label, int sp) {
+    private TextView make(int sp) {
         TextView bin = new TextView(home);
-        bin.setText(label);
-        bin.setTextColor(0xFFFFFFFF);
         bin.setTextSize(sp);
         bin.setGravity(Gravity.CENTER);
         bin.setElevation(8 * dp);

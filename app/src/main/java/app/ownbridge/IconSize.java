@@ -78,6 +78,14 @@ final class IconSize {
                 iconPixels + Math.round(BAR_SPACE_DP * density));
     }
 
+    /**
+     * The gap that is the same everywhere along the bar: at both ends, and between its four icons
+     * and the app button in the middle. That makes six gaps.
+     */
+    static int barGap(int barWidthPx, int iconPixels, int buttonPixels) {
+        return Math.max(0, (barWidthPx - 4 * iconPixels - buttonPixels) / 6);
+    }
+
     /** The height of one place in the bar, which the icon is centred in. */
     static int barPlaceHeight(int iconPixels, float density) {
         return Math.max(Math.round(BAR_PLACE_LEAST_DP * density),

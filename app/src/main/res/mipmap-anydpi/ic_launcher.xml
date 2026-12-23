@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The launcher icon. Each phone cuts its own shape from it, so nothing important is near the edge. -->
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@color/art_dark" />
+    <foreground android:drawable="@drawable/ic_logo" />
+    <monochrome android:drawable="@drawable/ic_logo_one_colour" />
+</adaptive-icon>

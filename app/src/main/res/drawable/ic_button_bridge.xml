@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- From the maintainer's own drawing. The app button: the upper half of the hexagon and its deck, the drawbridge. AppButton lowers it. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="52dp" android:height="52dp"
+    android:viewportWidth="100" android:viewportHeight="100">
+    <path android:fillColor="@color/art_light" android:strokeColor="@color/art_line"
+        android:strokeWidth="2.8" android:strokeLineJoin="miter" android:strokeMiterLimit="4"
+        android:pathData="M33.00 12.56L16.00 42.00L25.24 42.00L37.62 20.56L62.38 20.56L74.76 42.00L84.00 42.00L67.00 12.56Z" />
+    <path android:fillColor="@color/art_line"
+        android:pathData="M16,40.6H84V43.4H16z" />
+</vector>
