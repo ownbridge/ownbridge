@@ -1,4 +1,4 @@
-// Copyright 2026 Ben Sanchez and the OwnBridge contributors.
+// Copyright 2026 Benjamin Sanchez and the OwnBridge contributors.
 // SPDX-License-Identifier: Apache-2.0
 pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
 dependencyResolutionManagement { repositories { google(); mavenCentral() } }

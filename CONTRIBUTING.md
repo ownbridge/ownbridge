@@ -29,7 +29,8 @@ There is nothing else to sign. Contributions are licensed under Apache 2.0, the 
 
 - Write so an experienced human coder can follow it. Plain names, short methods, comments that say why.
 - Small pull requests, one job each.
-- Tests for anything that touches storage, permissions or the network.
+- Tests for every major new feature, and for anything that touches storage, permissions or the network.
+  The README says how to run them.
 - No new permission without saying why in the pull request. `permissions.txt` lists the ones the app holds,
   and the build fails if the manifest asks for anything else.
 

@@ -1,4 +1,4 @@
-# Copyright 2026 Ben Sanchez and the OwnBridge contributors.
+# Copyright 2026 Benjamin Sanchez and the OwnBridge contributors.
 # SPDX-License-Identifier: Apache-2.0
 name: Build OwnBridge
 # Five jobs. "check" and "phone" are meant to be required before a merge to main:
@@ -11,7 +11,7 @@ name: Build OwnBridge
 #          and a number of rounds, to hunt for a test that sometimes fails. That job is called "phone-hunt",
 #          so a run of only a few tests can never stand in for the required "phone" check.
 #   sign:  signs the release build with the permanent key. Runs only on a push to main or to a tag that
-#          starts with v, only after check and phone have passed, and only after Ben approves it in
+#          starts with v, only after check and phone have passed, and only after the maintainer approves it in
 #          GitHub (the "release" environment). It runs no code from the repository.
 #   release: after sign: keeps the signed app for good, as a GitHub Release named after its version. Run files
 #          are deleted after 90 days, releases are not. It never sees the signing key and runs no code from the
@@ -175,7 +175,7 @@ jobs:
   # The only place the permanent key exists. It runs no code from the repository, only the
   # signing tool from the runner's Android tools, on the file the check step made. The two
   # secrets must be stored as secrets of the "release" environment (Settings, Environments), not as
-  # repository secrets, and the environment must need Ben's approval and allow only main and v* tags.
+  # repository secrets, and the environment must need the maintainer's approval and allow only main and v* tags.
   sign:
     needs: [check, phone]
     if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))

@@ -1,4 +1,4 @@
-# Copyright 2026 Ben Sanchez and the OwnBridge contributors.
+# Copyright 2026 Benjamin Sanchez and the OwnBridge contributors.
 # SPDX-License-Identifier: Apache-2.0
 # Dependabot watches the parts the build uses and opens a pull request when a newer one is out.
 # It does not merge anything: every update goes through the same checks and the maintainer's review.
@@ -29,7 +29,7 @@ updates:
       build-parts:
         patterns: ["*"]
     # The Android Gradle Plugin needs a matching Gradle (8.13.2 needs 8.13, CI pins 8.11.1, and 9.x needs 9.6).
-    # So AGP moves by hand, together with the Gradle version, as its own critical item (Ben, chat 34).
+    # So AGP moves by hand, together with the Gradle version, as its own critical item (decided by the maintainer).
     # Only patch updates still arrive.
     ignore:
       - dependency-name: "com.android.application"
