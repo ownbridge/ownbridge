@@ -20,6 +20,6 @@ final class ShortDate {
      * cut year would read wrongly, so the pattern stays as it is.
      */
     static String shorten(String pattern) {
-        return pattern.matches(".*M.* y+") ? pattern.replaceFirst(",? y+$", " ''yy") : pattern;
+        return pattern.matches(".*[Md],? y+") ? pattern.replaceFirst(",? y+$", " ''yy") : pattern;
     }
 }
