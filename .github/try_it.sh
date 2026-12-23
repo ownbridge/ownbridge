@@ -154,6 +154,8 @@ print((l + r) // 2, (t + d) // 2)' "$1")
   adb shell input tap "$ix" "$iy"
 }
 pages() {
+  # Pictures as in Britain, to see the date in another order than the virtual phone's American one.
+  adb shell cmd locale set-app-locales "$APP" --user 0 --locales en-GB || true
   for theme in 0 1; do
     look "<int name='theme' value='$theme' /><string name='bar.edge'>BOTTOM</string>"
     shot "8-$theme-bottom" 1

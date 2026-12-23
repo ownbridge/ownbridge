@@ -18,6 +18,7 @@ The layout follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
 ### Changed
 
 - Drawers now fill the whole screen. Your widgets are where you left them, and as tall.
+- The date above your pinned apps is short, in the order your phone's region uses.
 - One look for every panel, drawer, menu and settings page: cool dark, or warm light.
 
 ### Removed

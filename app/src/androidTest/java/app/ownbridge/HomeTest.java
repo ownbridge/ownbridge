@@ -156,4 +156,19 @@ public class HomeTest {
             store.saveUsage(Usage.parse(""));
         }
     }
+
+    /** Android's own patterns for some regions, not ones made up for a test on a computer. */
+    @Test
+    public void theDateFollowsThePhonesRegion() {
+        java.util.Date day = new java.util.GregorianCalendar(2026, 11, 23).getTime();
+        String[][] wanted = {{"en-GB", "23 Dec '26"}, {"en-NL", "23 Dec '26"}, {"nl-NL", "23 dec '26"},
+                {"en-US", "Dec 23 '26"}};
+        for (String[] each : wanted) {
+            java.util.Locale region = java.util.Locale.forLanguageTag(each[0]);
+            String pattern = ShortDate.shorten(
+                    android.text.format.DateFormat.getBestDateTimePattern(region, ShortDate.PARTS));
+            assertEquals(each[0] + " with " + pattern, each[1],
+                    new java.text.SimpleDateFormat(pattern, region).format(day).replace("dec.", "dec"));
+        }
+    }
 }
