@@ -360,15 +360,34 @@ public class FloatingBarTest {
         }
     }
 
-    /** The bar's view covers the whole space, so a touch just beside the bar must fall through it. */
+    /**
+     * The bar's view covers the whole space, so a touch a little beside the bar must fall through it
+     * to the desktop, and a touch on the bar must not. The desktop's own touch code is swapped for one
+     * that only counts, so this does not hang on how fast a slow virtual phone thinks a swipe was.
+     */
     @Test
-    public void aSwipeUpBesideTheBarStillOpensTheApps() {
+    public void aTouchBesideTheBarReachesTheDesktopAndOneOnTheBarDoesNot() {
         try (ActivityScenario<HomeActivity> home = ActivityScenario.launch(HomeActivity.class)) {
             ready(home);
-            float[] middle = middleOf(home, R.id.floating_bar);
-            swipe(middle[0], middle[1] * 1.3f, middle[0], middle[1] * 0.7f);
-            Waits.until(home, "the apps did not open", activity ->
-                    activity.findViewById(R.id.panel).getVisibility() == View.VISIBLE);
+            int[] reached = new int[1];
+            home.onActivity(activity -> activity.findViewById(R.id.dismiss).setOnTouchListener(
+                    (view, event) -> {
+                        if (event.getActionMasked() == MotionEvent.ACTION_DOWN) {
+                            reached[0]++;
+                        }
+                        return true;
+                    }));
+            float dp = context.getResources().getDisplayMetrics().density;
+            float[] music = middleOf(home, R.id.tab_music);
+            // The bar is on the right, 48 dp with its gap. This is 8 dp past its inner side.
+            tap(music[0] - 32 * dp, music[1]);
+            Waits.until(home, "the touch beside the bar did not reach the desktop",
+                    activity -> reached[0] == 1);
+
+            tap(music[0], music[1]);
+            Waits.until(home, "the touch on the bar did not open its drawer", activity ->
+                    activity.findViewById(R.id.drawer).getVisibility() == View.VISIBLE);
+            home.onActivity(activity -> assertEquals("a touch on the bar went through it", 1, reached[0]));
         }
     }
 
