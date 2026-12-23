@@ -107,6 +107,8 @@
                         android:layout_height="wrap_content"
                         android:layout_marginHorizontal="12dp"
                         android:layout_weight="1"
+                        android:ellipsize="end"
+                        android:maxLines="1"
                         android:textColor="@color/text"
                         android:textSize="14sp" />
 

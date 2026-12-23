@@ -18,6 +18,7 @@ import java.util.function.IntConsumer;
 final class ChoiceDialog {
     private static final float GREYED = 0.4f;
     private static final int ICON_GAP_DP = 16;
+    private static final int SIDE_DP = 24;
 
     private ChoiceDialog() {
     }
@@ -51,6 +52,8 @@ final class ChoiceDialog {
             public View getView(int position, View reused, ViewGroup parent) {
                 View row = super.getView(position, reused, parent);
                 row.setAlpha(enabled[position] ? 1f : GREYED);
+                int side = Math.round(SIDE_DP * dp); // Level with the title.
+                row.setPaddingRelative(side, row.getPaddingTop(), side, row.getPaddingBottom());
                 if (icons != null) {
                     putIcon((TextView) row, icons[position], Math.round(iconDp * dp),
                             Math.round(ICON_GAP_DP * dp));
