@@ -66,4 +66,10 @@ public class IconSizeTest {
         assertEquals("96 dp icon: 96 + 8", 104, IconSize.barPlaceHeight(96, 1f));
         assertEquals("small icon keeps the old size", 80, IconSize.barHeight(24, 1f));
     }
+
+    @Test
+    public void theBarsGapsAreAllTheSameAndNeverBelowNothing() {
+        assertEquals("412 - 4 x 48 - 70 = 150, in six gaps", 25, IconSize.barGap(412, 48, 70));
+        assertEquals("no room left", 0, IconSize.barGap(300, 96, 70));
+    }
 }

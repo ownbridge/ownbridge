@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- From the maintainer's own drawing. Librarian: two halves of the hexagon, cupped, sharing one line. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp"
+    android:viewportWidth="100" android:viewportHeight="100">
+    <path android:fillColor="@color/art_dark" android:strokeColor="@color/art_line"
+        android:strokeWidth="3.6" android:strokeLineJoin="miter" android:strokeMiterLimit="4"
+        android:pathData="M67.00 72.72L84.00 43.28L74.76 43.28L62.38 64.72L37.62 64.72L25.24 43.28L16.00 43.28L33.00 72.72Z" />
+    <path android:fillColor="@color/art_light" android:strokeColor="@color/art_line"
+        android:strokeWidth="3.6" android:strokeLineJoin="miter" android:strokeMiterLimit="4"
+        android:pathData="M67.00 56.72L84.00 27.28L74.76 27.28L62.38 48.72L37.62 48.72L25.24 27.28L16.00 27.28L33.00 56.72Z" />
+</vector>

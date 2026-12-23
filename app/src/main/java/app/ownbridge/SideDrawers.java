@@ -27,7 +27,10 @@ final class SideDrawers {
     private static final int TAB_WIDTH_DP = 44; // As in the layout.
     /** What shows of a shut tab while a drawer is out: a third, so it can still be tapped. */
     private static final int PEEK_DP = 15;
+    /** Below this width the three buttons do not fit side by side. */
+    private static final int STACKS_BELOW_DP = 290;
 
+    private static final int BUTTON_GAP_DP = 6; // As in the layout.
     private static final float OFF_ALPHA = 0.4f;
 
     private final Activity home;
@@ -115,6 +118,9 @@ final class SideDrawers {
         tab.setLabel(label);
         tab.setContentDescription(home.getString(R.string.drawer_of, label));
         tab.setAlpha(SHUT_TAB_ALPHA);
+        if (which.symbol != 0) {
+            tab.setSymbol(home.getDrawable(which.symbol));
+        }
         if (which.onRight) {
             tab.setOnRight();
         }
@@ -344,6 +350,28 @@ final class SideDrawers {
         ViewGroup.LayoutParams size = drawer.getLayoutParams();
         size.width = pixels;
         drawer.setLayoutParams(size);
+        stackButtons(pixels < STACKS_BELOW_DP * dp);
+    }
+
+    /** In a narrow drawer, "Add widget" goes on a row of its own above undo and redo. */
+    private void stackButtons(boolean stack) {
+        LinearLayout buttons = home.findViewById(R.id.drawer_buttons);
+        int wanted = stack ? LinearLayout.VERTICAL : LinearLayout.HORIZONTAL;
+        if (buttons.getOrientation() == wanted) {
+            return;
+        }
+        buttons.setOrientation(wanted);
+        View add = home.findViewById(R.id.add_widget);
+        LinearLayout.LayoutParams addPlace = (LinearLayout.LayoutParams) add.getLayoutParams();
+        addPlace.width = stack ? ViewGroup.LayoutParams.MATCH_PARENT : 0;
+        addPlace.weight = stack ? 0 : 1;
+        add.setLayoutParams(addPlace);
+        View pair = home.findViewById(R.id.undo_and_redo);
+        LinearLayout.LayoutParams pairPlace = (LinearLayout.LayoutParams) pair.getLayoutParams();
+        int gap = Math.round(BUTTON_GAP_DP * dp);
+        pairPlace.setMarginStart(stack ? 0 : gap);
+        pairPlace.topMargin = stack ? gap : 0;
+        pair.setLayoutParams(pairPlace);
     }
 
     /** The tabs make way for the panel of apps. */

@@ -39,7 +39,7 @@ final class ResizeOverlay extends FrameLayout {
         void done();
     }
 
-    private static final int BORDER_DP = 3;
+    private static final int BORDER_DP = 4;
     private static final int CORNER_DP = 12;
     private static final int HANDLE_AREA_DP = 44;
     private static final int HANDLE_WIDTH_DP = 72;
@@ -69,8 +69,6 @@ final class ResizeOverlay extends FrameLayout {
         // Swallows touches meant for the widget below, which is not usable while it is edited.
         setClickable(true);
         border.setStyle(Paint.Style.STROKE);
-        border.setStrokeWidth(BORDER_DP * dp);
-        border.setColor(context.getColor(R.color.ring));
         if (withButtons) {
             addView(buttons(context), new LayoutParams(LayoutParams.WRAP_CONTENT,
                     LayoutParams.WRAP_CONTENT, Gravity.TOP | Gravity.END));
@@ -87,6 +85,12 @@ final class ResizeOverlay extends FrameLayout {
     protected void onDraw(Canvas canvas) {
         float inset = BORDER_DP * dp / 2;
         edge.set(inset, inset, getWidth() - inset, getHeight() - inset);
+        // Dark with light in its middle, so it shows on a widget of any colour.
+        border.setColor(getContext().getColor(R.color.art_dark));
+        border.setStrokeWidth(BORDER_DP * dp);
+        canvas.drawRoundRect(edge, CORNER_DP * dp, CORNER_DP * dp, border);
+        border.setColor(getContext().getColor(R.color.art_light));
+        border.setStrokeWidth(BORDER_DP * dp / 2);
         canvas.drawRoundRect(edge, CORNER_DP * dp, CORNER_DP * dp, border);
     }
 
@@ -105,12 +109,12 @@ final class ResizeOverlay extends FrameLayout {
         TextView button = new TextView(context);
         button.setText(text);
         button.setTextSize(13);
-        button.setTextColor(context.getColor(android.R.color.white));
+        button.setTextColor(context.getColor(R.color.art_light));
         button.setGravity(Gravity.CENTER);
         button.setPadding(Math.round(12 * dp), Math.round(6 * dp), Math.round(12 * dp),
                 Math.round(6 * dp));
         GradientDrawable pill = new GradientDrawable();
-        pill.setColor(context.getColor(R.color.button));
+        pill.setColor(context.getColor(R.color.art_dark));
         pill.setCornerRadius(16 * dp);
         button.setBackground(pill);
         button.setOnClickListener(view -> action.run());
@@ -132,7 +136,8 @@ final class ResizeOverlay extends FrameLayout {
                 sideways ? R.string.resize_handle_width : R.string.resize_handle));
         View pill = new View(context);
         GradientDrawable shape = new GradientDrawable();
-        shape.setColor(context.getColor(R.color.ring));
+        shape.setColor(context.getColor(R.color.art_light));
+        shape.setStroke(Math.round(dp), context.getColor(R.color.art_dark));
         shape.setCornerRadius(HANDLE_THICKNESS_DP * dp);
         pill.setBackground(shape);
         int along = Math.round(HANDLE_WIDTH_DP * dp);

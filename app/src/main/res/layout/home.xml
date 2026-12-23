@@ -87,13 +87,21 @@
                 android:textColor="@color/text"
                 android:textSize="15sp" />
 
+            <!-- The thin bar shows only when there is more than fits. It sits in the drawer's own
+                 margin, so it takes no room from the widgets. -->
             <ScrollView
                 android:layout_width="match_parent"
                 android:layout_height="0dp"
                 android:layout_marginTop="12dp"
+                android:layout_marginEnd="-10dp"
                 android:layout_weight="1"
+                android:fadeScrollbars="false"
                 android:overScrollMode="never"
-                android:scrollbars="none">
+                android:paddingEnd="10dp"
+                android:scrollbarSize="3dp"
+                android:scrollbarStyle="outsideOverlay"
+                android:scrollbarThumbVertical="@drawable/scroll_thumb"
+                android:scrollbars="vertical">
 
                 <LinearLayout
                     android:id="@+id/drawer_widgets"
@@ -102,35 +110,42 @@
                     android:orientation="vertical" />
             </ScrollView>
 
+            <!-- Side by side, or stacked in a narrow drawer (see SideDrawers). -->
             <LinearLayout
+                android:id="@+id/drawer_buttons"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:gravity="center_vertical"
                 android:orientation="horizontal">
 
                 <Button
                     android:id="@+id/add_widget"
-                    style="?android:attr/borderlessButtonStyle"
+                    style="@style/SmallButton"
                     android:layout_width="0dp"
-                    android:layout_height="wrap_content"
                     android:layout_weight="1"
-                    android:text="@string/add_widget"
-                    android:textColor="@color/text" />
+                    android:text="@string/add_widget" />
 
-                <Button
-                    android:id="@+id/undo_widget"
-                    style="?android:attr/borderlessButtonStyle"
+                <LinearLayout
+                    android:id="@+id/undo_and_redo"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="@string/undo"
-                    android:textColor="@color/text" />
+                    android:layout_marginStart="6dp"
+                    android:orientation="horizontal">
 
-                <Button
-                    android:id="@+id/redo_widget"
-                    style="?android:attr/borderlessButtonStyle"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="@string/redo"
-                    android:textColor="@color/text" />
+                    <Button
+                        android:id="@+id/undo_widget"
+                        style="@style/SmallButton"
+                        android:drawableStart="@drawable/ic_undo"
+                        android:text="@string/undo" />
+
+                    <Button
+                        android:id="@+id/redo_widget"
+                        style="@style/SmallButton"
+                        android:layout_marginStart="6dp"
+                        android:drawableStart="@drawable/ic_redo"
+                        android:text="@string/redo" />
+                </LinearLayout>
             </LinearLayout>
         </LinearLayout>
 
@@ -212,6 +227,41 @@
             android:orientation="vertical"
             android:padding="12dp"
             android:visibility="gone">
+
+            <!-- OwnBridge's own space above the apps: time, date and next alarm for now (see InfoStrip).
+                 The clocks keep themselves right. -->
+            <LinearLayout
+                android:id="@+id/info_strip"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="10dp"
+                android:baselineAligned="true"
+                android:orientation="horizontal"
+                android:paddingHorizontal="4dp">
+
+                <TextClock
+                    android:id="@+id/info_time"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:textColor="@color/text"
+                    android:textSize="28sp" />
+
+                <TextClock
+                    android:id="@+id/info_date"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginHorizontal="12dp"
+                    android:layout_weight="1"
+                    android:textColor="@color/text"
+                    android:textSize="14sp" />
+
+                <TextView
+                    android:id="@+id/info_alarm"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:textColor="@color/hint"
+                    android:textSize="14sp" />
+            </LinearLayout>
 
             <EditText
                 android:id="@+id/search"

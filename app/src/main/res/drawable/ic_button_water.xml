@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- From the maintainer's own drawing. The app button: the water under the raised bridge, as dots. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="52dp" android:height="52dp"
+    android:viewportWidth="100" android:viewportHeight="100">
+    <path android:fillColor="@color/art_line"
+        android:pathData="M35.30,62.6a2.1,2.1 0 1,0 4.2,0a2.1,2.1 0 1,0 -4.2,0z M43.70,62.6a2.1,2.1 0 1,0 4.2,0a2.1,2.1 0 1,0 -4.2,0z M52.10,62.6a2.1,2.1 0 1,0 4.2,0a2.1,2.1 0 1,0 -4.2,0z M60.50,62.6a2.1,2.1 0 1,0 4.2,0a2.1,2.1 0 1,0 -4.2,0z M39.50,69.87a2.1,2.1 0 1,0 4.2,0a2.1,2.1 0 1,0 -4.2,0z M47.90,69.87a2.1,2.1 0 1,0 4.2,0a2.1,2.1 0 1,0 -4.2,0z M56.30,69.87a2.1,2.1 0 1,0 4.2,0a2.1,2.1 0 1,0 -4.2,0z" />
+</vector>

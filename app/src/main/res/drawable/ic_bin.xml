@@ -1,10 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Our own drawing, in the app button's style: a waste bin with a lid and three slots. Used for the uninstall bin. -->
+<!-- From the maintainer's own drawing. The uninstall bin: a squashed half hexagon with an open mesh, wide enough for a small size. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="32dp" android:height="32dp"
-    android:viewportWidth="32" android:viewportHeight="32">
-    <path android:fillColor="#FFECEAE6"
-        android:pathData="M12,4.5H20V7.5H12z M4.5,8.5H27.5V11.5H4.5z" />
-    <path android:fillColor="#FFECEAE6" android:fillType="evenOdd"
-        android:pathData="M7,13H25L23.8,27A2.2,2.2 0 0 1 21.6,29H10.4A2.2,2.2 0 0 1 8.2,27z M12.2,16H13.9V26H12.2z M15.15,16H16.85V26H15.15z M18.1,16H19.8V26H18.1z" />
+    android:viewportWidth="64" android:viewportHeight="64">
+    <group android:translateX="-18" android:translateY="-18">
+        <path android:strokeColor="@color/art_line" android:strokeWidth="2.6"
+            android:pathData="M32.29 42.90L60.99 71.60M31.01 20.40L65.19 54.59M52.22 20.40L68.95 37.13M31.05 37.13L47.78 20.40M34.81 54.59L68.99 20.40M39.01 71.60L67.71 42.90" />
+        <path android:fillColor="@color/art_dark" android:strokeColor="@color/art_line"
+            android:strokeWidth="2.8" android:strokeLineJoin="miter" android:strokeMiterLimit="1.9"
+            android:pathData="M32.50 79.00L67.50 79.00L61.04 71.00L38.96 71.00L28.18 21.00L20.00 21.00Z" />
+        <path android:fillColor="@color/art_light" android:strokeColor="@color/art_line"
+            android:strokeWidth="2.8" android:strokeLineJoin="miter" android:strokeMiterLimit="1.9"
+            android:pathData="M80.00 21.00L71.82 21.00L61.04 71.00L67.50 79.00Z" />
+        <path android:fillColor="@color/art_line"
+            android:pathData="M72.32 19.90L72.32 22.10L27.68 22.10L27.68 19.90Z" />
+    </group>
 </vector>

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- From the maintainer's own drawing. Guardian: the whole hexagon, as a shield. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp"
+    android:viewportWidth="100" android:viewportHeight="100">
+    <path android:fillColor="@color/art_dark" android:strokeColor="@color/art_line"
+        android:strokeWidth="3.6" android:strokeLineJoin="miter" android:strokeMiterLimit="1.9"
+        android:pathData="M79.44 67.00L79.44 33.00L71.44 37.62L71.44 62.38L50.00 74.76L28.56 62.38L20.56 67.00L50.00 84.00Z" />
+    <path android:fillColor="@color/art_light" android:strokeColor="@color/art_line"
+        android:strokeWidth="3.6" android:strokeLineJoin="miter" android:strokeMiterLimit="1.9"
+        android:pathData="M20.56 33.00L20.56 67.00L28.56 62.38L28.56 37.62L50.00 25.24L71.44 37.62L79.44 33.00L50.00 16.00Z" />
+</vector>

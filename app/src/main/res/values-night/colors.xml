@@ -5,11 +5,7 @@
     <color name="text">#FFECEAE6</color>
     <color name="search">#1FFFFFFF</color>
     <color name="hint">#FFA5A3A0</color>
-    <color name="button">#F22B2B2E</color>
-    <color name="ring">#FFFF9DAA</color>
-    <color name="ring_edge">#B3000000</color>
-    <color name="tab_face">#FF3A424B</color>
-    <color name="tab_edge">#FF5C6670</color>
-    <color name="tab_line">#FF262C33</color>
-    <color name="tab_plate">#FF1F2328</color>
+    <color name="art_ground">#FF151A21</color>
+    <color name="art_line">#FFEAE5DC</color>
+    <color name="faint_line">#40EAE5DC</color>
 </resources>

@@ -6,63 +6,67 @@ import android.animation.ValueAnimator;
 import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Paint;
-import android.graphics.Path;
 import android.graphics.drawable.Drawable;
 import android.util.AttributeSet;
 import android.view.View;
 
 /**
- * The app button: a bridge on a disc that shows how far the apps are open. A dot in the bridge's
- * arch on a charcoal disc means closed. Half open (pinned) is a big rose arrow pointing up behind
- * the bridge, to say more can come. Fully open (all apps) is the whole disc in rose.
+ * The app button: a hexagon in two halves that works as a drawbridge, and shows how far the apps
+ * are open. Closed is the bridge up, with water under it. Pinned is the bridge up and the water
+ * gone. All apps is the bridge down. The lower half never moves.
  *
- * While an app is carried, a white ring says the button can take it, and the ring brightens while
- * the app is held over the button, as the pinned panel is about to open.
+ * While an app is carried, a ring says the button can take it, and the ring brightens while the
+ * app is held over the button, as the pinned panel is about to open.
  */
 public class AppButton extends View {
-    /** Where the pinned panel is: the arrow is full size here. */
-    private static final float HALF = 180f;
+    static final int CLOSED = 0;
+    static final int PINNED = 1;
+    static final int ALL_APPS = 2;
+
+    /** The button's round face, across, in the layout's 74 dp height. */
+    static final int FACE_DP = 70;
+    /** The drawing's side, as a share of the face, so that its corners stay inside the round. */
+    private static final float DRAWING = 0.78f;
+    /** How far the bridge comes down, as a share of the drawing's side. */
+    private static final float DROP = 0.15f;
     private static final float ARMED_LEVEL = 0.75f;
-    private final Paint disc = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final Paint ring = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final Paint dot = new Paint(Paint.ANTI_ALIAS_FLAG);
+
+    private final Paint face = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint hint = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final Path circlePath = new Path();
-    private final Path filled = new Path();
-    private final Path rising = new Path();
-    private final Context context;
+    private final Drawable lowerHalf;
     private final Drawable bridge;
-    private float sweep;
-    private float wanted;
+    private final Drawable water;
+    /** Where the drawing is now, between {@link #CLOSED} and {@link #ALL_APPS}. */
+    private float open;
+    private int wanted = CLOSED;
     private ValueAnimator moving;
-    /** How bright the white ring is, 0 (none) to 1. */
+    /** How bright the ring is, 0 (none) to 1. */
     private float hintLevel;
     private ValueAnimator hinting;
 
     public AppButton(Context context, AttributeSet attributes) {
         super(context, attributes);
-        this.context = context;
-        disc.setColor(context.getColor(R.color.button));
-        ring.setColor(context.getColor(R.color.ring));
-        dot.setColor(context.getColor(R.color.ring));
-        hint.setColor(0xFFFFFFFF);
+        face.setColor(context.getColor(R.color.art_ground));
+        hint.setColor(context.getColor(R.color.art_line));
         hint.setStyle(Paint.Style.STROKE);
         hint.setStrokeWidth(3 * context.getResources().getDisplayMetrics().density);
-        bridge = context.getDrawable(R.drawable.ic_app_button);
+        lowerHalf = context.getDrawable(R.drawable.ic_button_lower);
+        bridge = context.getDrawable(R.drawable.ic_button_bridge);
+        water = context.getDrawable(R.drawable.ic_button_water);
     }
 
-    /** How much of the circle to draw, in degrees: 0, 180 or 360. */
-    void showRing(float degrees) {
-        if (degrees == wanted) {
+    /** Moves the drawing to {@link #CLOSED}, {@link #PINNED} or {@link #ALL_APPS}. */
+    void showOpen(int stage) {
+        if (stage == wanted) {
             return;
         }
-        wanted = degrees;
+        wanted = stage;
         if (moving != null) {
             moving.cancel();
         }
-        moving = ValueAnimator.ofFloat(sweep, degrees).setDuration(220);
+        moving = ValueAnimator.ofFloat(open, stage).setDuration(220);
         moving.addUpdateListener(step -> {
-            sweep = (float) step.getAnimatedValue();
+            open = (float) step.getAnimatedValue();
             invalidate();
         });
         moving.start();
@@ -100,72 +104,28 @@ public class AppButton extends View {
         float x = getWidth() / 2f;
         float y = getHeight() / 2f;
         float density = getResources().getDisplayMetrics().density;
-        float radius = Math.min(getWidth(), getHeight()) / 2f - 2 * density;
-        canvas.drawCircle(x, y, radius, disc);
-        if (sweep > 0) {
-            fillShape(x, y, radius);
-            circlePath.reset();
-            circlePath.addCircle(x, y, radius, Path.Direction.CW);
-            canvas.save();
-            canvas.clipPath(circlePath);
-            canvas.drawPath(filled, ring);
-            canvas.restore();
-        }
-        int half = Math.round(radius * 0.55f);
-        bridge.setBounds(Math.round(x) - half, Math.round(y) - half,
-                Math.round(x) + half, Math.round(y) + half);
-        bridge.draw(canvas);
-        if (sweep > 0) {
-            // Pale on charcoal, dark on rose: the part of the bridge over the rose is redrawn dark.
-            canvas.save();
-            canvas.clipPath(filled);
-            bridge.setTint(context.getColor(R.color.button));
-            bridge.draw(canvas);
-            bridge.setTintList(null);
-            canvas.restore();
-        }
-        if (wanted == 0) {
-            // The arch's opening is centred 8.5 of the drawing's 32 units below the drawing's middle.
-            float unit = 2 * half / 32f;
-            canvas.drawCircle(x, y + 8.5f * unit, 2.6f * unit, dot);
-        }
+        float radius = Math.min(FACE_DP * density, Math.min(getWidth(), getHeight())) / 2f;
+        canvas.drawCircle(x, y, radius, face);
+
+        int half = Math.round(radius * DRAWING);
+        // The water goes in the first step, and the bridge comes down in the second.
+        water.setAlpha(Math.round(255 * Math.max(0f, 1 - open)));
+        drawAt(canvas, water, x, y, half);
+        drawAt(canvas, lowerHalf, x, y, half);
+        canvas.save();
+        canvas.translate(0, 2 * half * DROP * Math.max(0f, open - PINNED));
+        drawAt(canvas, bridge, x, y, half);
+        canvas.restore();
+
         if (hintLevel > 0) {
             hint.setAlpha(Math.round(255 * hintLevel));
             canvas.drawCircle(x, y, radius - hint.getStrokeWidth() / 2f, hint);
         }
     }
 
-    /**
-     * The rose part of the disc, in {@link #filled}. Up to half way it is an arrow pointing up that
-     * grows from nothing to its full size. From half way the disc fills with rose from the bottom,
-     * until it is all rose.
-     */
-    private void fillShape(float x, float y, float radius) {
-        float grow = Math.min(sweep, HALF) / HALF;
-        filled.reset();
-        // Head: a triangle whose sides run at 45 degrees. Its point is above the bridge and its
-        // sides clear the corners of the deck by about a tenth of a radius. Shaft: one width, from
-        // the head down to a flat end near the rim, wider than the arch so the whole bridge sits on
-        // the rose. Sizes are in radii. The bridge's deck corners are 14 units out and 5 units
-        // above its middle (0.48 and 0.17 radii).
-        float apex = -0.76f;
-        float wing = 0.76f;
-        float shaft = 0.45f;
-        float end = 0.86f;
-        float g = radius * grow;
-        filled.moveTo(x, y + apex * g);
-        filled.lineTo(x + wing * g, y);
-        filled.lineTo(x + shaft * g, y);
-        filled.lineTo(x + shaft * g, y + end * g);
-        filled.lineTo(x - shaft * g, y + end * g);
-        filled.lineTo(x - shaft * g, y);
-        filled.lineTo(x - wing * g, y);
-        filled.close();
-        if (sweep > HALF) {
-            float top = y + radius - 2 * radius * ((sweep - HALF) / HALF);
-            rising.reset();
-            rising.addRect(x - radius, top, x + radius, y + radius, Path.Direction.CW);
-            filled.op(rising, Path.Op.UNION);
-        }
+    private static void drawAt(Canvas canvas, Drawable drawing, float x, float y, int half) {
+        drawing.setBounds(Math.round(x) - half, Math.round(y) - half,
+                Math.round(x) + half, Math.round(y) + half);
+        drawing.draw(canvas);
     }
 }

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- From the maintainer's own drawing. Redo, always beside the word. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="20dp" android:height="20dp"
+    android:viewportWidth="76" android:viewportHeight="76">
+    <group android:translateX="-12" android:translateY="-12">
+        <path android:fillColor="@color/art_dark" android:strokeColor="@color/art_line"
+            android:strokeWidth="3" android:strokeLineJoin="miter" android:strokeMiterLimit="1.9"
+            android:pathData="M49.72 16.00L49.72 25.24L58.98 30.58L54.73 37.94L79.73 37.94L67.23 16.29L62.98 23.65Z" />
+        <path android:fillColor="@color/art_light" android:strokeColor="@color/art_line"
+            android:strokeWidth="3" android:strokeLineJoin="miter" android:strokeMiterLimit="1.9"
+            android:pathData="M20.27 33.00L49.72 16.00L49.72 25.24L28.27 37.62L28.27 62.38L49.72 74.76L49.72 84.00L20.27 67.00Z" />
+    </group>
+</vector>
