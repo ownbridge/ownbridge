@@ -161,8 +161,9 @@ public class HomeTest {
     @Test
     public void theDateFollowsThePhonesRegion() {
         java.util.Date day = new java.util.GregorianCalendar(2026, 11, 23).getTime();
-        String[][] wanted = {{"en-GB", "23 Dec '26"}, {"en-NL", "23 Dec '26"}, {"nl-NL", "23 dec '26"},
-                {"en-US", "Dec 23 '26"}, {"zh-CN", "2026年12月23日"}, {"pt-BR", "23 de dez. de 2026"}};
+        String[][] wanted = {{"en-GB", "Wed, 23 Dec '26"}, {"en-NL", "Wed, 23 Dec '26"},
+                {"nl-NL", "wo 23 dec '26"}, {"en-US", "Wed, Dec 23 '26"}, {"zh-CN", "2026年12月23日周三"},
+                {"pt-BR", "qua., 23 de dez. de 2026"}};
         java.util.Locale before = java.util.Locale.getDefault();
         try {
             for (String[] each : wanted) {

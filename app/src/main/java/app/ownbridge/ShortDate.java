@@ -3,13 +3,13 @@
 package app.ownbridge;
 
 /**
- * A date short enough for the line above the pinned apps: 23 Dec '26. Android knows the order each
- * region puts day, month and year in, so that is kept, and only the year is made shorter. Plain Java,
- * so it can be tested on a computer.
+ * A date short enough for the line above the pinned apps: Wed, 23 Dec '26. Android knows the order
+ * each region puts weekday, day, month and year in, so that is kept, and only the year is made
+ * shorter. Plain Java, so it can be tested on a computer.
  */
 final class ShortDate {
-    /** What to ask Android's best pattern for: day, short month and year. */
-    static final String PARTS = "dMMMy";
+    /** What to ask Android's best pattern for: short weekday, day, short month and year. */
+    static final String PARTS = "EEEdMMMy";
 
     private ShortDate() {
     }

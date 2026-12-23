@@ -18,8 +18,9 @@ public class ShortDateTest {
 
     @Test
     public void theRegionsOwnOrderIsKeptAndTheYearIsShort() {
-        assertEquals("British and Dutch", "23 Dec '26", shown("d MMM y"));
-        assertEquals("American", "Dec 23 '26", shown("MMM d, y"));
+        assertEquals("British", "Wed, 23 Dec '26", shown("EEE, d MMM y"));
+        assertEquals("Dutch", "Wed 23 Dec '26", shown("EEE d MMM y"));
+        assertEquals("American", "Wed, Dec 23 '26", shown("EEE, MMM d, y"));
     }
 
     @Test
