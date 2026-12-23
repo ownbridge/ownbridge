@@ -12,6 +12,13 @@ The line means you agree to the Developer Certificate of Origin 1.1 (https://dev
 in short, that you wrote the change or have the right to submit it under the project's licence.
 There is nothing else to sign. Contributions are licensed under Apache 2.0, the same as the rest of the code.
 
+## If you used AI
+
+- An AI cannot make this promise, so a person must. Check the work before you sign it off, and be ready to explain it.
+- Name the tool on its own line, for example `Assisted-by: Claude`.
+- Most of this project's code is written with Claude. Claude adds the maintainer's sign-off for him, marked "p.p.",
+  and he confirms it by merging.
+
 ## Before you start
 
 - **Your employer:** if your employer might own what you write (many contracts say so), get their written OK first.

@@ -1,0 +1,76 @@
+# Changelog
+
+What changed in OwnBridge, written for the people who use it. Newest first.
+The layout follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/).
+
+**About the version numbers.** They look like `0.3.26`. The last number is the build number, and test builds use numbers too, so gaps are normal. This is not Semantic Versioning yet. While the first number is 0, anything may change between versions.
+
+## [Unreleased]
+
+The app itself is the same as 0.3.30, so there is no need to update.
+
+### Added
+
+- This changelog.
+- Each new release page now starts with what changed in that version.
+- The contributing page now says how to sign off work made with AI.
+
+## [0.3.30] - 2026-12-23
+
+### Added
+
+- About OwnBridge, in settings, now shows the copyright line and the licence.
+- Every code file now starts with the same two facts.
+
+## [0.3.26] - 2026-12-22
+
+The app is the same as 0.3.22, so there is no need to update.
+
+### Added
+
+- Every signed build is now kept on the Releases page, with a checksum. This is the first one.
+
+## [0.3.22] - 2026-12-22
+
+The app works the same as 0.3.4. Only the tools that build it changed. This build was not put on the Releases page.
+
+### Changed
+
+- Newer versions of the GitHub tools that build and test the app.
+
+## [0.3.4] - 2026-12-21
+
+This build was not put on the Releases page.
+
+### Added
+
+- The look can change by time of day, between dark and light, at times you choose.
+- A tall drawer scrolls by itself when you carry a widget to its edge.
+- "Send feedback" in settings. It opens a ready-filled GitHub issue in your browser. The issue holds the app version and the Android version, and nothing is sent until you submit it there.
+
+### Changed
+
+- The three main drawers are now called Assistant, Librarian and Guardian. Your saved layouts, drawer widths and tab order are kept.
+- New app button, uninstall bin and launcher icon. The launcher icon is a placeholder.
+- The name is now written OwnBridge.
+
+## [0.3.1] - 2026-12-20
+
+The first public version. It was not put on the Releases page.
+
+### Added
+
+- A home screen with a grid for widgets and app icons. Long press to move things. Other things make room.
+- A bottom bar with four places, pinned apps, most used apps, all apps, and search.
+- Side tabs that open drawers of widgets. Each drawer has its own undo and history.
+- An app menu with app shortcuts, rename, hide, and uninstall.
+- Settings for icon size, names, rows, see-through drawers, and dark, light or follow the phone.
+- Locked storage: two encrypted stores on the phone. One opens by itself, the other only with your fingerprint, face or screen lock. Nothing is stored in them yet.
+- No internet permission. The app asks for three permissions, listed in `permissions.txt`.
+
+[Unreleased]: https://github.com/ownbridge/ownbridge/compare/v0.3.30...HEAD
+[0.3.30]: https://github.com/ownbridge/ownbridge/releases/tag/v0.3.30
+[0.3.26]: https://github.com/ownbridge/ownbridge/releases/tag/v0.3.26
+[0.3.22]: https://github.com/ownbridge/ownbridge/commit/606ad27fb6fa76bf45848fd869a336bd7906db24
+[0.3.4]: https://github.com/ownbridge/ownbridge/commit/023edaa2562003c7b90f9978d746e09655e48497
+[0.3.1]: https://github.com/ownbridge/ownbridge/commit/d8f09a6
