@@ -36,6 +36,9 @@
     <string name="resize_handle_width">Drag to change the width of this widget</string>
     <string name="an_app">an app</string>
     <string name="version_moved">Moved %1$s</string>
+    <string name="version_moved_to">Moved %1$s to %2$s</string>
+    <string name="back_but_no_room">%1$s is back on the desktop, but there is no room to show it. Make some and it appears.</string>
+    <string name="moved_to_tab">Moved to %1$s</string>
     <string name="add_to_desktop">Add to desktop</string>
     <string name="remove_from_desktop">Remove from desktop</string>
     <string name="desktop_no_room">No room for that on the desktop</string>
@@ -148,11 +151,11 @@
     <string name="notepad_later">Your AI notepad and calculator. Coming later.</string>
     <string name="drawer_of">%1$s drawer</string>
     <string name="close">Close</string>
-    <string name="bar_grip">Move the tab bar</string>
-    <string name="bar_menu">Where should the tab bar go?</string>
-    <string name="bar_left">Left</string>
-    <string name="bar_right">Right</string>
-    <string name="bar_bottom">Bottom</string>
+    <string name="bar_grip">Move or change the tab bar</string>
+    <string name="bar_menu">Tab bar</string>
+    <string name="bar_left">Move to the left</string>
+    <string name="bar_right">Move to the right</string>
+    <string name="bar_bottom">Move to the bottom</string>
     <string name="section_tab_bar">Tab bar</string>
     <string name="bar_width">Width of the bar</string>
     <string name="bar_slim">Slim</string>
@@ -160,7 +163,7 @@
     <string name="bar_see_through">Bar when not in use: see-through</string>
     <string name="licences">Licences</string>
     <string name="licences_summary">Work of others inside OwnBridge</string>
-    <string name="licences_intro">The icons for Music, Calendar, Health, Budget and Notepad are drawn from Noto Emoji, a font by Google. This is its licence.</string>
+    <string name="licences_intro">The icons for your own tabs are drawn from Noto Emoji, a font by Google. This is its licence.</string>
     <string name="drawer_empty">Nothing in here yet. Add a widget below.</string>
     <string name="add_widget">Add widget</string>
     <string name="add_widget_to_desktop">Add a widget to the desktop</string>
@@ -190,4 +193,45 @@
     <string name="widget_broken">This widget could not be shown. Hold to remove it.</string>
     <string name="cannot_add_widget">That widget could not be added</string>
     <string name="shade_failed">This phone would not pull down its notifications</string>
+    <!-- The owner's own tabs. -->
+    <string name="add_tab">Add a tab</string>
+    <string name="add_tab_full">Add a tab (full: remove one first)</string>
+    <string name="edit_tab">Edit a tab</string>
+    <string name="which_tab">Which tab?</string>
+    <string name="bring_back_tab">Bring back %1$s</string>
+    <string name="bring_back_full">Bring back %1$s (no free place)</string>
+    <string name="tab_name">Name</string>
+    <string name="save">Save</string>
+    <string name="add">Add</string>
+    <string name="remove_tab">Remove tab</string>
+    <string name="remove_tab_title">Remove %1$s?</string>
+    <plurals name="tab_holds">
+        <item quantity="one">It holds %1$d widget.</item>
+        <item quantity="other">It holds %1$d widgets.</item>
+    </plurals>
+    <string name="tab_holds_none">It holds no widgets.</string>
+    <string name="tab_can_come_back">You can bring it back from the menu of the tab bar, with its widgets, until you remove another tab.</string>
+    <string name="tab_gone_for_good">%1$s, which you removed before, is then gone for good, with its widgets.</string>
+    <!-- What the icons for a tab show. -->
+    <string name="icon_heart">Heart</string>
+    <string name="icon_money">Money</string>
+    <string name="icon_notes">Notes</string>
+    <string name="icon_photos">Photos</string>
+    <string name="icon_travel">Travel</string>
+    <string name="icon_home">Home</string>
+    <string name="icon_shopping">Shopping</string>
+    <string name="icon_sport">Sport</string>
+    <string name="icon_books">Books</string>
+    <string name="icon_cycling">Cycling</string>
+    <string name="icon_work">Work</string>
+    <string name="icon_games">Games</string>
+    <string name="icon_coffee">Coffee</string>
+    <string name="icon_garden">Garden</string>
+    <string name="icon_fish">Fish</string>
+    <string name="icon_ideas">Ideas</string>
+    <string name="icon_repairs">Repairs</string>
+    <string name="icon_food">Food</string>
+    <!-- The status of OwnBridge's own services, above the pinned apps. -->
+    <string name="spare_place">Spare</string>
+    <string name="not_set_up">Not set up</string>
 </resources>

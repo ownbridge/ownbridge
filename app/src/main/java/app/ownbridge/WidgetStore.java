@@ -5,6 +5,10 @@ package app.ownbridge;
 import android.content.Context;
 import android.content.SharedPreferences;
 
+import java.util.LinkedHashSet;
+import java.util.Map;
+import java.util.Set;
+
 /** Keeps the widget layout, with all its versions for each place, on the phone. */
 final class WidgetStore {
     /** The one shared history of earlier versions. Each place has its own now. */
@@ -41,12 +45,42 @@ final class WidgetStore {
     /** Saves under the current name and lets go of the old key, so nothing stale is left behind. */
     void saveHistory(String place, LayoutHistory history) {
         SharedPreferences.Editor edit = saved.edit();
+        put(edit, place, history);
+        edit.apply();
+    }
+
+    private static void put(SharedPreferences.Editor edit, String place, LayoutHistory history) {
         String old = oldKey(place);
         if (old != null) {
             // Removed first: in one editor the last call for a key wins, and the new key is never this one.
             edit.remove(old);
         }
-        edit.putString(HISTORY + place, history.format()).apply();
+        edit.putString(HISTORY + place, history.format());
+    }
+
+    /** Saves several places at once, so that a widget that moves is never saved in two, or in none. */
+    void saveHistories(Map<String, LayoutHistory> changed) {
+        SharedPreferences.Editor edit = saved.edit();
+        for (Map.Entry<String, LayoutHistory> each : changed.entrySet()) {
+            put(edit, each.getKey(), each.getValue());
+        }
+        edit.apply();
+    }
+
+    /** Every place that has a history, also one that this build has no tab for. */
+    Set<String> placesWithHistory() {
+        Set<String> places = new LinkedHashSet<>();
+        for (String key : saved.getAll().keySet()) {
+            if (key.startsWith(HISTORY)) {
+                places.add(DrawerIds.current(key.substring(HISTORY.length())));
+            }
+        }
+        return places;
+    }
+
+    /** Lets go of what a place held. Only for a tab that will never come back. */
+    void forgetHistory(String place) {
+        saved.edit().remove(HISTORY + place).apply();
     }
 
     /** The key an older build used for this place, or null if the place was never renamed. */

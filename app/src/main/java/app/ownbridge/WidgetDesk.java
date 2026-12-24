@@ -15,11 +15,14 @@ import android.view.ViewGroup;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -28,10 +31,11 @@ import java.util.Set;
  * Other apps' widgets, shown in the drawers and on the desktop, with a version history of where
  * they are (and, on the desktop, of the app icons placed there too). OwnBridge is the widget host: Android runs the widgets, we give them room on screen.
  *
- * Each place (a drawer, or the desktop) has its own version history, so undoing in one tab never
- * changes another. A history keeps the layout only (which widget, where, how tall), not what a
+ * Each place (a drawer, or the desktop) has its own version history, so undoing in one tab leaves
+ * the others alone, but for a widget that was moved between them. A history keeps the layout only (which widget, where, how tall), not what a
  * widget shows. A widget taken off stays alive in Android until its last version falls out of the
- * history, so undo brings it back as it was, settings and all.
+ * history, so undo brings it back as it was, settings and all. A widget carried from the desktop into
+ * a drawer is in two histories, and {@link OnePlace} keeps those in step.
  *
  * This class keeps the layout and its histories, and draws the widgets of a drawer. The desktop's
  * grid is {@link Desktop}'s business: it asks this class for the frames and the history. Choosing
@@ -43,14 +47,18 @@ final class WidgetDesk {
     static final int HOST_ID = 1024;
     private static final int GAP_DP = 8;
 
-    /** What the desktop does when a widget on it is made wider or taller. */
+    /** What only the desktop's grid can do or say. */
     interface DesktopSide {
         void resize(WidgetLayout.Placement placed, int cols, int rows);
+
+        /** Whether this widget of the desktop's could be drawn. On a full desktop it waits. */
+        boolean hasRoomFor(int id);
     }
 
     private final Activity home;
     private final DesktopGrid grid;
     private final WidgetStore store;
+    private final TabStore tabs;
     private final Runnable changed;
     private final AppWidgetHost host;
     private final AppWidgetManager manager;
@@ -67,10 +75,12 @@ final class WidgetDesk {
     private DropBins bins;
 
     /** The runnable is called after any change to the layout, so the screens can draw it again. */
-    WidgetDesk(Activity home, DesktopGrid grid, WidgetStore store, Runnable changed) {
+    WidgetDesk(Activity home, DesktopGrid grid, WidgetStore store, TabStore tabs,
+            Runnable changed) {
         this.home = home;
         this.grid = grid;
         this.store = store;
+        this.tabs = tabs;
         this.changed = changed;
         host = new AppWidgetHost(home, HOST_ID);
         manager = AppWidgetManager.getInstance(home);
@@ -100,12 +110,29 @@ final class WidgetDesk {
         giveBackStrayId();
     }
 
-    /** Every place there is: the desktop and each drawer. */
-    private static List<String> places() {
+    /** The desktop and the drawer of each tab on the bar. */
+    private List<String> shownPlaces() {
         List<String> all = new ArrayList<>();
         all.add(WidgetLayout.DESKTOP);
-        for (Drawer each : Drawer.values()) {
-            all.add(each.name());
+        all.addAll(tabs.shownIds());
+        return all;
+    }
+
+    /**
+     * Every place there is: those the owner can see, and any other that has something saved, such as
+     * the drawer of a removed tab. A place left out here would have its widgets taken for unused.
+     */
+    private Set<String> places() {
+        Set<String> all = new LinkedHashSet<>(shownPlaces());
+        all.addAll(store.placesWithHistory());
+        return all;
+    }
+
+    /** The histories of all places, read if they were not yet. */
+    private Map<String, LayoutHistory> allHistories() {
+        Map<String, LayoutHistory> all = new LinkedHashMap<>();
+        for (String place : places()) {
+            all.put(place, historyOf(place));
         }
         return all;
     }
@@ -154,18 +181,22 @@ final class WidgetDesk {
      */
     void adoptArrived() {
         WidgetLayout arrived = store.arrived();
-        for (String place : places()) {
-            for (WidgetLayout.Placement each : arrived.in(place)) {
-                AppWidgetProviderInfo info = manager.getAppWidgetInfo(each.id);
-                if (info == null) {
-                    // Android never attached a widget to this number, so there is nothing to show.
-                    host.deleteAppWidgetId(each.id);
-                    continue;
-                }
-                commit(place, home.getString(R.string.version_added,
-                        info.loadLabel(home.getPackageManager())),
-                        historyOf(place).current().with(each));
+        List<String> shown = shownPlaces();
+        for (WidgetLayout.Placement each : arrived.all()) {
+            if (allHeldIds().contains(each.id)) {
+                continue; // Placed already, just before the app was stopped.
             }
+            AppWidgetProviderInfo info = manager.getAppWidgetInfo(each.id);
+            if (info == null) {
+                // Android never attached a widget to this number, so there is nothing to show.
+                host.deleteAppWidgetId(each.id);
+                continue;
+            }
+            // The tab may have been removed while the question was still open.
+            String place = shown.contains(each.place) ? each.place : WidgetLayout.DESKTOP;
+            commit(place, home.getString(R.string.version_added,
+                    info.loadLabel(home.getPackageManager())), historyOf(place).current()
+                    .with(new WidgetLayout.Placement(each.id, place, each.heightDp)));
         }
         // Cleared last: if the app dies above, the next start finds the arrivals still waiting.
         store.clearArrived();
@@ -173,11 +204,7 @@ final class WidgetDesk {
 
     /** Every widget id any version of any place still holds. */
     private Set<Integer> allHeldIds() {
-        Set<Integer> held = new HashSet<>();
-        for (String place : places()) {
-            held.addAll(historyOf(place).allIds());
-        }
-        return held;
+        return OnePlace.heldIds(allHistories().values());
     }
 
     /** Widgets only update while the host listens. */
@@ -376,14 +403,92 @@ final class WidgetDesk {
     }
 
     private void commit(String place, String label, WidgetLayout layout) {
-        LayoutHistory history = historyOf(place);
-        Set<Integer> lost = history.commit(label, layout);
+        Set<Integer> before = allHeldIds();
+        historyOf(place).commit(label, layout);
+        keep(Collections.singleton(place), before);
+    }
+
+    /**
+     * Saves these places, and gives back to Android what no version of any place holds any more.
+     * Looking at every place matters: a widget moved into a drawer is forgotten by the desktop after
+     * a while, and is still in the drawer then.
+     */
+    private void keep(Set<String> places, Set<Integer> heldBefore) {
+        Map<String, LayoutHistory> toSave = new LinkedHashMap<>();
+        for (String place : places) {
+            toSave.put(place, historyOf(place));
+        }
+        store.saveHistories(toSave);
+        giveBack(heldBefore);
+        changed.run();
+    }
+
+    private void giveBack(Set<Integer> heldBefore) {
+        Set<Integer> lost = new HashSet<>(heldBefore);
+        lost.removeAll(allHeldIds());
         for (int id : lost) {
             views.remove(id);
             host.deleteAppWidgetId(id);
         }
-        store.saveHistory(place, history);
-        changed.run();
+    }
+
+    /** Goes to another version of a place, and keeps every widget in one place only. */
+    private void goTo(String place, int version) {
+        Set<Integer> before = allHeldIds();
+        Set<Integer> onDesktop = desktopLayout().ids();
+        OnePlace step = onePlace();
+        step.goTo(place, version);
+        keep(step.changed(), before);
+        if (!place.equals(WidgetLayout.DESKTOP) && desktopSide != null) {
+            for (int id : desktopLayout().ids()) {
+                if (!onDesktop.contains(id) && !desktopSide.hasRoomFor(id)) {
+                    Toast.makeText(home, home.getString(R.string.back_but_no_room, nameOf(id)),
+                            Toast.LENGTH_LONG).show();
+                }
+            }
+        }
+    }
+
+    private OnePlace onePlace() {
+        return new OnePlace(allHistories(), shownPlaces(), (id, to) ->
+                home.getString(R.string.version_moved_to, nameOf(id), placeName(to)));
+    }
+
+    private String placeName(String place) {
+        for (BarTab each : tabs.shown()) {
+            if (each.id.equals(place)) {
+                return each.name;
+            }
+        }
+        return home.getString(R.string.pin_desktop);
+    }
+
+    // ---- Tabs ----------------------------------------------------------------------------
+
+    /** Carries a desktop widget into a drawer, about as tall as it was. One undo brings it back. */
+    void moveToDrawer(WidgetLayout.Placement placed, BarTab tab, int heightDp) {
+        editor.end(); // The border and buttons of the long press go with the widget.
+        Set<Integer> before = allHeldIds();
+        OnePlace step = onePlace();
+        step.move(placed.id, tab.id, heightDp);
+        keep(step.changed(), before);
+    }
+
+    int widgetCount(String place) {
+        return historyOf(place).current().in(place).size();
+    }
+
+    /** Whether anything was ever saved for this place. */
+    boolean knows(String place) {
+        return store.hasHistory(place);
+    }
+
+    /** A tab is gone for good. Its widgets go back to Android, but for one still used elsewhere. */
+    void forget(String place) {
+        Set<Integer> before = allHeldIds();
+        histories.remove(place);
+        store.forgetHistory(place);
+        giveBack(before);
     }
 
     boolean canUndo(String place) {
@@ -405,18 +510,14 @@ final class WidgetDesk {
     void undo(String place) {
         LayoutHistory history = historyOf(place);
         if (history.canUndo()) {
-            history.undo();
-            store.saveHistory(place, history);
-            changed.run();
+            goTo(place, history.position() - 1);
         }
     }
 
     void redo(String place) {
         LayoutHistory history = historyOf(place);
         if (history.canRedo()) {
-            history.redo();
-            store.saveHistory(place, history);
-            changed.run();
+            goTo(place, history.position() + 1);
         }
     }
 
@@ -433,9 +534,7 @@ final class WidgetDesk {
                 .setTitle(R.string.version_history)
                 .setSingleChoiceItems(shown, newest - history.position(), (dialog, which) -> {
                     dialog.dismiss();
-                    history.jumpTo(newest - which);
-                    store.saveHistory(place, history);
-                    changed.run();
+                    goTo(place, newest - which);
                 })
                 .show();
     }

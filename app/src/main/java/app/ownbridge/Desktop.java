@@ -50,6 +50,8 @@ final class Desktop implements WidgetDesk.DesktopSide, PanelCarry.Target {
     private PinnedDrop pins;
     private BarDrop bar;
     private AppMenu menu;
+    /** The tabs on the floating bar, which a carried widget can be dropped on. Given later. */
+    private FloatingBar tabs;
     /** What the screen was last drawn from, see {@link #looksOf}. */
     private String drawn;
 
@@ -83,6 +85,11 @@ final class Desktop implements WidgetDesk.DesktopSide, PanelCarry.Target {
     /** The places of the bottom bar, which an icon carried over them can be dropped on. Given later. */
     void useBar(BarDrop newBar) {
         bar = newBar;
+    }
+
+    /** The floating bar, whose tabs take a widget into their drawer. Given later. */
+    void useTabs(FloatingBar newTabs) {
+        tabs = newTabs;
     }
 
     /** Told when an icon carry starts (true) and ends (false). Given later. */
@@ -300,20 +307,39 @@ final class Desktop implements WidgetDesk.DesktopSide, PanelCarry.Target {
                 // The border stays, and the buttons on it are the way on.
             }
 
-            /** The top bin shows while the widget is carried, and a drop on it removes the widget. */
+            /**
+             * The top bin shows while the widget is carried, and a drop on it removes the widget. A
+             * tab under the finger lights up, and a drop on it moves the widget into its drawer.
+             */
             @Override
             public void fingerAt(float screenX, float screenY) {
-                binForThis.fingerAt(screenX, screenY);
+                boolean onBin = binForThis.fingerAt(screenX, screenY);
+                if (tabs != null) {
+                    tabs.aimAt(onBin ? null : tabs.tabUnder(screenX, screenY));
+                }
             }
 
             @Override
             public boolean dropInBin(float screenX, float screenY) {
-                return binForThis.dropped(screenX, screenY);
+                if (binForThis.dropped(screenX, screenY)) {
+                    return true;
+                }
+                BarTab tab = tabs == null ? null : tabs.tabUnder(screenX, screenY);
+                if (tab == null) {
+                    return false;
+                }
+                desk.moveToDrawer(placed, tab, cells.rows * grid.cellHeightDp());
+                Toast.makeText(home, home.getString(R.string.moved_to_tab, tab.name),
+                        Toast.LENGTH_SHORT).show();
+                return true;
             }
 
             @Override
             public void ended() {
                 binForThis.ended();
+                if (tabs != null) {
+                    tabs.aimAt(null);
+                }
                 drawWhatWaited();
             }
         }));
@@ -506,6 +532,16 @@ final class Desktop implements WidgetDesk.DesktopSide, PanelCarry.Target {
                     each.cells.row, each.cells.cols, each.cells.rows));
         }
         keep(home.getString(R.string.version_resized, nameOf(placed)), next);
+    }
+
+    @Override
+    public boolean hasRoomFor(int id) {
+        for (DesktopPlan.Slot each : slots()) {
+            if (!each.placement.isApp() && each.placement.id == id) {
+                return each.cells != null || !grid.isMeasured();
+            }
+        }
+        return false;
     }
 
     boolean has(String appKey) {

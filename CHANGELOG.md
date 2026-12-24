@@ -9,6 +9,15 @@ The layout follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
 
 ### Added
 
+- Your own tabs. The menu of the tab bar (tap its grip) can add a tab, and give a tab another name or one of 20 icons. Assistant, Librarian and Guardian stay as they are.
+- Remove a tab, and bring back the last one you removed, with its widgets.
+- Carry a desktop widget onto a tab to move it into that drawer. Undo, on either side, puts it back.
+- Four places for the status of OwnBridge's own services above your pinned apps. They are grey, because none is built yet.
+
+## [0.3.52] - 2026-12-24
+
+### Added
+
 - One floating bar for all your tabs. Drag it by its grip to the left, right or bottom edge, or tap the grip for a small menu.
 - Hold a symbol on the bar to see its name, and slide it to change the order.
 - Two new settings: the width of the bar, and how see-through it is when not in use.
@@ -115,7 +124,8 @@ The first public version. It was not put on the Releases page.
 - Locked storage: two encrypted stores on the phone. One opens by itself, the other only with your fingerprint, face or screen lock. Nothing is stored in them yet.
 - No internet permission. The app asks for three permissions, listed in `permissions.txt`.
 
-[Unreleased]: https://github.com/ownbridge/ownbridge/compare/v0.3.39...HEAD
+[Unreleased]: https://github.com/ownbridge/ownbridge/compare/v0.3.52...HEAD
+[0.3.52]: https://github.com/ownbridge/ownbridge/releases/tag/v0.3.52
 [0.3.39]: https://github.com/ownbridge/ownbridge/releases/tag/v0.3.39
 [0.3.37]: https://github.com/ownbridge/ownbridge/commit/bf94bf2
 [0.3.34]: https://github.com/ownbridge/ownbridge/releases/tag/v0.3.34

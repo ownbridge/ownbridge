@@ -32,7 +32,8 @@ import java.util.List;
  *   <li>Tap a symbol: its drawer opens.
  *   <li>Hold a symbol: its name shows. Slide it along the bar and it changes places.
  *   <li>Drag the grip: the bar moves along its edge, or to another edge.
- *   <li>Tap the grip: a small menu, for people who cannot drag.
+ *   <li>Tap the grip: a small menu, to move the bar without dragging and to change the tabs.
+ *   <li>Carry a desktop widget over a symbol: it lights up, and a drop there moves the widget.
  * </ul>
  *
  * <p>This view covers the whole space above the bottom bar, but takes only touches that start on the
@@ -47,14 +48,14 @@ import java.util.List;
 public final class FloatingBar extends ViewGroup {
     /** What the bar tells the rest of the home screen. */
     interface Listener {
-        void open(Drawer which);
+        void open(BarTab which);
 
         void openMenu();
 
         /** The bar was carried to another place, and let go there. */
         void moved(BarPlan.Edge edge, float along);
 
-        void reordered(List<Drawer> order);
+        void reordered(List<BarTab> order);
     }
 
     private static final int FADES_AFTER_MS = 2000;
@@ -107,6 +108,8 @@ public final class FloatingBar extends ViewGroup {
     private Tab pressed;
     /** That same tab, once the long press has lifted it. */
     private Tab lifted;
+    /** The tab that a carried widget is over. That finger is the desktop's, not the bar's. */
+    private Tab aimed;
     private BarPlan.Edge edgeBefore;
     private float alongBefore;
     private List<Tab> orderBefore;
@@ -136,14 +139,6 @@ public final class FloatingBar extends ViewGroup {
         });
         grip.setElevation(SYMBOL_HEIGHT_DP * dp);
         addView(grip);
-
-        Context swapped = swapped(context);
-        for (Drawer each : Drawer.values()) {
-            Tab tab = new Tab(context, each, swapped);
-            tab.setElevation(SYMBOL_HEIGHT_DP * dp);
-            tabs.add(tab);
-            addView(tab);
-        }
 
         name = new TextView(context);
         name.setId(R.id.bar_name);
@@ -178,7 +173,7 @@ public final class FloatingBar extends ViewGroup {
     }
 
     /** Puts the bar as the owner left it. A touch that is going on wins over this. */
-    void show(BarPlan.Edge newEdge, float newAlong, List<Drawer> order, boolean isWide,
+    void show(BarPlan.Edge newEdge, float newAlong, List<BarTab> order, boolean isWide,
             int seeThroughPercent) {
         restingSolid = 1 - SeeThrough.clamp(seeThroughPercent) / 100f;
         if (finger != NOBODY) {
@@ -187,9 +182,32 @@ public final class FloatingBar extends ViewGroup {
         edge = newEdge;
         along = newAlong;
         wide = isWide;
-        tabs.sort((a, b) -> Integer.compare(order.indexOf(a.drawer), order.indexOf(b.drawer)));
+        putTabs(order);
         place(false);
         wake();
+    }
+
+    /** Makes the symbols anew, but only when a tab was added, changed, moved or taken off. */
+    private void putTabs(List<BarTab> wanted) {
+        boolean same = wanted.size() == tabs.size();
+        for (int i = 0; same && i < tabs.size(); i++) {
+            same = tabs.get(i).shown.looksLike(wanted.get(i));
+        }
+        if (same) {
+            return;
+        }
+        for (Tab old : tabs) {
+            removeView(old);
+        }
+        tabs.clear();
+        aimed = null;
+        Context swapped = swapped(getContext());
+        for (BarTab each : wanted) {
+            Tab tab = new Tab(getContext(), each, swapped);
+            tab.setElevation(SYMBOL_HEIGHT_DP * dp);
+            tabs.add(tab);
+            addView(tab, indexOfChild(name));
+        }
     }
 
     // ---- Placing -------------------------------------------------------------------------
@@ -268,9 +286,10 @@ public final class FloatingBar extends ViewGroup {
         view.layout(l, t, r, b);
     }
 
-    /** The lifted tab's name, beside the bar and level with the tab. */
+    /** The name of the tab that is lifted, or that a widget is over, beside the bar and level with it. */
     private void placeName() {
-        if (lifted == null) {
+        Tab named = lifted != null ? lifted : aimed;
+        if (named == null) {
             name.setVisibility(INVISIBLE);
             return;
         }
@@ -278,7 +297,7 @@ public final class FloatingBar extends ViewGroup {
                 MeasureSpec.makeMeasureSpec(getHeight(), MeasureSpec.AT_MOST));
         float away = NAME_AWAY_DP * dp;
         float least = NAME_FROM_SCREEN_DP * dp;
-        float middle = plan.tabStart(tabs.indexOf(lifted)) + plan.tab / 2;
+        float middle = plan.tabStart(tabs.indexOf(named)) + plan.tab / 2;
         int high = name.getMeasuredHeight();
         int across = name.getMeasuredWidth();
         float x;
@@ -300,7 +319,7 @@ public final class FloatingBar extends ViewGroup {
     void wake() {
         handler.removeCallbacks(rest);
         fadeTo(1);
-        if (finger == NOBODY) {
+        if (finger == NOBODY && aimed == null) {
             handler.postDelayed(rest, FADES_AFTER_MS);
         }
     }
@@ -410,7 +429,7 @@ public final class FloatingBar extends ViewGroup {
         }
         lifted = pressed;
         lifted.setLifted(true);
-        name.setText(lifted.drawer.label);
+        name.setText(lifted.shown.name);
         performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
         placeName();
     }
@@ -501,10 +520,10 @@ public final class FloatingBar extends ViewGroup {
         wake();
     }
 
-    private List<Drawer> order() {
-        List<Drawer> order = new ArrayList<>();
+    private List<BarTab> order() {
+        List<BarTab> order = new ArrayList<>();
         for (Tab each : tabs) {
-            order.add(each.drawer);
+            order.add(each.shown);
         }
         return order;
     }
@@ -521,6 +540,45 @@ public final class FloatingBar extends ViewGroup {
         if (!isVisible) {
             fingerLost();
         }
+    }
+
+    // ---- A widget carried over the bar -----------------------------------------------------
+
+    /** The tab at this point of the screen, or null. The grip is not a tab. */
+    BarTab tabUnder(float screenX, float screenY) {
+        if (plan == null || !isShown()) {
+            return null;
+        }
+        int[] origin = new int[2];
+        getLocationOnScreen(origin);
+        float x = screenX - origin[0];
+        float y = screenY - origin[1];
+        int index = plan.holds(x, y) ? plan.tabAt(x, y) : -1;
+        return index < 0 ? null : tabs.get(index).shown;
+    }
+
+    /** Lights the tab that a carried widget would go into, and says its name. Null for none. */
+    void aimAt(BarTab wanted) {
+        Tab next = null;
+        for (Tab each : tabs) {
+            if (each.shown == wanted) {
+                next = each;
+            }
+        }
+        if (next == aimed) {
+            return;
+        }
+        if (aimed != null) {
+            aimed.setLifted(false);
+        }
+        aimed = next;
+        if (aimed != null) {
+            aimed.setLifted(true);
+            name.setText(aimed.shown.name);
+            performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
+        }
+        placeName();
+        wake();
     }
 
     // ---- What is on the bar --------------------------------------------------------------
@@ -576,23 +634,23 @@ public final class FloatingBar extends ViewGroup {
     private final class Tab extends View {
         private static final int ROUND_DP = 40;
         private static final int PRESSED_ALPHA = 40;
-        final Drawer drawer;
+        final BarTab shown;
         private final Drawable symbol;
         private final Drawable symbolLifted;
         private final Paint round = new Paint(Paint.ANTI_ALIAS_FLAG);
         private boolean isLifted;
 
-        Tab(Context context, Drawer drawer, Context swapped) {
+        Tab(Context context, BarTab shown, Context swapped) {
             super(context);
-            this.drawer = drawer;
-            setId(drawer.tab);
-            setContentDescription(context.getString(R.string.drawer_of, context.getString(drawer.label)));
-            symbol = context.getDrawable(drawer.symbol).mutate();
-            symbolLifted = swapped.getDrawable(drawer.symbol).mutate();
+            this.shown = shown;
+            setId(shown.viewId);
+            setContentDescription(context.getString(R.string.drawer_of, shown.name));
+            symbol = context.getDrawable(shown.symbol).mutate();
+            symbolLifted = swapped.getDrawable(shown.symbol).mutate();
             round.setColor(context.getColor(R.color.art_line));
             setOnClickListener(view -> {
                 if (listener != null) {
-                    listener.open(drawer);
+                    listener.open(shown);
                 }
             });
         }
@@ -622,7 +680,7 @@ public final class FloatingBar extends ViewGroup {
             }
             Drawable drawn = isLifted ? symbolLifted : symbol;
             // On a low screen a tab gets less room than its symbol wants.
-            int half = Math.round(Math.min(drawer.symbolDp * dp, plan.tab * drawer.symbolDp / 28f) / 2);
+            int half = Math.round(Math.min(shown.symbolDp * dp, plan.tab * shown.symbolDp / 28f) / 2);
             drawn.setBounds(Math.round(x) - half, Math.round(y) - half,
                     Math.round(x) + half, Math.round(y) + half);
             drawn.draw(canvas);

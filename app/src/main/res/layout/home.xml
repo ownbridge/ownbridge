@@ -131,6 +131,15 @@
                     android:visibility="gone" />
             </LinearLayout>
 
+            <!-- A place for the status of each of OwnBridge's services, filled in by InfoStrip. -->
+            <LinearLayout
+                android:id="@+id/info_services"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="12dp"
+                android:baselineAligned="false"
+                android:orientation="horizontal" />
+
             <EditText
                 android:id="@+id/search"
                 android:layout_width="match_parent"

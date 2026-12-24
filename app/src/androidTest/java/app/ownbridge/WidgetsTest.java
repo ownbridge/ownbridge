@@ -105,6 +105,49 @@ public class WidgetsTest {
         }
     }
 
+    /**
+     * The desktop forgets a widget it no longer has after so many changes. One that was carried into a
+     * drawer must live on then. Once its tab is gone for good, Android gets the widget back.
+     */
+    @Test
+    public void aWidgetCarriedIntoADrawerOutlivesTheDesktopsHistory() throws IOException {
+        AppWidgetProviderInfo simple = firstWidgetWithoutSetup();
+        Assume.assumeNotNull("The virtual phone has no widget that needs no setup", simple);
+        Assume.assumeTrue("Could not grant the right to bind",
+                run(grantOrRevoke("grantbind")));
+
+        try (ActivityScenario<HomeActivity> home = ActivityScenario.launch(HomeActivity.class)) {
+            home.onActivity(activity -> {
+                WidgetDesk desk = activity.widgetDesk();
+                AppWidgetManager manager = AppWidgetManager.getInstance(activity);
+                desk.add(simple, WidgetLayout.DESKTOP);
+                WidgetLayout.Placement placed = desk.desktopLayout().in(WidgetLayout.DESKTOP).get(0);
+                BarTab music = null;
+                for (BarTab each : new TabStore(activity, new LookStore(activity)).shown()) {
+                    music = each.id.equals("MUSIC") ? each : music;
+                }
+                desk.moveToDrawer(placed, music, 200);
+                assertEquals(1, desk.widgetCount("MUSIC"));
+                assertEquals(0, desk.widgetCount(WidgetLayout.DESKTOP));
+
+                for (int i = 0; i < LayoutHistory.MAX_VERSIONS + 5; i++) {
+                    desk.commitDesktop("change " + i, desk.desktopLayout()
+                            .with(WidgetLayout.Placement.app("not.there/" + i + "#0")));
+                }
+                assertFalse("the desktop should have forgotten the widget by now", new WidgetStore(activity)
+                        .history(WidgetLayout.DESKTOP).allIds().contains(placed.id));
+                assertTrue("the widget was given back to Android while a drawer still had it",
+                        manager.getAppWidgetInfo(placed.id) != null);
+
+                desk.forget("MUSIC");
+                assertTrue("a widget nobody has should go back to Android",
+                        manager.getAppWidgetInfo(placed.id) == null);
+            });
+        } finally {
+            run(grantOrRevoke("revokebind"));
+        }
+    }
+
     @Test
     public void theLayoutSurvivesTheAppBeingOpenedAgain() throws IOException {
         AppWidgetProviderInfo simple = firstWidgetWithoutSetup();

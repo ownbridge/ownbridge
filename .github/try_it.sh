@@ -153,13 +153,25 @@ l, t, r, d = map(int, b.groups())
 print((l + r) // 2, (t + d) // 2)' "$1")
   adb shell input tap "$ix" "$iy"
 }
+tap_text() {
+  adb shell uiautomator dump /sdcard/ui.xml >/dev/null
+  read -r ix iy < <(adb shell cat /sdcard/ui.xml | python3 -c '
+import re, sys
+b = re.search(r"text=\"" + re.escape(sys.argv[1]) + r"\"[^>]*bounds=\"\[(\d+),(\d+)\]\[(\d+),(\d+)\]\"", sys.stdin.read())
+l, t, r, d = map(int, b.groups())
+print((l + r) // 2, (t + d) // 2)' "$1")
+  adb shell input tap "$ix" "$iy"
+}
 pages() {
   # Pictures as in Britain, to see the date in another order than the virtual phone's American one.
   adb shell cmd locale set-app-locales "$APP" --user 0 --locales en-GB || true
   for theme in 0 1; do
     look "<int name='theme' value='$theme' /><string name='bar.edge'>BOTTOM</string>"
     shot "8-$theme-bottom" 1
-    tap_id bar_grip; shot "8-$theme-menu" 2; back
+    tap_id bar_grip; shot "8-$theme-menu" 2
+    tap_text "Edit a tab"; shot "8-$theme-which" 2
+    tap_text "Music"; shot "8-$theme-edit" 2
+    tap_text "Remove tab"; shot "8-$theme-remove" 2; back
     tap_id tab_guardian; shot "8-$theme-drawer" 2; back
     tap_id app_button; shot "8-$theme-pinned" 2
     tap_id app_button; shot "8-$theme-all" 2; back
@@ -167,13 +179,7 @@ pages() {
     shot "8-$theme-left-wide" 1
     adb shell input swipe $(at 50 50) $(at 50 50) 1200; sleep 2
     # The last line of the desktop's menu is settings.
-    adb shell uiautomator dump /sdcard/ui.xml >/dev/null
-    read -r ix iy < <(adb shell cat /sdcard/ui.xml | python3 -c '
-  import re, sys
-  b = re.search(r"text=\"OwnBridge settings\"[^>]*bounds=\"\[(\d+),(\d+)\]\[(\d+),(\d+)\]\"", sys.stdin.read())
-  l, t, r, d = map(int, b.groups())
-  print((l + r) // 2, (t + d) // 2)')
-    adb shell input tap "$ix" "$iy"; shot "8-$theme-settings" 3
+    tap_text "OwnBridge settings"; shot "8-$theme-settings" 3
     adb shell input keyevent KEYCODE_HOME; sleep 2
   done
 }

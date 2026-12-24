@@ -12,6 +12,8 @@ import android.content.pm.LauncherApps;
 import android.os.Bundle;
 import android.widget.Toast;
 
+import java.util.List;
+
 /**
  * Answers an app that asks its home screen to pin a widget it has just made. Claude does this for
  * the custom widgets it builds: it makes the widget, then says "your home screen will ask you to
@@ -44,16 +46,16 @@ public final class PinWidgetActivity extends Activity {
     }
 
     private void askWhere() {
-        Drawer[] drawers = Drawer.values();
-        String[] places = new String[drawers.length + 1];
+        List<BarTab> tabs = new TabStore(this, new LookStore(this)).shown();
+        String[] places = new String[tabs.size() + 1];
         places[0] = getString(R.string.pin_desktop);
-        for (int i = 0; i < drawers.length; i++) {
-            places[i + 1] = getString(drawers[i].label);
+        for (int i = 0; i < tabs.size(); i++) {
+            places[i + 1] = tabs.get(i).name;
         }
         new AlertDialog.Builder(this)
                 .setTitle(getString(R.string.pin_title, info.loadLabel(getPackageManager())))
                 .setItems(places, (dialog, which) -> accept(
-                        which == 0 ? WidgetLayout.DESKTOP : drawers[which - 1].name()))
+                        which == 0 ? WidgetLayout.DESKTOP : tabs.get(which - 1).id))
                 .setOnCancelListener(dialog -> finish())
                 .show();
     }
