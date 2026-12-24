@@ -9,6 +9,18 @@ The layout follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
 
 ### Added
 
+- The Guardian keeps a log of what it would have done with each notification: ring, show, digest or left alone. It still hides nothing and changes nothing. Open the log from the Guardian's drawer or its page. **New: if you gave the Guardian access, it now keeps the first line of your messages for 7 days, in locked storage on this phone.** Take the access away, or switch off an app, if you do not want that.
+- The log leaves out work profiles, and keeps no words of calls, alarms, login codes and notifications that their app marks as secret. It can miss a login code.
+- You can switch off any app that the Guardian must not log, and erase the log. Nobody can take a screenshot of the log.
+
+### Changed
+
+- The README says how to install OwnBridge with Obtainium, and why Play Protect blocks the file when you open it by hand.
+
+## [0.3.80] - 2026-12-24
+
+### Added
+
 - The Guardian can listen. Give it access to your notifications on its new page, which you open from its drawer or from settings. For now it only counts them. It keeps nothing, hides nothing and changes nothing. Notifications of a work profile are left out.
 - The Guardian's place above your pinned apps now says how it is: not set up, awake, asleep or switched off. If it is asleep, a line below says so.
 
@@ -167,7 +179,9 @@ The first public version. It was not put on the Releases page.
 - Locked storage: two encrypted stores on the phone. One opens by itself, the other only with your fingerprint, face or screen lock. Nothing is stored in them yet.
 - No internet permission. The app asks for three permissions, listed in `permissions.txt`.
 
-[Unreleased]: https://github.com/ownbridge/ownbridge/compare/v0.3.70...HEAD
+[Unreleased]: https://github.com/ownbridge/ownbridge/compare/v0.3.80...HEAD
+[0.3.80]: https://github.com/ownbridge/ownbridge/releases/tag/v0.3.80
+[0.3.75]: https://github.com/ownbridge/ownbridge/releases/tag/v0.3.75
 [0.3.70]: https://github.com/ownbridge/ownbridge/releases/tag/v0.3.70
 [0.3.66]: https://github.com/ownbridge/ownbridge/releases/tag/v0.3.66
 [0.3.64]: https://github.com/ownbridge/ownbridge/releases/tag/v0.3.64

@@ -206,6 +206,13 @@ guardian() {
   adb shell cmd notification post -t "A title" tag "Some words" >/dev/null; shot 8-guardian-awake 3
   adb shell input keyevent KEYCODE_HOME; sleep 2; back
   tap_id app_button; shot 8-guardian-place 3; back
+  # The log blocks pictures, so this one must come out black. What it says is printed instead.
+  tap_id tab_guardian; sleep 2; tap_id guardian_log; shot 8-guardian-log-must-be-black 3
+  adb shell uiautomator dump /sdcard/ui.xml >/dev/null
+  adb shell cat /sdcard/ui.xml | grep -oE 'text="[^"]+"' | head -40
+  tap_text "Apps to log"; sleep 3; adb shell uiautomator dump /sdcard/ui.xml >/dev/null
+  adb shell cat /sdcard/ui.xml | grep -oE 'text="[^"]+"' | head -12
+  adb shell input keyevent KEYCODE_HOME; sleep 2; back
   adb shell cmd notification disallow_listener "$listener"
 }
 guardian || echo "::warning::Not all pictures of the Guardian could be made."

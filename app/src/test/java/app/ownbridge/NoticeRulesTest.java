@@ -1,0 +1,153 @@
+// Copyright 2026 Benjamin Sanchez and the OwnBridge contributors.
+// SPDX-License-Identifier: Apache-2.0
+package app.ownbridge;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
+
+import org.junit.Test;
+
+import java.util.List;
+
+public class NoticeRulesTest {
+    static final long NOW = 1_800_000_000_000L;
+
+    static Notice notice(String category, String title, String text) {
+        Notice notice = new Notice("com.chat", "key", NOW - 10);
+        notice.category = category;
+        notice.title = title;
+        notice.text = text;
+        return notice;
+    }
+
+    static Notice chat(boolean group, Notice.Message... messages) {
+        Notice notice = notice("msg", "Anna", "the newest one");
+        notice.group = group;
+        for (Notice.Message each : messages) {
+            notice.messages.add(each);
+        }
+        return notice;
+    }
+
+    static Notice.Message from(String sender, String text, long sent) {
+        return new Notice.Message(sender, text, sent, false);
+    }
+
+    private static List<LogEntry> entries(Notice notice) {
+        return NoticeRules.entries(notice, true, NOW);
+    }
+
+    private static LogEntry only(Notice notice) {
+        List<LogEntry> entries = entries(notice);
+        assertEquals(1, entries.size());
+        return entries.get(0);
+    }
+
+    @Test
+    public void aMessageFromAPersonIsShown() {
+        LogEntry entry = only(chat(false, from("Anna", "Are you home?\nSecond line", NOW - 5)));
+        assertEquals(LogEntry.Level.SHOW, entry.level);
+        assertEquals("Anna", entry.who);
+        assertEquals("", entry.sender);
+        assertEquals("Are you home?", entry.line);
+        assertEquals(NOW - 5, entry.sent);
+        assertFalse(entry.own);
+    }
+
+    @Test
+    public void aGroupIsForTheDigestAndSaysWhoWrote() {
+        Notice group = chat(true, from("Anna", "one", NOW - 9), from("Bob", "two", NOW - 8));
+        group.chat = "Dads";
+        List<LogEntry> entries = entries(group);
+        assertEquals(2, entries.size());
+        assertEquals("Dads", entries.get(1).who);
+        assertEquals("Bob", entries.get(1).sender);
+        assertEquals(LogEntry.Level.DIGEST, entries.get(1).level);
+    }
+
+    @Test
+    public void twoOtherPeopleMakeAGroupEvenIfTheAppDoesNotSaySo() {
+        for (LogEntry each : entries(chat(false, from("Anna", "one", NOW), from("Bob", "two", NOW)))) {
+            assertEquals(LogEntry.Level.DIGEST, each.level);
+        }
+    }
+
+    @Test
+    public void theOwnersReplyIsMarkedAndNothingIsDoneWithIt() {
+        LogEntry reply = only(chat(false, new Notice.Message("", "On my way", NOW, true)));
+        assertTrue(reply.own);
+        assertEquals(LogEntry.Level.LEFT_ALONE, reply.level);
+        assertEquals("On my way", reply.line);
+    }
+
+    @Test
+    public void callsAndAlarmsRingAndKeepNoWords() {
+        for (Notice.Kind kind : new Notice.Kind[] {Notice.Kind.CALL, Notice.Kind.ALARM}) {
+            Notice call = chat(false, from("Anna", "words", NOW));
+            call.kind = kind;
+            LogEntry entry = only(call);
+            assertEquals(LogEntry.Level.RING, entry.level);
+            assertFalse(entry.hasWords());
+        }
+        Notice missed = notice("missed_call", "Anna", "Missed call");
+        missed.kind = Notice.Kind.MISSED_CALL;
+        assertEquals(LogEntry.Level.LEFT_ALONE, only(missed).level);
+        assertFalse(only(missed).hasWords());
+    }
+
+    @Test
+    public void codesSecretsAndWhatIsNotUnderstoodKeepNoWords() {
+        LogEntry code = only(chat(false, from("Bank", "Your code is 482913", NOW)));
+        assertEquals(LogEntry.Withheld.CODE, code.withheld);
+        assertFalse(code.hasWords());
+        assertEquals(LogEntry.Withheld.CODE, only(notice("", "482913 is your code", "")).withheld);
+
+        Notice secret = notice("", "Title", "Text");
+        secret.secret = true;
+        assertFalse(only(secret).hasWords());
+        Notice odd = notice("", "Title", "Text");
+        odd.notUnderstood = true;
+        assertEquals(LogEntry.Withheld.NOT_UNDERSTOOD, only(odd).withheld);
+        assertFalse(only(odd).hasWords());
+    }
+
+    @Test
+    public void noWordsAreKeptIfTheOwnersChoicesAreNotKnown() {
+        for (LogEntry each : NoticeRules.entries(
+                chat(false, from("Anna", "one", NOW), from("Anna", "two", NOW - 1)), false, NOW)) {
+            assertFalse(each.hasWords());
+            assertEquals(LogEntry.Withheld.CHOICES_UNREADABLE, each.withheld);
+        }
+    }
+
+    @Test
+    public void advertsAreForTheDigestAndTheUnknownIsLeftAlone() {
+        assertEquals(LogEntry.Level.DIGEST, only(notice("promo", "Sale", "Now")).level);
+        assertEquals(LogEntry.Level.DIGEST, only(notice("social", "Sale", "Now")).level);
+        assertEquals(LogEntry.Level.LEFT_ALONE, only(notice("email", "Sale", "Now")).level);
+        assertEquals(LogEntry.Level.LEFT_ALONE, only(notice("made up", "Sale", "Now")).level);
+    }
+
+    @Test
+    public void emptyOnesAndOldMessagesAreIgnored() {
+        assertTrue(entries(notice("", " \u200B", "\n\u3164\n")).isEmpty());
+        assertTrue(entries(chat(false, from("Anna", "old", NOW - NoticeRules.KEEP_MS - 1))).isEmpty());
+    }
+
+    @Test
+    public void aTimeThatMakesNoSenseIsReplaced() {
+        assertEquals(NOW - 10, only(chat(false, from("Anna", "one", 0))).sent);
+        assertEquals(NOW - 10, only(chat(false, from("Anna", "one", Long.MAX_VALUE))).sent);
+        assertEquals(NOW - 10, only(chat(false, from("Anna", "one", Long.MIN_VALUE))).sent);
+    }
+
+    @Test
+    public void wordsAreCutShortAndMadeOneLine() {
+        String wide = new String(new char[3000]).replace("\0", "😀");
+        LogEntry entry = only(notice("", wide, "a\u202Eb\tc" + wide));
+        assertEquals(LogEntry.LONGEST_NAME, entry.who.codePointCount(0, entry.who.length()));
+        assertEquals(LogEntry.LONGEST_LINE, entry.line.codePointCount(0, entry.line.length()));
+        assertTrue(entry.line, entry.line.startsWith("ab c"));
+    }
+}

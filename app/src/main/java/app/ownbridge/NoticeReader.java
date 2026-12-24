@@ -1,0 +1,133 @@
+// Copyright 2026 Benjamin Sanchez and the OwnBridge contributors.
+// SPDX-License-Identifier: Apache-2.0
+package app.ownbridge;
+
+import android.app.Notification;
+import android.app.Person;
+import android.os.Bundle;
+import android.os.Parcelable;
+import android.service.notification.StatusBarNotification;
+
+import java.util.Arrays;
+
+/**
+ * Copies out of one notification what the Guardian needs, and no more than so many signs of it. An app
+ * can put anything in there, also something made to cause a fault. That must not count as a fault of
+ * the Guardian's own, or any app could put it to sleep. So it is noted as "not understood".
+ */
+final class NoticeReader {
+    /** The log keeps far less. What is behind the line that is kept may still give away a login code. */
+    private static final int LONGEST = 2000;
+    private static final int MOST_MESSAGES = 50;
+
+    private NoticeReader() {
+    }
+
+    /** Only for one of the owner's own profile. */
+    static Notice read(StatusBarNotification posted, boolean late) {
+        Notice notice = new Notice(posted.getPackageName(), posted.getKey(), posted.getPostTime());
+        notice.late = late;
+        try {
+            Notification inside = posted.getNotification();
+            readKind(notice, inside);
+            String pack = posted.getGroupKey();
+            notice.pack = pack == null ? "" : pack;
+            notice.summary = (inside.flags & Notification.FLAG_GROUP_SUMMARY) != 0;
+            notice.secret = inside.visibility == Notification.VISIBILITY_SECRET;
+            if (inside.extras != null) {
+                readWords(notice, inside.extras);
+            }
+        } catch (RuntimeException | StackOverflowError made) {
+            notice.notUnderstood = true;
+            notice.messages.clear();
+        }
+        return notice;
+    }
+
+    private static void readKind(Notice notice, Notification inside) {
+        notice.category = inside.category == null ? "" : inside.category;
+        switch (notice.category) {
+            case Notification.CATEGORY_CALL:
+                notice.kind = Notice.Kind.CALL;
+                break;
+            case Notification.CATEGORY_MISSED_CALL:
+                notice.kind = Notice.Kind.MISSED_CALL;
+                break;
+            case Notification.CATEGORY_ALARM:
+                notice.kind = Notice.Kind.ALARM;
+                break;
+            case Notification.CATEGORY_TRANSPORT:
+            case Notification.CATEGORY_PROGRESS:
+            case Notification.CATEGORY_SERVICE:
+            case Notification.CATEGORY_NAVIGATION:
+            case Notification.CATEGORY_STOPWATCH:
+            case Notification.CATEGORY_LOCATION_SHARING:
+                notice.lasting = true;
+                break;
+            default:
+                break;
+        }
+        notice.lasting |= (inside.flags
+                & (Notification.FLAG_ONGOING_EVENT | Notification.FLAG_FOREGROUND_SERVICE)) != 0;
+    }
+
+    private static void readWords(Notice notice, Bundle extras) {
+        String style = text(extras, Notification.EXTRA_TEMPLATE);
+        if (style.endsWith("$CallStyle") && notice.kind == Notice.Kind.OTHER) {
+            notice.kind = Notice.Kind.CALL;
+        }
+        notice.lasting |= style.endsWith("MediaStyle") || style.endsWith("MediaCustomViewStyle")
+                || extras.getInt(Notification.EXTRA_PROGRESS_MAX) > 0;
+        if (notice.kind != Notice.Kind.OTHER) {
+            return; // Its words are not kept, so they are not read either.
+        }
+        notice.title = text(extras, Notification.EXTRA_TITLE);
+        notice.text = text(extras, Notification.EXTRA_TEXT);
+        if (notice.text.trim().isEmpty()) {
+            notice.text = text(extras, Notification.EXTRA_BIG_TEXT);
+        }
+        if (notice.text.trim().isEmpty()) {
+            CharSequence[] lines = extras.getCharSequenceArray(Notification.EXTRA_TEXT_LINES);
+            notice.text = lines == null || lines.length == 0 ? "" : cut(lines[0]);
+        }
+        notice.chat = text(extras, Notification.EXTRA_CONVERSATION_TITLE);
+        notice.group = extras.getBoolean(Notification.EXTRA_IS_GROUP_CONVERSATION);
+        readMessages(notice, extras);
+    }
+
+    private static void readMessages(Notice notice, Bundle extras) {
+        Parcelable[] packed = extras.getParcelableArray(Notification.EXTRA_MESSAGES);
+        if (packed == null) {
+            return;
+        }
+        Person owner = extras.getParcelable(Notification.EXTRA_MESSAGING_PERSON);
+        Parcelable[] newest = Arrays.copyOfRange(packed,
+                Math.max(0, packed.length - MOST_MESSAGES), packed.length);
+        for (Notification.MessagingStyle.Message each
+                : Notification.MessagingStyle.Message.getMessagesFromBundleArray(newest)) {
+            Person sender = each.getSenderPerson();
+            notice.messages.add(new Notice.Message(sender == null ? "" : cut(sender.getName()),
+                    cut(each.getText()), each.getTimestamp(), isOwner(sender, owner)));
+        }
+    }
+
+    /**
+     * Android's rule: a message without a sender is the owner's. Otherwise only the key of the person
+     * counts and never the name, because anyone can call themselves what they like.
+     */
+    private static boolean isOwner(Person sender, Person owner) {
+        return sender == null || owner != null && owner.getKey() != null
+                && owner.getKey().equals(sender.getKey());
+    }
+
+    private static String text(Bundle extras, String name) {
+        return cut(extras.getCharSequence(name));
+    }
+
+    private static String cut(CharSequence words) {
+        if (words == null) {
+            return "";
+        }
+        return words.length() <= LONGEST ? words.toString() : words.subSequence(0, LONGEST).toString();
+    }
+}

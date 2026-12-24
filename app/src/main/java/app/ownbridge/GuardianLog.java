@@ -1,0 +1,315 @@
+// Copyright 2026 Benjamin Sanchez and the OwnBridge contributors.
+// SPDX-License-Identifier: Apache-2.0
+package app.ownbridge;
+
+import android.content.Context;
+import android.content.SharedPreferences;
+import android.service.notification.StatusBarNotification;
+
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.List;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Consumer;
+
+/**
+ * The way to the Guardian's {@link ShadowLog} for the rest of the app. Everything that touches the log
+ * is done here on one thread of its own, one thing after another. So Android's calls and the screen
+ * never wait for the store, and nothing is written while the store is being erased.
+ */
+final class GuardianLog {
+    /** More than this at once is counted and not looked at, so a flood cannot fill the memory. */
+    private static final int MOST_WAITING = 200;
+    /** Messages come in bunches, and the page is written once for the bunch. */
+    private static final long SAVE_AFTER_MS = 2_000;
+    /** A summary can come before what it sums up. */
+    private static final long SUMMARY_WAITS_MS = 3_000;
+    private static final long TIDY_EVERY_MS = 60 * 60 * 1000L;
+    private static final String SAVED = "guardian";
+    private static final String STARTED = "log.started";
+    private static final String ERASED_AT = "log.erased.at";
+
+    private static final ScheduledExecutorService WORK = Executors.newSingleThreadScheduledExecutor();
+    private static final AtomicInteger WAITING = new AtomicInteger();
+    private static final AtomicInteger TURNED_AWAY = new AtomicInteger();
+
+    // Only the thread above touches these.
+    private static NoticeSorter sorter = new NoticeSorter();
+    private static ShadowLog log;
+    private static Records store;
+    private static long tidiedAt;
+    private static boolean saveIsPlanned;
+    /** What went wrong with the store the last time, or empty. */
+    private static String trouble = "";
+
+    /** What the page shows. */
+    static final class Look {
+        List<LogEntry> entries = Collections.emptyList();
+        List<String> leftOutApps = Collections.emptyList();
+        boolean choicesAreKnown = true;
+        int over;
+        int damagedPages;
+        String trouble = "";
+    }
+
+    /** Work on the log that the store can refuse. */
+    private interface Work {
+        void on(ShadowLog log) throws StoreException;
+    }
+
+    /** Work on the store itself. */
+    interface StoreWork {
+        void run() throws StoreException;
+    }
+
+    private GuardianLog() {
+    }
+
+    // ---- What the listener tells ----------------------------------------------------------
+
+    /** Only for notifications of the owner's own profile. */
+    static void posted(GuardianListener listener, StatusBarNotification posted) {
+        if (WAITING.get() >= MOST_WAITING) {
+            TURNED_AWAY.incrementAndGet();
+            return;
+        }
+        Notice notice = NoticeReader.read(posted, false);
+        WAITING.incrementAndGet();
+        WORK.execute(() -> {
+            WAITING.decrementAndGet();
+            listener.carefully(() -> handle(listener, notice));
+        });
+    }
+
+    static void removed(GuardianListener listener, String key) {
+        WORK.execute(() -> listener.carefully(() -> sorter.gone(key)));
+    }
+
+    /** The Guardian woke. What is showing already was not seen by it, so it is logged as late. */
+    static void woke(GuardianListener listener) {
+        WORK.execute(() -> listener.carefully(() -> {
+            StatusBarNotification[] showing;
+            try {
+                showing = listener.getActiveNotifications();
+            } catch (RuntimeException noAnswer) { // Too much for one answer, or it was let go again.
+                return;
+            }
+            if (showing == null) {
+                return;
+            }
+            Arrays.sort(showing, Comparator.comparingLong(StatusBarNotification::getPostTime));
+            for (StatusBarNotification each : showing) {
+                if (listener.isForTheOwner(each)) {
+                    handle(listener, NoticeReader.read(each, true));
+                }
+            }
+        }));
+    }
+
+    private static void handle(GuardianListener listener, Notice notice) {
+        if (notice.summary) {
+            WAITING.incrementAndGet();
+            WORK.schedule(() -> {
+                WAITING.decrementAndGet();
+                listener.carefully(() -> log(listener, notice));
+            }, SUMMARY_WAITS_MS, TimeUnit.MILLISECONDS);
+        } else {
+            log(listener, notice);
+        }
+    }
+
+    private static void log(Context context, Notice notice) {
+        long now = System.currentTimeMillis();
+        with(context, log -> {
+            log.countOver(TURNED_AWAY.getAndSet(0));
+            long erasedAt = erasedAt(context, now);
+            for (LogEntry each : sorter.sort(notice, log.choicesAreKnown(), now)) {
+                if (each.sent > erasedAt && log.mayLog(each.app, each.sent)) {
+                    log.add(each);
+                }
+            }
+            if (log.hasUnsaved()) {
+                planSave(context.getApplicationContext());
+            }
+        });
+        tidyNow(context);
+    }
+
+    private static void planSave(Context app) {
+        if (saveIsPlanned) {
+            return;
+        }
+        saveIsPlanned = true;
+        WORK.schedule(() -> {
+            saveIsPlanned = false;
+            withCare(app, ShadowLog::save);
+        }, SAVE_AFTER_MS, TimeUnit.MILLISECONDS);
+    }
+
+    // ---- What the owner does --------------------------------------------------------------
+
+    /** Reads the log and hands it over, on the log's own thread. */
+    static void look(Context context, Consumer<Look> shown) {
+        Context app = context.getApplicationContext();
+        WORK.execute(() -> {
+            Look look = new Look();
+            tidyNow(app);
+            if (wasStarted(app)) {
+                withCare(app, log -> {
+                    look.entries = log.newestFirst(System.currentTimeMillis());
+                    look.leftOutApps = log.leftOutApps();
+                    look.choicesAreKnown = log.choicesAreKnown();
+                    look.over = log.over();
+                    look.damagedPages = log.damagedPages();
+                });
+            }
+            look.trouble = trouble;
+            shown.accept(look);
+        });
+    }
+
+    /**
+     * Leaves an app out of the log from now on, or takes it in again. {@code done} gets what went
+     * wrong, or an empty text.
+     */
+    static void leaveOut(Context context, String app, boolean out, boolean eraseToo,
+            Consumer<String> done) {
+        change(context, log -> {
+            log.leaveOut(app, out, System.currentTimeMillis());
+            if (eraseToo) {
+                log.eraseApp(app);
+            }
+        }, done);
+    }
+
+    static void startChoicesAgain(Context context, Consumer<String> done) {
+        change(context, ShadowLog::startChoicesAgain, done);
+    }
+
+    static void erase(Context context, Consumer<String> done) {
+        change(context, log -> {
+            rememberErased(context);
+            log.erase();
+        }, done);
+    }
+
+    private static void change(Context context, Work work, Consumer<String> done) {
+        Context app = context.getApplicationContext();
+        WORK.execute(() -> {
+            withCare(app, work);
+            done.accept(trouble);
+        });
+    }
+
+    /**
+     * Erases the store that the log is in, while nothing is written to it. What is still showing on
+     * the phone does not come back into the log. Waits until it is done, so not for the main thread.
+     */
+    static void whileStill(Context context, StoreWork erasing) throws StoreException {
+        Context app = context.getApplicationContext();
+        try {
+            WORK.submit(() -> {
+                log = null;
+                store = null;
+                rememberErased(app);
+                erasing.run();
+                return null;
+            }).get();
+        } catch (ExecutionException failed) {
+            if (failed.getCause() instanceof StoreException) {
+                throw (StoreException) failed.getCause();
+            }
+            throw new StoreException("Cannot erase", failed.getCause());
+        } catch (InterruptedException stopped) {
+            Thread.currentThread().interrupt();
+            throw new StoreException("Erasing was interrupted", stopped);
+        }
+    }
+
+    /** Removes what is too old, once an hour at most. Also when the Guardian no longer listens. */
+    static void tidy(Context context) {
+        Context app = context.getApplicationContext();
+        WORK.execute(() -> tidyNow(app));
+    }
+
+    // ---- On the log's own thread ----------------------------------------------------------
+
+    private static void tidyNow(Context context) {
+        long now = System.currentTimeMillis();
+        if (wasStarted(context) && Math.abs(now - tidiedAt) >= TIDY_EVERY_MS) {
+            tidiedAt = now;
+            withCare(context, log -> log.tidy(now));
+        }
+    }
+
+    /**
+     * Does something with the log. A store that refuses is remembered for the page to tell, and is no
+     * fault of the Guardian's: a full phone must not put it to sleep.
+     */
+    private static void with(Context context, Work work) {
+        try {
+            // Asked for anew each time, because after erasing there is another store.
+            Records now = LockedStorage.working(context).records();
+            if (log == null || store != now) {
+                log = new ShadowLog(now);
+                store = now;
+                saved(context).edit().putBoolean(STARTED, true).apply();
+            }
+            work.on(log);
+            trouble = "";
+        } catch (StoreException refused) {
+            trouble = refused.getMessage();
+        }
+    }
+
+    /**
+     * The same for what no notification asked for, so that the listener does not see to its faults. The
+     * page then says that something went wrong, and does not wait for ever.
+     */
+    private static void withCare(Context context, Work work) {
+        try {
+            with(context, work);
+        } catch (RuntimeException fault) {
+            trouble = fault.getClass().getSimpleName();
+        }
+    }
+
+    /** Whether there ever was a log. Looking for one would otherwise make the store and its key. */
+    private static boolean wasStarted(Context context) {
+        return saved(context).getBoolean(STARTED, false);
+    }
+
+    private static void rememberErased(Context context) {
+        saved(context).edit().putLong(ERASED_AT, System.currentTimeMillis()).apply();
+    }
+
+    /** Nothing sent before this goes into the log. A time that is still to come is from a wrong clock. */
+    private static long erasedAt(Context context, long now) {
+        long at = saved(context).getLong(ERASED_AT, 0);
+        return at <= now ? at : 0;
+    }
+
+    private static SharedPreferences saved(Context context) {
+        return context.getSharedPreferences(SAVED, Context.MODE_PRIVATE);
+    }
+
+    /** For tests: waits until everything that was asked before is done, and saves. */
+    static List<LogEntry> settled(Context context) throws InterruptedException {
+        List<LogEntry> entries = new ArrayList<>();
+        try {
+            WORK.submit(() -> with(context, log -> {
+                log.save();
+                entries.addAll(log.newestFirst(System.currentTimeMillis()));
+            })).get();
+        } catch (ExecutionException failed) {
+            throw new IllegalStateException(failed.getCause());
+        }
+        return entries;
+    }
+}

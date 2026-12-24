@@ -8,9 +8,8 @@ import android.content.Context;
  * The way in to locked storage. One working store and one private store for the whole app, so
  * every screen and service sees the same open keys and the same timer.
  *
- * Stage 2 and later put their things here: login codes and passwords in the private store,
- * what the Guard has sorted in the working store. Build 4 only makes the places, and nothing
- * else in OwnBridge uses them yet.
+ * The Guardian's log is in the working store (see {@link GuardianLog}). Later the owner's own things,
+ * such as passwords, go in the private store, which is still empty.
  */
 final class LockedStorage {
     private static WorkingStore working;

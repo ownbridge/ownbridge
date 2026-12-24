@@ -18,8 +18,8 @@ import java.util.concurrent.Executors;
  * The Guardian as the rest of the app sees it: is it listening, and wake it if it is not. There is one
  * for the whole app, because Android connects one {@link GuardianListener}.
  *
- * <p>For now it only counts. It keeps nothing but whether it ever had access, so the page can tell
- * "switched off" from "not set up".
+ * <p>It counts, and keeps whether it ever had access, so the page can tell "switched off" from "not
+ * set up". What it logs is in {@link GuardianLog}.
  */
 final class Guardian {
     private static final GuardianState STATE = new GuardianState();
@@ -66,6 +66,7 @@ final class Guardian {
      * still answers, and asks Android to connect it if it is not there.
      */
     static void check(Context context) {
+        GuardianLog.tidy(context); // Also without access: what is in the log still gets too old.
         if (!hasAccess(context)) {
             return;
         }
