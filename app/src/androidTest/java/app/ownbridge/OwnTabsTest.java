@@ -6,11 +6,16 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
+import android.accessibilityservice.AccessibilityService;
 import android.app.UiAutomation;
+import android.appwidget.AppWidgetManager;
+import android.appwidget.AppWidgetProviderInfo;
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.content.res.Configuration;
 import android.os.Bundle;
 import android.os.SystemClock;
 import android.view.InputDevice;
@@ -246,6 +251,138 @@ public class OwnTabsTest {
         }
     }
 
+    // ---- Holding a tab, and the button in its drawer ----------------------------------------
+
+    @Test
+    public void holdingATabAndLettingGoOffersToChangeOrRemoveIt() {
+        try (ActivityScenario<HomeActivity> home = ActivityScenario.launch(HomeActivity.class)) {
+            ready(home);
+            hold(home, R.id.tab_music);
+            click("Name and icon");
+            type("Radio");
+            click("Save");
+            Waits.until(home, "the new name is not on the bar", activity ->
+                    tabCalled(activity, "Radio") != null);
+            ready(home);
+            hold(home, R.id.tab_health);
+            click("Remove tab");
+            click("Remove");
+            Waits.until(home, "the tab is still there", activity ->
+                    activity.findViewById(R.id.tab_health) == null);
+            home.onActivity(activity -> assertEquals("holding opened the drawer", View.GONE,
+                    activity.findViewById(R.id.drawer).getVisibility()));
+        }
+    }
+
+    @Test
+    public void theButtonInTheDrawerChangesTheTabThatIsOpen() {
+        widgets.edit().putString("history.MUSIC", "at=0\nStart\t901,MUSIC,160").commit();
+        try (ActivityScenario<HomeActivity> home = ActivityScenario.launch(HomeActivity.class)) {
+            ready(home);
+            home.onActivity(activity -> {
+                activity.findViewById(R.id.tab_guardian).performClick();
+                assertEquals("a fixed tab can be edited", View.GONE,
+                        activity.findViewById(R.id.edit_tab).getVisibility());
+                activity.findViewById(R.id.drawer_close).performClick();
+                activity.findViewById(R.id.tab_music).performClick();
+            });
+            click("Edit");
+            type("Radio");
+            click("Save");
+            Waits.until(home, "the open drawer has the old name", activity -> "Radio".contentEquals(
+                    ((TextView) activity.findViewById(R.id.drawer_title)).getText()));
+            home.onActivity(activity -> assertEquals(1, shownWidgets(activity)));
+            click("Edit");
+            click("Remove tab");
+            click("Remove");
+            Waits.until(home, "the drawer of a removed tab stays open", activity ->
+                    activity.findViewById(R.id.drawer).getVisibility() == View.GONE
+                            && activity.findViewById(R.id.tab_music) == null);
+            assertTrue("its widgets stay saved", widgets.contains("history.MUSIC"));
+        }
+    }
+
+    // ---- Day or night starts while the owner is busy (small fix 42) --------------------------
+
+    @Test
+    public void aHalfTypedNameSurvivesTheStartOfTheNight() {
+        nightIs(false);
+        try (ActivityScenario<HomeActivity> home = ActivityScenario.launch(HomeActivity.class)) {
+            ready(home);
+            HomeActivity first = itself(home);
+            hold(home, R.id.tab_music);
+            click("Name and icon");
+            type("Radio");
+            nightIs(true);
+            home.onActivity(HomeActivity::followTheTime);
+            SystemClock.sleep(2500); // It looks again every second.
+            assertSame("the screen was started anew", first, itself(home));
+            find(node -> node.isEditable() && says(node, "Radio"::equals), "the typed name");
+            click("Save");
+            Waits.until(home, "the night never came", activity -> activity != first && isDark(activity));
+            Waits.until(home, "the name is lost", activity -> tabCalled(activity, "Radio") != null);
+        }
+    }
+
+    @Test
+    public void anOpenDrawerStaysOpenWhenTheNightStarts() {
+        nightIs(false);
+        try (ActivityScenario<HomeActivity> home = ActivityScenario.launch(HomeActivity.class)) {
+            ready(home);
+            HomeActivity first = itself(home);
+            home.onActivity(activity -> activity.findViewById(R.id.tab_music).performClick());
+            nightIs(true);
+            home.onActivity(HomeActivity::followTheTime);
+            SystemClock.sleep(2500);
+            assertSame("the screen was started anew", first, itself(home));
+            home.onActivity(activity -> activity.findViewById(R.id.drawer_close).performClick());
+            Waits.until(home, "the night never came", activity -> activity != first && isDark(activity));
+        }
+    }
+
+    /** Android's own question is on the screen, and the answer must find the same home screen. */
+    @Test
+    public void aWidgetBeingAddedHoldsBackTheNight() {
+        nightIs(false);
+        AppWidgetProviderInfo any = AppWidgetManager.getInstance(context).getInstalledProviders().get(0);
+        try (ActivityScenario<HomeActivity> home = ActivityScenario.launch(HomeActivity.class)) {
+            ready(home);
+            HomeActivity first = itself(home);
+            Waits.until(home, "it is never free", HomeActivity::canStartAnew);
+            home.onActivity(activity -> {
+                activity.widgetDesk().add(any, "MUSIC");
+                assertTrue("the add is not seen", activity.widgetDesk().isBusy());
+                assertFalse("the add would be lost", activity.canStartAnew());
+            });
+            Waits.until(home, "Android asked nothing", activity -> !activity.hasWindowFocus());
+            nightIs(true);
+            InstrumentationRegistry.getInstrumentation().getUiAutomation()
+                    .performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK);
+            Waits.until(home, "the night never came", activity -> activity != first && isDark(activity));
+            home.onActivity(activity -> assertFalse(activity.widgetDesk().isBusy()));
+        }
+    }
+
+    /** Sets the times of "By time of day" so that it is now an hour into the night, or into the day. */
+    private void nightIs(boolean on) {
+        int now = LookStore.minuteOfDayNow();
+        int past = Math.floorMod(now - 60, DayNight.MINUTES_IN_DAY);
+        int later = Math.floorMod(now + 600, DayNight.MINUTES_IN_DAY);
+        look.edit().putInt("theme", LookStore.BY_TIME).putInt("nightStarts", on ? past : later)
+                .putInt("dayStarts", on ? later : past).commit();
+    }
+
+    private static boolean isDark(HomeActivity activity) {
+        return (activity.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK)
+                == Configuration.UI_MODE_NIGHT_YES;
+    }
+
+    private static HomeActivity itself(ActivityScenario<HomeActivity> home) {
+        HomeActivity[] itself = new HomeActivity[1];
+        home.onActivity(activity -> itself[0] = activity);
+        return itself[0];
+    }
+
     // ---- What there is -------------------------------------------------------------------
 
     private String onTheBar() {
@@ -370,6 +507,17 @@ public class OwnTabsTest {
             return shown.getVisibility() == View.VISIBLE && name.contentEquals(shown.getText());
         });
         send(down, MotionEvent.ACTION_UP, to[0], to[1]);
+    }
+
+    /** Holds a tab until its name shows, and lets go on the spot. */
+    private static void hold(ActivityScenario<HomeActivity> home, int tab) {
+        float[] at = new float[2];
+        home.onActivity(activity -> middle(activity.findViewById(tab), at));
+        long down = SystemClock.uptimeMillis();
+        send(down, MotionEvent.ACTION_DOWN, at[0], at[1]);
+        Waits.until(home, "the tab was not lifted", activity ->
+                activity.findViewById(R.id.bar_name).getVisibility() == View.VISIBLE);
+        send(down, MotionEvent.ACTION_UP, at[0], at[1]);
     }
 
     private static void middle(View view, float[] middle) {

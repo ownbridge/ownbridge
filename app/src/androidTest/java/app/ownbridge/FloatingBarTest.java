@@ -160,21 +160,26 @@ public class FloatingBarTest {
                         activity.findViewById(R.id.drawer).getVisibility());
                 assertEquals(View.INVISIBLE, activity.findViewById(R.id.bar_name).getVisibility());
             });
+            SystemClock.sleep(500);
+            home.onActivity(activity -> assertTrue("a slide opened the menu", activity.hasWindowFocus()));
         }
     }
 
     @Test
-    public void holdingASymbolWithoutMovingChangesNothing() {
+    public void holdingAFixedTabWithoutMovingChangesNothing() {
         try (ActivityScenario<HomeActivity> home = ActivityScenario.launch(HomeActivity.class)) {
             ready(home);
-            float[] music = middleOf(home, R.id.tab_music);
+            float[] guardian = middleOf(home, R.id.tab_guardian);
             long down = SystemClock.uptimeMillis();
-            send(down, MotionEvent.ACTION_DOWN, music[0], music[1]);
+            send(down, MotionEvent.ACTION_DOWN, guardian[0], guardian[1]);
             SystemClock.sleep(ViewConfiguration.getLongPressTimeout() + 300);
-            send(down, MotionEvent.ACTION_UP, music[0], music[1]);
+            send(down, MotionEvent.ACTION_UP, guardian[0], guardian[1]);
             InstrumentationRegistry.getInstrumentation().waitForIdleSync();
-            home.onActivity(activity -> assertEquals(View.GONE,
-                    activity.findViewById(R.id.drawer).getVisibility()));
+            SystemClock.sleep(500); // Long enough for a menu to take the focus.
+            home.onActivity(activity -> {
+                assertEquals(View.GONE, activity.findViewById(R.id.drawer).getVisibility());
+                assertTrue("a menu opened", activity.hasWindowFocus());
+            });
             assertEquals("", look.barOrder());
         }
     }
@@ -413,6 +418,51 @@ public class FloatingBarTest {
                 activity.findViewById(R.id.undo_widget).performClick();
                 assertEquals("902,901", ids(activity));
             });
+        }
+    }
+
+    /** Small fixes 41 and 43. How fast it may go is worked out in EdgeScrollTest for any screen. */
+    @Test
+    public void aWidgetHeldAtTheEdgeOfATallDrawerScrollsIt() {
+        StringBuilder many = new StringBuilder("at=0\nStart\t901,MUSIC,300");
+        for (int id = 902; id <= 908; id++) {
+            many.append(";").append(id).append(",MUSIC,300");
+        }
+        context.getSharedPreferences("widgets", Context.MODE_PRIVATE).edit()
+                .putString("history.MUSIC", many.toString()).commit();
+        try (ActivityScenario<HomeActivity> home = ActivityScenario.launch(HomeActivity.class)) {
+            ready(home);
+            home.onActivity(activity -> activity.findViewById(R.id.tab_music).performClick());
+            Waits.settled(home, activity -> activity.findViewById(R.id.drawer).getTranslationY() + "");
+            float[] from = widgetAt(home, 0);
+            float[] edge = new float[1];
+            int[] toScroll = new int[1];
+            home.onActivity(activity -> {
+                View list = (View) activity.findViewById(R.id.drawer_widgets).getParent();
+                int[] at = new int[2];
+                list.getLocationOnScreen(at);
+                edge[0] = at[1] + list.getHeight() - 4;
+                toScroll[0] = activity.findViewById(R.id.drawer_widgets).getHeight() - list.getHeight();
+            });
+            assertTrue("nothing to scroll", toScroll[0] > 0);
+            long down = SystemClock.uptimeMillis();
+            send(down, MotionEvent.ACTION_DOWN, from[0], from[1]);
+            Waits.until(home, "the widget was not lifted", activity -> ((LongPressFrame)
+                    ((ViewGroup) activity.findViewById(R.id.drawer_widgets)).getChildAt(0)).isHeld());
+            long began = SystemClock.uptimeMillis();
+            for (int step = 1; step <= 12; step++) {
+                SystemClock.sleep(STEP_MS);
+                send(down, MotionEvent.ACTION_MOVE, from[0], from[1] + (edge[0] - from[1]) * step / 12);
+            }
+            // The finger now stays where it is.
+            Waits.until(home, "it did not scroll to the end", activity ->
+                    !((View) activity.findViewById(R.id.drawer_widgets).getParent()).canScrollVertically(1));
+            float seconds = (SystemClock.uptimeMillis() - began) / 1000f;
+            float dp = context.getResources().getDisplayMetrics().density;
+            assertTrue("too fast: " + toScroll[0] + " px in " + seconds + " s",
+                    toScroll[0] <= ColumnDrag.FASTEST_DP * dp * seconds * 1.1f);
+            send(down, MotionEvent.ACTION_UP, from[0], edge[0]);
+            Waits.until(home, "it was not put down at the end", activity -> ids(activity).endsWith(",901"));
         }
     }
 

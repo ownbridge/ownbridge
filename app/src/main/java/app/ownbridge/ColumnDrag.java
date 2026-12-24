@@ -4,6 +4,7 @@ package app.ownbridge;
 
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.animation.AnimationUtils;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 
@@ -44,8 +45,8 @@ final class ColumnDrag implements LongPressFrame.Drag {
     private static final int LIFT_DP = 24;
     /** How far in from the list's edge the scrolling starts. */
     private static final int EDGE_DP = 72;
-    /** The most the list scrolls in one frame, at the edge. About 700 dp a second at 60 frames. */
-    private static final int FASTEST_DP = 12;
+    /** The most the list scrolls in a second, at the edge. */
+    static final int FASTEST_DP = 720;
 
     private final View child;
     private final ViewGroup column;
@@ -65,6 +66,7 @@ final class ColumnDrag implements LongPressFrame.Drag {
     /** How far the list has scrolled since the carry began. The child scrolls with it. */
     private int scrolledBy;
     private boolean scrolling;
+    private final EdgeScroll pace = new EdgeScroll();
     private final Runnable scrollStep = this::scrollStep;
     /** Parents that were made to stop cutting off their children while the child is carried. */
     private final List<ViewGroup> unclipped = new ArrayList<>();
@@ -130,17 +132,18 @@ final class ColumnDrag implements LongPressFrame.Drag {
 
     /** Starts the scrolling if the finger is near an edge of the list. It carries on by itself. */
     private void nudgeScroll() {
-        if (scroll != null && !scrolling && !overBin && edgeStep() != 0) {
+        if (scroll != null && !scrolling && !overBin && edgeSpeed() != 0) {
             scrolling = true;
+            pace.start(AnimationUtils.currentAnimationTimeMillis());
             child.postOnAnimation(scrollStep);
         }
     }
 
-    private int edgeStep() {
+    private float edgeSpeed() {
         float density = child.getResources().getDisplayMetrics().density;
         int[] at = new int[2];
         scroll.getLocationOnScreen(at);
-        return EdgeScroll.step(fingerY, at[1], at[1] + scroll.getHeight(), EDGE_DP * density,
+        return EdgeScroll.speed(fingerY, at[1], at[1] + scroll.getHeight(), EDGE_DP * density,
                 FASTEST_DP * density);
     }
 
@@ -150,14 +153,15 @@ final class ColumnDrag implements LongPressFrame.Drag {
         if (!started || overBin) {
             return;
         }
-        int step = edgeStep();
-        if (step == 0) {
+        float speed = edgeSpeed();
+        if (speed == 0) {
             return;
         }
+        int step = pace.pixels(speed, AnimationUtils.currentAnimationTimeMillis());
         int before = scroll.getScrollY();
         scroll.scrollBy(0, step);
         int scrolledNow = scroll.getScrollY() - before;
-        if (scrolledNow == 0) {
+        if (step != 0 && scrolledNow == 0) {
             return; // At the end of the list. A move of the finger starts it again if it can.
         }
         scrolledBy += scrolledNow;

@@ -21,8 +21,8 @@ import java.util.List;
 import java.util.function.BiConsumer;
 
 /**
- * The questions with which the owner adds, changes, removes and brings back tabs, from the menu of
- * the floating bar. What may be done is up to {@link TabBook}.
+ * The questions with which the owner adds, changes, removes and brings back tabs: from the menu of
+ * the floating bar, by holding a tab, or from its drawer. What may be done is up to {@link TabBook}.
  */
 final class TabEditor {
     private static final int ICONS_IN_A_ROW = 5;
@@ -153,6 +153,39 @@ final class TabEditor {
         }
         ChoiceDialog.show(home, home.getString(R.string.which_tab), labels, enabled, icons,
                 Drawer.LINE_DP, which -> askChange(own.get(which)));
+    }
+
+    /** What the owner can do with the tab that was held. */
+    void askAbout(String id) {
+        TabBook.Own tab = own(id);
+        if (tab == null) {
+            return;
+        }
+        String[] labels = {home.getString(R.string.tab_name_and_icon), home.getString(R.string.remove_tab)};
+        ChoiceDialog.show(home, tabs.nameOf(tab), labels, new boolean[] {true, true}, which -> {
+            if (which == 0) {
+                askChange(tab);
+            } else {
+                askRemove(tab);
+            }
+        });
+    }
+
+    /** Asks for another name and icon, or to remove the tab. */
+    void askChange(String id) {
+        TabBook.Own tab = own(id);
+        if (tab != null) {
+            askChange(tab);
+        }
+    }
+
+    private TabBook.Own own(String id) {
+        for (TabBook.Own each : tabs.book().own()) {
+            if (each.id.equals(id)) {
+                return each;
+            }
+        }
+        return null;
     }
 
     private void askChange(TabBook.Own tab) {

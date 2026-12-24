@@ -75,6 +75,11 @@ final class WidgetAdder {
         }
     }
 
+    /** Whether Android or the widget is still asking the owner something. */
+    boolean isAdding() {
+        return pendingInfo != null;
+    }
+
     /** Passes on the answers to Android's questions. True if the answer was ours. */
     boolean onActivityResult(int request, int result) {
         if (request != BIND_REQUEST && request != CONFIGURE_REQUEST) {

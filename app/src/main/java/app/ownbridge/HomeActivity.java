@@ -10,7 +10,9 @@ import android.graphics.Insets;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
 import android.view.HapticFeedbackConstants;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowInsets;
@@ -20,6 +22,8 @@ import android.widget.Toast;
 /** The home screen: the wallpaper, the bottom bar, and the panel of apps above it. */
 public class HomeActivity extends LookedActivity {
     private static final long LAYOUT_WORKS_MS = 2000;
+    /** How long to wait when the look must change but the owner is busy, before looking again. */
+    private static final long LOOK_AGAIN_MS = 1000;
 
     private final Handler main = new Handler(Looper.getMainLooper());
 
@@ -41,8 +45,13 @@ public class HomeActivity extends LookedActivity {
     private boolean drawnWithApps;
     /** The look this screen was drawn in: dark, light or follow the phone (never "by time of day"). */
     private int shownTheme;
-    /** Redraws the screen when the time of day changes the look. */
-    private final Runnable lookChanged = this::recreate;
+    /** The owner's choice of look and its times, as this screen last saw them. */
+    private String shownChoice;
+    /** Redraws the screen when the time of day changes the look, once the owner is not busy. */
+    private final Runnable lookChanged = this::followTheTime;
+    private boolean resumed;
+    private boolean fingerDown;
+    private long lastTouch;
 
     /** Puts a loaded layout in place first, because even the colours of this screen are part of it. */
     @Override
@@ -61,6 +70,7 @@ public class HomeActivity extends LookedActivity {
 
         look = new LookStore(this);
         shownTheme = look.lookNow();
+        shownChoice = lookChoice();
         showVersion();
         apps = new InstalledApps(this, appList, () -> carry != null && carry.isTouching(),
                 this::appsLoaded);
@@ -138,11 +148,13 @@ public class HomeActivity extends LookedActivity {
             recreate(); // A layout was loaded or undone in settings. It is put in place on the way up.
             return;
         }
-        if (look.lookNow() != shownTheme) {
-            recreate(); // Dark or light was changed in settings, or the time of day changed it.
+        if (look.lookNow() != shownTheme && !lookChoice().equals(shownChoice) && !desk.isBusy()) {
+            recreate(); // Dark or light was changed in settings.
             return;
         }
-        scheduleLookChange();
+        shownChoice = lookChoice();
+        resumed = true;
+        followTheTime();
         Guardian.check(this);
         if (drawnWithApps) {
             settleLayout(); // Only does something if the phone was too full to save that it is done.
@@ -155,6 +167,53 @@ public class HomeActivity extends LookedActivity {
         RoleManager roles = getSystemService(RoleManager.class);
         findViewById(R.id.make_default).setVisibility(
                 roles.isRoleHeld(RoleManager.ROLE_HOME) ? View.GONE : View.VISIBLE);
+    }
+
+    private String lookChoice() {
+        return look.theme() + "," + look.dayStarts() + "," + look.nightStarts();
+    }
+
+    /**
+     * Redraws the screen if day or night has started since it was drawn. That starts the screen anew,
+     * and whatever is open or half done is lost. So while the owner is busy it waits.
+     */
+    void followTheTime() {
+        main.removeCallbacks(lookChanged);
+        if (look.lookNow() == shownTheme) {
+            scheduleLookChange();
+        } else if (canStartAnew()) {
+            recreate();
+        } else {
+            main.postDelayed(lookChanged, LOOK_AGAIN_MS);
+        }
+    }
+
+    /**
+     * True when nothing is open, held or half done. A question or menu over the screen has the focus,
+     * so without it something is open. A touch counts a little longer than it lasts, because what was
+     * carried is put down just after it.
+     */
+    boolean canStartAnew() {
+        return hasWindowFocus() && !fingerDown
+                && SystemClock.uptimeMillis() - lastTouch >= LOOK_AGAIN_MS
+                && !drawers.isOpen() && !panel.isOpen() && !desk.isBusy();
+    }
+
+    @Override
+    public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (hasFocus && resumed && look.lookNow() != shownTheme) {
+            followTheTime();
+        }
+    }
+
+    /** Only notes that a finger is there. */
+    @Override
+    public boolean dispatchTouchEvent(MotionEvent event) {
+        int action = event.getActionMasked();
+        fingerDown = action != MotionEvent.ACTION_UP && action != MotionEvent.ACTION_CANCEL;
+        lastTouch = SystemClock.uptimeMillis();
+        return super.dispatchTouchEvent(event);
     }
 
     /** With "By time of day" chosen, redraws at the minute day or night starts, if the screen is still on. */
@@ -174,6 +233,7 @@ public class HomeActivity extends LookedActivity {
 
     @Override
     protected void onPause() {
+        resumed = false;
         main.removeCallbacks(lookChanged);
         super.onPause();
     }
