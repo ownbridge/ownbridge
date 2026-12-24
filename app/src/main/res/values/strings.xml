@@ -247,6 +247,25 @@
     <string name="icon_ideas">Ideas</string>
     <string name="icon_repairs">Repairs</string>
     <string name="icon_food">Food</string>
+    <!-- The layout file. -->
+    <string name="layout_file">Layout file</string>
+    <string name="layout_file_summary">Save your layout and settings to a file.</string>
+    <string name="layout_file_intro">In the file: your look and tab bar settings, your own tabs, pinned and hidden apps, the bottom bar, names you gave to apps, and where your widgets and desktop icons are.\n\nNot in the file: the apps you use most, undo histories, a tab you removed, what your widgets show or how you set them up, and anything in locked storage.</string>
+    <string name="section_layout_save">Save</string>
+    <string name="layout_save">Save to a file</string>
+    <string name="layout_save_summary">On this phone or in your cloud storage. You choose where.</string>
+    <string name="layout_file_warning">The file is not encrypted. Whoever can open it can see the apps in it, also hidden ones, work apps and some you no longer have, and the names of your tabs.</string>
+    <string name="section_layout_load">Load</string>
+    <string name="layout_load">Load from a file</string>
+    <string name="layout_load_summary">Comes in the next version. A file you save now will work then.</string>
+    <string name="layout_saving">Saving…</string>
+    <string name="layout_saved">Saved and checked.</string>
+    <string name="layout_saved_unchecked">Written, but it could not be checked. A cloud drive may still be busy. To be sure, save one on this phone too.</string>
+    <string name="layout_saved_differs">Written, but what was read back is not the same, so the file may not be whole. Do not count on it. Try again, or choose another place.</string>
+    <string name="layout_save_no_answer">That place has not answered for a minute, so the file may not be whole. Try again, or choose another place.</string>
+    <string name="layout_saved_holds">Widgets: %1$d. Desktop icons: %2$d. Pinned apps: %3$d. Your own tabs: %4$d.</string>
+    <string name="layout_saved_left_out">Could not be saved, mostly because the app is no longer on this phone: %1$d.</string>
+    <string name="layout_save_failed">Not saved. Try again, or choose another place. If a file was made there, do not use it.</string>
     <!-- The status of OwnBridge's own services, above the pinned apps. -->
     <string name="spare_place">Spare</string>
     <string name="not_set_up">Not set up</string>

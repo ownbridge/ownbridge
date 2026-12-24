@@ -45,20 +45,21 @@ final class AppNames {
         return own == null ? original : own;
     }
 
+    /** Every name the owner gave, by app key. */
+    Map<String, String> all() {
+        return new LinkedHashMap<>(names);
+    }
+
     boolean has(String key) {
         return names.containsKey(key);
     }
 
     /**
-     * Gives the app this name. Tabs and line breaks become spaces, the ends are trimmed and the
-     * name is cut to {@link #MAX_LENGTH}. A name that is then empty takes the entry away, so the
+     * Gives the app this name, as one line and cut to {@link #MAX_LENGTH}. A name that is then empty takes the entry away, so the
      * app shows the name it came with again.
      */
     void set(String key, String name) {
-        String clean = name.replaceAll("[\\t\\r\\n]+", " ").trim();
-        if (clean.length() > MAX_LENGTH) {
-            clean = clean.substring(0, MAX_LENGTH).trim();
-        }
+        String clean = OneLine.of(name, MAX_LENGTH); // Never cuts an emoji in half.
         if (clean.isEmpty()) {
             names.remove(key);
         } else {

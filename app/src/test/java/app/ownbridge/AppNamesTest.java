@@ -4,6 +4,7 @@ package app.ownbridge;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
 
@@ -56,5 +57,19 @@ public class AppNamesTest {
     public void junkLinesAreSkipped() {
         AppNames names = AppNames.parse("\nno tab here\n\tno key\na/b#0\tFine");
         assertEquals("a/b#0\tFine", names.format());
+    }
+
+    /** Half an emoji in Android's settings file makes the whole file unreadable. */
+    @Test
+    public void aLongNameIsNotCutThroughAnEmoji() {
+        AppNames names = AppNames.parse("");
+        StringBuilder fish = new StringBuilder("a");
+        for (int i = 0; i < 60; i++) {
+            fish.append("\uD83D\uDC1F");
+        }
+        names.set("key", fish.toString());
+        String kept = names.get("key", "");
+        assertEquals(AppNames.MAX_LENGTH, kept.codePointCount(0, kept.length()));
+        assertTrue(kept.codePoints().noneMatch(each -> each >= 0xD800 && each <= 0xDFFF));
     }
 }

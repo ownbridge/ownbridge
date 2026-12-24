@@ -112,26 +112,9 @@ final class TabBook {
         return true;
     }
 
-    /**
-     * A name as it can be saved: one line, not too long, and without the characters that Android's
-     * settings file cannot hold. One of those would make the whole file unreadable.
-     */
+    /** A name as it can be saved. */
     static String cleanName(String typed) {
-        StringBuilder clean = new StringBuilder();
-        typed.codePoints().forEach(each -> {
-            boolean half = each >= 0xD800 && each <= 0xDFFF;
-            boolean none = (each & 0xFFFE) == 0xFFFE;
-            if (Character.isWhitespace(each) || Character.isISOControl(each)) {
-                clean.append(' ');
-            } else if (!half && !none) {
-                clean.appendCodePoint(each);
-            }
-        });
-        String name = clean.toString().trim();
-        if (name.codePointCount(0, name.length()) <= LONGEST_NAME) {
-            return name;
-        }
-        return name.substring(0, name.offsetByCodePoints(0, LONGEST_NAME)).trim();
+        return OneLine.of(typed, LONGEST_NAME);
     }
 
     /** Reads ids with commas between them. What is not an id is left out, and so is a repeat. */

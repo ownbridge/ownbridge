@@ -251,6 +251,8 @@ public final class SettingsActivity extends LookedActivity {
                 () -> open(new Intent(Settings.ACTION_HOME_SETTINGS))));
         content.addView(rows.action(R.string.phone_settings, "",
                 () -> open(new Intent(Settings.ACTION_SETTINGS))));
+        content.addView(rows.action(R.string.layout_file, getString(R.string.layout_file_summary),
+                () -> startActivity(new Intent(this, LayoutFileActivity.class))));
         content.addView(rows.action(R.string.about, versionName(), this::showAbout));
         content.addView(rows.action(R.string.licences, getString(R.string.licences_summary),
                 this::showLicences));
