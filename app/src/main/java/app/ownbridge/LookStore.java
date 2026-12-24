@@ -30,6 +30,8 @@ final class LookStore {
     private static final int FIRST_BAR_SEE_THROUGH = 32;
     static final String BAR_ORDER = "bar.order";
     static final String ICON_PERCENT = "iconPercent";
+    /** One of three sizes, as the first builds saved it. */
+    static final String OLD_ICON_SIZE = "iconSize";
 
     private final SharedPreferences saved;
 
@@ -46,7 +48,7 @@ final class LookStore {
         Map<String, String> found = new LinkedHashMap<>();
         for (Map.Entry<String, LookSettings.Rule> each : LookSettings.ALL.entrySet()) {
             Object value = all.get(each.getKey());
-            if (each.getKey().equals(ICON_PERCENT) && all.containsKey("iconSize")) {
+            if (each.getKey().equals(ICON_PERCENT) && all.containsKey(OLD_ICON_SIZE)) {
                 value = iconPercent(); // The first builds saved it as one of three sizes.
             }
             String text = value == null ? null : each.getValue().write(value);
@@ -67,7 +69,7 @@ final class LookStore {
         if (saved.contains(ICON_PERCENT)) {
             return IconSize.clamp(saved.getInt(ICON_PERCENT, IconSize.STANDARD_PERCENT));
         }
-        return IconSize.fromOldChoice(saved.getInt("iconSize", MIDDLE));
+        return IconSize.fromOldChoice(saved.getInt(OLD_ICON_SIZE, MIDDLE));
     }
 
     void setIconPercent(int percent) {

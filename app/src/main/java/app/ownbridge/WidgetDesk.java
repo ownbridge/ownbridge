@@ -8,8 +8,12 @@ import android.appwidget.AppWidgetHost;
 import android.appwidget.AppWidgetHostView;
 import android.appwidget.AppWidgetManager;
 import android.appwidget.AppWidgetProviderInfo;
+import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
+import android.os.UserHandle;
+import android.os.UserManager;
 import android.util.SizeF;
+import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
@@ -46,6 +50,8 @@ final class WidgetDesk {
     /** Android remembers our widgets under this number. It must never change. */
     static final int HOST_ID = 1024;
     private static final int GAP_DP = 8;
+    private static final int TILE_CORNER_DP = 20;
+    private static final float TILE_ALPHA = 0.8f;
 
     /** What only the desktop's grid can do or say. */
     interface DesktopSide {
@@ -71,6 +77,11 @@ final class WidgetDesk {
     /** One history for each place, made when first needed. */
     private final Map<String, LayoutHistory> histories = new HashMap<>();
     private final WidgetReturns returns = new WidgetReturns();
+    private final LayoutSwap swap;
+    /** The widgets of a layout from before a load, which can still come back by undoing that. */
+    private Set<Integer> heldForUndo;
+    /** Every widget the phone offers, by profile. Only filled for grey tiles, see {@link #forgetProviders}. */
+    private final Map<Long, Map<String, AppWidgetProviderInfo>> providers = new HashMap<>();
     private DesktopSide desktopSide;
     /** The bins shown while a widget is carried. Given later, like the desktop's. */
     private DropBins bins;
@@ -85,6 +96,8 @@ final class WidgetDesk {
         this.changed = changed;
         host = new AppWidgetHost(home, HOST_ID);
         manager = AppWidgetManager.getInstance(home);
+        swap = new LayoutSwap(home);
+        heldForUndo = swap.heldIds();
         dp = home.getResources().getDisplayMetrics().density;
         picker = new WidgetPicker(home, manager);
         adder = new WidgetAdder(home, host, manager, store, this::placed);
@@ -109,6 +122,7 @@ final class WidgetDesk {
         });
         splitOldHistory();
         giveBackStrayId();
+        giveBackAfterSwap();
     }
 
     /** The desktop and the drawer of each tab on the bar. */
@@ -168,8 +182,9 @@ final class WidgetDesk {
             histories.put(place, fresh);
             split.put(place, fresh);
         }
+        kept.addAll(heldForUndo);
         returns.settle(old.allIds(), kept, () -> store.replaceOldHistory(split),
-                () -> store.replaceOldHistory(split), host::deleteAppWidgetId);
+                () -> store.replaceOldHistory(split), this::giveBack);
     }
 
     /**
@@ -200,9 +215,27 @@ final class WidgetDesk {
         store.clearArrived();
     }
 
-    /** Every widget id any version of any place still holds. */
+    /** Every widget id any version of any place still holds, also in a layout that can come back. */
     private Set<Integer> allHeldIds() {
-        return OnePlace.heldIds(allHistories().values());
+        Set<Integer> held = OnePlace.heldIds(allHistories().values());
+        held.addAll(heldForUndo);
+        return held;
+    }
+
+    /** Another layout is in place for good, so some widgets may no longer be of use to anyone. */
+    void layoutSettled() {
+        heldForUndo = swap.heldIds();
+        giveBackAfterSwap();
+    }
+
+    private void giveBackAfterSwap() {
+        Set<Integer> held = allHeldIds();
+        for (int id : swap.lettingGo()) {
+            if (!held.contains(id)) {
+                giveBack(id);
+            }
+        }
+        swap.letGoIsDone();
     }
 
     /** Widgets only update while the host listens. */
@@ -228,6 +261,7 @@ final class WidgetDesk {
     /** Puts the widgets of one place into a column, in the order they were added. */
     void fill(LinearLayout column, String place) {
         column.removeAllViews();
+        forgetProviders();
         for (WidgetLayout.Placement each : historyOf(place).current().in(place)) {
             column.addView(frameFor(each, column));
         }
@@ -258,6 +292,9 @@ final class WidgetDesk {
     LongPressFrame newWidgetFrame(WidgetLayout.Placement placed) {
         LongPressFrame frame = new LongPressFrame(home);
         View content = contentFor(placed.id);
+        if (WidgetStore.isTile(placed.id)) {
+            frame.setOnTap(() -> frame.post(() -> setUp(placed)));
+        }
         ViewGroup oldFrame = (ViewGroup) content.getParent();
         if (oldFrame != null) {
             oldFrame.removeView(content);
@@ -349,9 +386,12 @@ final class WidgetDesk {
         if (cached != null) {
             return cached;
         }
+        if (WidgetStore.isTile(id)) {
+            return tileFor(id);
+        }
         AppWidgetProviderInfo info = manager.getAppWidgetInfo(id);
         if (info == null) {
-            return note(R.string.widget_missing);
+            return note(home.getString(R.string.widget_missing));
         }
         try {
             AppWidgetHostView view = host.createView(home, id, info);
@@ -368,7 +408,7 @@ final class WidgetDesk {
             return view;
         } catch (RuntimeException broken) {
             // Another app's widget must never take home down with it.
-            return note(R.string.widget_broken);
+            return note(home.getString(R.string.widget_broken));
         }
     }
 
@@ -383,7 +423,7 @@ final class WidgetDesk {
                 new SizeF(view.getWidth() / dp, view.getHeight() / dp)));
     }
 
-    private TextView note(int text) {
+    private TextView note(String text) {
         TextView note = new TextView(home);
         note.setText(text);
         note.setTextColor(home.getColor(R.color.hint));
@@ -392,10 +432,74 @@ final class WidgetDesk {
         return note;
     }
 
+    // ---- Grey tiles, from a layout file ----------------------------------------------------
+
+    /** A tile in the place of a widget that is not on this phone yet. */
+    private View tileFor(int id) {
+        TextView tile = note(tileWords(id));
+        GradientDrawable shape = new GradientDrawable();
+        shape.setColor(home.getColor(R.color.card));
+        shape.setCornerRadius(TILE_CORNER_DP * dp);
+        tile.setBackground(shape);
+        tile.setAlpha(TILE_ALPHA);
+        tile.setGravity(Gravity.CENTER);
+        return tile;
+    }
+
+    /**
+     * What a tile says. A name from the file is only used while the app is not here to say its own, and
+     * then between quotes, so that it cannot pass for words of OwnBridge.
+     */
+    String tileWords(int id) {
+        WidgetStore.Tile tile = store.tile(id);
+        AppWidgetProviderInfo info = providerOf(tile);
+        if (info != null) {
+            return home.getString(R.string.tile_set_up, info.loadLabel(home.getPackageManager()));
+        }
+        return home.getString(R.string.tile_no_app, tile == null || tile.label.isEmpty()
+                ? home.getString(R.string.a_widget) : OneLine.inQuotes(tile.label));
+    }
+
+    /** The widget that belongs on a tile, or null if its app is not on this phone. */
+    private AppWidgetProviderInfo providerOf(WidgetStore.Tile tile) {
+        UserHandle user = tile == null ? null
+                : home.getSystemService(UserManager.class).getUserForSerialNumber(tile.profile);
+        if (user == null) {
+            return null;
+        }
+        return providers.computeIfAbsent(tile.profile, number -> {
+            Map<String, AppWidgetProviderInfo> byName = new HashMap<>();
+            for (AppWidgetProviderInfo each : manager.getInstalledProvidersForProfile(user)) {
+                byName.put(each.provider.flattenToString(), each);
+            }
+            return byName;
+        }).get(tile.component);
+    }
+
+    /** The widgets on the phone are listed once for each time a screen is drawn, not for every tile. */
+    void forgetProviders() {
+        providers.clear();
+    }
+
+    /** A tap on a tile: Android asks its questions, and the widget then takes the tile's place. */
+    void setUp(WidgetLayout.Placement placed) {
+        if (editor.editingId() == placed.id) {
+            return; // The tap was on its border or its buttons.
+        }
+        forgetProviders(); // Its app may have been installed a moment ago.
+        AppWidgetProviderInfo info = providerOf(store.tile(placed.id));
+        if (info == null) {
+            Toast.makeText(home, R.string.tile_app_first, Toast.LENGTH_LONG).show();
+        } else {
+            adder.add(info, placed.place, placed.id);
+        }
+    }
+
     // ---- Changing ------------------------------------------------------------------------
 
     private String nameOf(int id) {
-        AppWidgetProviderInfo info = manager.getAppWidgetInfo(id);
+        AppWidgetProviderInfo info = WidgetStore.isTile(id) ? providerOf(store.tile(id))
+                : manager.getAppWidgetInfo(id);
         return info == null ? home.getString(R.string.a_widget)
                 : info.loadLabel(home.getPackageManager());
     }
@@ -423,7 +527,11 @@ final class WidgetDesk {
 
     private void giveBack(int id) {
         views.remove(id);
-        host.deleteAppWidgetId(id);
+        if (WidgetStore.isTile(id)) {
+            store.forgetTile(id); // Android never knew it.
+        } else {
+            host.deleteAppWidgetId(id);
+        }
     }
 
     /** Goes to another version of a place, and keeps every widget in one place only. */
@@ -545,7 +653,7 @@ final class WidgetDesk {
 
     /** Starts adding a widget to a place. Android may ask the owner questions first. */
     void add(AppWidgetProviderInfo info, String place) {
-        adder.add(info, place);
+        adder.add(info, place, 0);
     }
 
     /** Passes on the answers to Android's questions. True if the answer was ours. */
@@ -557,7 +665,15 @@ final class WidgetDesk {
      * A widget is bound and set up: put it in its place as a new version. On the desktop it is as
      * many cells as its smallest size needs, and goes to the first free place that holds it.
      */
-    private void placed(int id, AppWidgetProviderInfo info, String place) {
+    private void placed(int id, AppWidgetProviderInfo info, String place, int tile) {
+        String label = home.getString(R.string.version_added, info.loadLabel(home.getPackageManager()));
+        WidgetLayout.Placement instead = historyOf(place).current().find(tile);
+        if (WidgetStore.isTile(tile) && instead != null) {
+            commit(place, label, historyOf(place).current().replacing(instead,
+                    new WidgetLayout.Placement(id, place, instead.heightDp, "", instead.col, instead.row,
+                            instead.cols, instead.rows)));
+            return;
+        }
         int height = WidgetLayout.startHeight(Math.round(info.minHeight / dp));
         WidgetLayout.Placement added = new WidgetLayout.Placement(id, place, height);
         if (place.equals(WidgetLayout.DESKTOP) && grid.isMeasured()) {
@@ -568,8 +684,7 @@ final class WidgetDesk {
                             grid.cellHeightDp())));
             added = added.withCells(-1, -1, cols, rows);
         }
-        commit(place, home.getString(R.string.version_added, info.loadLabel(home.getPackageManager())),
-                historyOf(place).current().with(added));
+        commit(place, label, historyOf(place).current().with(added));
     }
 
     private static int ceilDiv(int number, int by) {

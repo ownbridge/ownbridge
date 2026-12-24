@@ -29,7 +29,11 @@ final class AppEntry {
 
     /** The user number keeps a work profile copy of an app apart from the personal one. */
     static String keyOf(ComponentName component, long userNumber) {
-        return component.flattenToString() + "#" + userNumber;
+        return keyOf(component.flattenToString(), userNumber);
+    }
+
+    static String keyOf(String component, long userNumber) {
+        return component + "#" + userNumber;
     }
 
     /** A copy of the icon, for a place that may resize it: a drawable shared by two places is resized by both. */

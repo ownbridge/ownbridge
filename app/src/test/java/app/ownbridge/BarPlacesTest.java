@@ -86,11 +86,18 @@ public class BarPlacesTest {
     }
 
     @Test
-    public void appsThatAreGoneLeaveEmptyPlacesAndRepeatsAreDropped() {
-        BarPlaces bar = BarPlaces.parse("a\nb\nc");
-        bar.keepOnly(Arrays.asList("a", "c"));
-        assertNull(bar.at(1));
-        assertEquals("c", bar.at(2));
+    public void anAppThatIsGoneKeepsItsPlaceUntilThatIsNeeded() {
+        BarPlaces bar = BarPlaces.parse("a\ngone\nc");
+        assertTrue(bar.add("d", Arrays.asList("a", "c", "d", "e")));
+        assertEquals("the empty place first", "d", bar.at(3));
+        assertEquals("gone", bar.at(1));
+        assertTrue(bar.add("e", Arrays.asList("a", "c", "d", "e")));
+        assertEquals("e", bar.at(1));
+        assertFalse(bar.add("f", Arrays.asList("a", "c", "d", "e", "f")));
+    }
+
+    @Test
+    public void repeatsAreDropped() {
         BarPlaces repeated = BarPlaces.parse("places\na\na\n\n");
         assertEquals(Arrays.asList("a"), repeated.keys());
     }

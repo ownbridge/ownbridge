@@ -38,12 +38,25 @@ final class Profiles {
     }
 
     /** The name of the profile with this number, or null if the phone no longer has it. */
-    private String nameOf(long number) {
+    String nameOf(long number) {
         if (number == main) {
             return LayoutFile.MAIN;
         }
         int at = others.indexOf(number);
         return at < 0 ? null : "other" + (at + 1);
+    }
+
+    /** This phone's number for the profile with this name, or -1 if the phone has no such profile. */
+    long numberOf(String name) {
+        if (name.equals(LayoutFile.MAIN)) {
+            return main;
+        }
+        for (int i = 0; i < others.size(); i++) {
+            if (name.equals("other" + (i + 1))) {
+                return others.get(i);
+            }
+        }
+        return -1;
     }
 
     /** The app saved under this key (see {@link AppEntry#keyOf}), or null if it cannot be said. */

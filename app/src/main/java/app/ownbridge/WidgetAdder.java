@@ -21,7 +21,8 @@ final class WidgetAdder {
 
     /** Told when a widget is bound, set up, and ready to be put in its place. */
     interface Placed {
-        void placed(int id, AppWidgetProviderInfo info, String place);
+        /** @param tile the grey tile it takes the place of, or 0 */
+        void placed(int id, AppWidgetProviderInfo info, String place, int tile);
     }
 
     private final Activity home;
@@ -34,6 +35,8 @@ final class WidgetAdder {
     private int pendingId;
     private AppWidgetProviderInfo pendingInfo;
     private String pendingPlace;
+    /** The grey tile it takes the place of, or 0. */
+    private int pendingTile;
 
     WidgetAdder(Activity home, AppWidgetHost host, AppWidgetManager manager, WidgetStore store,
             Placed placed) {
@@ -47,20 +50,24 @@ final class WidgetAdder {
     /**
      * Asks Android for a widget number, then binds it. A launcher without special rights has to
      * ask the owner, once per widget or once for all.
+     *
+     * @param tile the grey tile it takes the place of, or 0
      */
-    void add(AppWidgetProviderInfo info, String place) {
+    void add(AppWidgetProviderInfo info, String place, int tile) {
         giveUp(); // Only one add at a time.
         pendingId = host.allocateAppWidgetId();
         pendingInfo = info;
         pendingPlace = place;
+        pendingTile = tile;
         store.setPending(pendingId);
-        if (manager.bindAppWidgetIdIfAllowed(pendingId, info.provider)) {
+        if (manager.bindAppWidgetIdIfAllowed(pendingId, info.getProfile(), info.provider, null)) {
             configureOrPlace();
             return;
         }
         Intent ask = new Intent(AppWidgetManager.ACTION_APPWIDGET_BIND)
                 .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, pendingId)
-                .putExtra(AppWidgetManager.EXTRA_APPWIDGET_PROVIDER, info.provider);
+                .putExtra(AppWidgetManager.EXTRA_APPWIDGET_PROVIDER, info.provider)
+                .putExtra(AppWidgetManager.EXTRA_APPWIDGET_PROVIDER_PROFILE, info.getProfile());
         try {
             home.startActivityForResult(ask, BIND_REQUEST);
         } catch (ActivityNotFoundException noDialog) {
@@ -123,11 +130,13 @@ final class WidgetAdder {
         AppWidgetProviderInfo info = pendingInfo;
         int id = pendingId;
         String where = pendingPlace;
+        int tile = pendingTile;
         pendingId = 0;
         pendingInfo = null;
         pendingPlace = null;
+        pendingTile = 0;
         store.setPending(0);
-        placed.placed(id, info, where);
+        placed.placed(id, info, where, tile);
     }
 
     private void failed() {
@@ -143,6 +152,7 @@ final class WidgetAdder {
         pendingId = 0;
         pendingInfo = null;
         pendingPlace = null;
+        pendingTile = 0;
         store.setPending(0);
     }
 }

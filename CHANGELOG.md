@@ -9,6 +9,16 @@ The layout follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
 
 ### Added
 
+- Settings, Layout file: load your layout and settings from a file you saved. You first see what is in it, with every app it renames or hides. It takes the place of the layout you have, and you can undo it until you load another. A widget that is not on this phone leaves a grey tile that you tap to set it up. A damaged file is refused.
+
+### Changed
+
+- A pinned app, or one in the bottom bar, is no longer forgotten when it is not on the phone. It comes back when you install it again, unless you needed the room.
+
+## [0.3.70] - 2026-12-24
+
+### Added
+
 - Settings, Layout file: save your layout and settings to a file, on the phone or in your cloud storage. It holds your look, tabs, pinned and hidden apps, bottom bar, app names, and where your widgets and desktop icons are. It is not encrypted. Loading a file comes in the next version.
 
 ## [0.3.66] - 2026-12-24
@@ -150,7 +160,8 @@ The first public version. It was not put on the Releases page.
 - Locked storage: two encrypted stores on the phone. One opens by itself, the other only with your fingerprint, face or screen lock. Nothing is stored in them yet.
 - No internet permission. The app asks for three permissions, listed in `permissions.txt`.
 
-[Unreleased]: https://github.com/ownbridge/ownbridge/compare/v0.3.66...HEAD
+[Unreleased]: https://github.com/ownbridge/ownbridge/compare/v0.3.70...HEAD
+[0.3.70]: https://github.com/ownbridge/ownbridge/releases/tag/v0.3.70
 [0.3.66]: https://github.com/ownbridge/ownbridge/releases/tag/v0.3.66
 [0.3.64]: https://github.com/ownbridge/ownbridge/releases/tag/v0.3.64
 [0.3.56]: https://github.com/ownbridge/ownbridge/releases/tag/v0.3.56

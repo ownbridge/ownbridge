@@ -10,7 +10,9 @@ import android.widget.GridView;
 import android.widget.Toast;
 
 import java.util.List;
+import java.util.Set;
 import java.util.function.IntSupplier;
+import java.util.function.Supplier;
 
 /**
  * Makes the pinned apps a drop target for a carried app. Three things happen here:
@@ -61,6 +63,7 @@ final class PinnedDrop implements PanelCarry.Target {
     private final Activity home;
     private final PanelCarry.Target next;
     private final PinStore store;
+    private final Supplier<Set<String>> installed;
     private final IntSupplier capacity;
     private final Host host;
     private final Handler handler = new Handler(Looper.getMainLooper());
@@ -81,11 +84,12 @@ final class PinnedDrop implements PanelCarry.Target {
 
     private final Runnable hoverFired;
 
-    PinnedDrop(Activity home, PanelCarry.Target next, PinStore store, IntSupplier capacity,
-            Host host) {
+    PinnedDrop(Activity home, PanelCarry.Target next, PinStore store,
+            Supplier<Set<String>> installed, IntSupplier capacity, Host host) {
         this.home = home;
         this.next = next;
         this.store = store;
+        this.installed = installed;
         this.capacity = capacity;
         this.host = host;
         // Made here, not where it is declared: it reads fields that are only set above.
@@ -288,6 +292,9 @@ final class PinnedDrop implements PanelCarry.Target {
             at = place >= 0 ? place : shown.size();
         }
         KeyList list = store.pinned();
+        if (!list.contains(app.key)) {
+            list.makeRoom(installed.get());
+        }
         if (!list.insertAmong(shown, app.key, at)) {
             Toast.makeText(home, R.string.pinned_full, Toast.LENGTH_SHORT).show();
             return false;

@@ -9,11 +9,11 @@ import android.content.SharedPreferences;
 final class PinStore {
     static final int PINNED_LIMIT = 24; // The most the settings allow: 3 rows of 8.
 
-    private static final String PINNED = "pinned";
-    private static final String BAR = "bar";
-    private static final String USAGE = "usage";
-    private static final String HIDDEN = "hidden";
-    private static final String NAMES = "names";
+    static final String PINNED = "pinned";
+    static final String BAR = "bar";
+    static final String USAGE = "usage";
+    static final String HIDDEN = "hidden";
+    static final String NAMES = "names";
 
     private final SharedPreferences saved;
 

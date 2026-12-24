@@ -16,6 +16,35 @@ final class WidgetStore {
     private static final String HISTORY = "history.";
     private static final String ARRIVED = "arrived";
     private static final String PENDING = "pending";
+    private static final String TILE = "tile.";
+
+    /**
+     * A widget that came in a layout file and is not on this phone. A grey tile keeps its place until
+     * the owner sets it up. It has a number of our own, below zero, which Android never gives out.
+     */
+    static final class Tile {
+        /** Android's number for the profile of its app. */
+        final long profile;
+        final String component;
+        /** What the file called it. */
+        final String label;
+
+        Tile(long profile, String component, String label) {
+            this.profile = profile;
+            this.component = component;
+            this.label = label;
+        }
+
+        private static Tile parse(String text) {
+            String[] parts = text.split("\t", -1);
+            return parts.length == 3 && parts[0].matches("[0-9]{1,18}")
+                    ? new Tile(Long.parseLong(parts[0]), parts[1], parts[2]) : null;
+        }
+
+        private String format() {
+            return profile + "\t" + component + "\t" + label;
+        }
+    }
 
     private final SharedPreferences saved;
 
@@ -102,6 +131,42 @@ final class WidgetStore {
         String text = saved.getString(OLD_HISTORY, null);
         return text == null ? null : LayoutHistory.parse(text);
     }
+
+    // ---- Loading a layout file -----------------------------------------------------------
+
+    /** Whether this is saved for the layout, and not for a widget that is still on its way. */
+    static boolean isLayout(String key) {
+        return isHistory(key) || key.startsWith(TILE);
+    }
+
+    static boolean isHistory(String key) {
+        return key.equals(OLD_HISTORY) || key.startsWith(HISTORY);
+    }
+
+    /** One place of a loaded layout as it is saved. Its history starts here. */
+    static void write(Map<String, Object> widgets, String place, WidgetLayout layout) {
+        widgets.put(HISTORY + place, LayoutHistory.startingWith(layout).format());
+    }
+
+    static void write(Map<String, Object> widgets, int id, Tile tile) {
+        widgets.put(TILE + id, tile.format());
+    }
+
+    static boolean isTile(int id) {
+        return id < 0;
+    }
+
+    /** What belongs in the place of this tile, or null if that is not known. */
+    Tile tile(int id) {
+        String text = saved.getString(TILE + id, null);
+        return text == null ? null : Tile.parse(text);
+    }
+
+    void forgetTile(int id) {
+        saved.edit().remove(TILE + id).apply();
+    }
+
+    // ---- Widgets on their way --------------------------------------------------------------
 
     /** The id of a widget that was asked for but not yet placed, or 0. */
     int pending() {
