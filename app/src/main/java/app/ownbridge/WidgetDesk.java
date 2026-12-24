@@ -457,7 +457,7 @@ final class WidgetDesk {
             return home.getString(R.string.tile_set_up, info.loadLabel(home.getPackageManager()));
         }
         return home.getString(R.string.tile_no_app, tile == null || tile.label.isEmpty()
-                ? home.getString(R.string.a_widget) : LayoutLoader.inQuotes(tile.label));
+                ? home.getString(R.string.a_widget) : OneLine.inQuotes(tile.label));
     }
 
     /** The widget that belongs on a tile, or null if its app is not on this phone. */

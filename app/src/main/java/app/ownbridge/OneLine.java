@@ -8,6 +8,12 @@ final class OneLine {
     /** Letters and signs by their kind, but nothing is drawn for them: Korean fillers, empty Braille. */
     private static final String LOOKS_EMPTY = "\u115F\u1160\u3164\uFFA0\u2800";
 
+    /** Signs that look like a quote mark and are filed by Unicode as something else. */
+    private static final String LIKE_QUOTES = "'\"`\u00B4\u02B9\u02BA\u02BB\u02BC\u02BD\u02DD\u02EE\u05F3\u05F4"
+            + "\u201A\u201E\u2032\u2033\u2034\u2035\u2036\u2037\u2057\u275B\u275C\u275D\u275E\u275F\u2760"
+            + "\u300C\u300D\u300E\u300F\u301D\u301E\u301F\uFF02\uFF07\uFF62\uFF63"
+            + "\uD83D\uDE76\uD83D\uDE77\uD83D\uDE78"; // The last three are one sign each.
+
     private OneLine() {
     }
 
@@ -47,6 +53,26 @@ final class OneLine {
                 .forEach(seen::appendCodePoint);
         String name = of(seen.toString(), longest);
         return name.codePoints().anyMatch(OneLine::canBeSeen) ? name : "";
+    }
+
+    /**
+     * A name from a file, fit to stand between quotes: it cannot end them and go on in our words. So
+     * every sign that is a quote mark, or looks like one, becomes a plain single one, and a row of them
+     * becomes one.
+     */
+    static String inQuotes(String name) {
+        StringBuilder clean = new StringBuilder();
+        name.codePoints().forEach(each -> {
+            int kind = Character.getType(each);
+            boolean quote = kind == Character.INITIAL_QUOTE_PUNCTUATION
+                    || kind == Character.FINAL_QUOTE_PUNCTUATION || LIKE_QUOTES.indexOf(each) >= 0;
+            if (!quote) {
+                clean.appendCodePoint(each);
+            } else if (clean.length() == 0 || clean.charAt(clean.length() - 1) != '\'') {
+                clean.append('\'');
+            }
+        });
+        return clean.toString();
     }
 
     private static boolean canBeSeen(int sign) {

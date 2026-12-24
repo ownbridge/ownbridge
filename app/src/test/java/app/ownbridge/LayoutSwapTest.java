@@ -453,6 +453,18 @@ public class LayoutSwapTest {
     }
 
     @Test
+    public void aWidgetThatOnlyAFailedLoadUsedGoes() {
+        swap().load(next(), 5);
+        homeWorks(); // 11 is now only in the undo.
+        Map<String, Object> widgets = new HashMap<>();
+        widgets.put("history.desktop", widgets(11, 12));
+        swap().load(new LayoutSwap.Contents(new HashMap<>(), new HashMap<>(), widgets), 6);
+        crashTwice();
+        assertEquals(LayoutSwap.Ended.WENT_BACK, homeWorks());
+        assertEquals(new HashSet<>(Arrays.asList(11, 13)), swap().lettingGo());
+    }
+
+    @Test
     public void afterAnUndoTheWidgetsOfTheLoadedLayoutGo() {
         swap().load(next(), 5);
         homeWorks();

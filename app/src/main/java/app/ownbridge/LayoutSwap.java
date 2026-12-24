@@ -300,7 +300,10 @@ final class LayoutSwap {
         if (state().equals(UNDOING)) {
             return keepForUndo(written(NEXT), true); // The undo can still be tried again.
         }
-        return commitOrNot(saved.edit().clear().putString(LET_GO, text(lettingGo())).putBoolean(WENT_BACK, true));
+        Set<Integer> letGo = lettingGo();
+        letGo.addAll(written(NEXT).widgetIds()); // It may have used one again from the earlier undo.
+        letGo.removeAll(current().widgetIds());
+        return commitOrNot(saved.edit().clear().putString(LET_GO, text(letGo)).putBoolean(WENT_BACK, true));
     }
 
     private boolean keepForUndo(Contents old, boolean wentBack) {

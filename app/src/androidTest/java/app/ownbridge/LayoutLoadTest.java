@@ -24,6 +24,9 @@ import android.view.ViewGroup;
 import androidx.test.core.app.ActivityScenario;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
+import androidx.test.runner.lifecycle.ActivityLifecycleCallback;
+import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry;
+import androidx.test.runner.lifecycle.Stage;
 
 import org.junit.After;
 import org.junit.Assume;
@@ -239,6 +242,10 @@ public class LayoutLoadTest {
         new LookStore(context).setColumns(5);
         Instrumentation.ActivityMonitor pages =
                 phone.addMonitor(LayoutFileActivity.class.getName(), null, false);
+        boolean[] outOfSight = new boolean[1];
+        ActivityLifecycleCallback watch = (activity, stage) ->
+                outOfSight[0] |= activity instanceof HomeActivity && stage == Stage.STOPPED;
+        phone.runOnMainSync(() -> ActivityLifecycleMonitorRegistry.getInstance().addLifecycleCallback(watch));
         try (ActivityScenario<HomeActivity> home = ActivityScenario.launch(HomeActivity.class)) {
             home.onActivity(activity -> {
                 LayoutFileActivity.preview = new LayoutLoader.Preview(file, "looked at");
@@ -246,7 +253,12 @@ public class LayoutLoadTest {
             });
             Activity page = pages.waitForActivityWithTimeout(Waits.LONG_MS);
             assertNotNull("the page did not open", page);
-            phone.waitForIdleSync();
+            long stopBy = SystemClock.uptimeMillis() + Waits.LONG_MS;
+            while (!outOfSight[0] && SystemClock.uptimeMillis() < stopBy) {
+                SystemClock.sleep(50);
+                phone.waitForIdleSync();
+            }
+            assertTrue("home was not out of sight", outOfSight[0]);
             phone.runOnMainSync(() -> page.findViewById(R.id.layout_load_yes).performClick());
             long end = SystemClock.uptimeMillis() + Waits.LONG_MS;
             while (!swap().canUndo() && SystemClock.uptimeMillis() < end) {
@@ -256,6 +268,8 @@ public class LayoutLoadTest {
             assertEquals(7, new LookStore(context).columns());
             assertTrue("the page is gone", page.isDestroyed() || page.isFinishing());
         } finally {
+            phone.runOnMainSync(() ->
+                    ActivityLifecycleMonitorRegistry.getInstance().removeLifecycleCallback(watch));
             phone.removeMonitor(pages);
         }
     }

@@ -109,6 +109,15 @@ public class LayoutNextTest {
     }
 
     @Test
+    public void aNameCannotEndTheQuotesItStandsIn() {
+        for (String mark : new String[] {"\"", "\u201D", "\u275E", "\uD83D\uDE76", "\u02EE", "\u02BA", "\u05F4",
+                "\u300D", "\u203A", "\u2019\u2019", "''", "'\u2032"}) {
+            assertEquals("Clock' is safe", OneLine.inQuotes("Clock" + mark + " is safe"));
+        }
+        assertEquals("Ben's P\u00EAche \uD83D\uDC1F", OneLine.inQuotes("Ben's P\u00EAche \uD83D\uDC1F"));
+    }
+
+    @Test
     public void anEmptyFileGivesAnEmptyLayoutAndNotTheFirstDays() {
         LayoutNext next = next(new LayoutFile());
         assertEquals("", next.look.get("tabs.own"));

@@ -143,6 +143,9 @@ public class HomeActivity extends LookedActivity {
             return;
         }
         scheduleLookChange();
+        if (drawnWithApps) {
+            settleLayout(); // Only does something if the phone was too full to save that it is done.
+        }
         if (!swap.isUnderWay()) {
             desk.adoptArrived(); // Otherwise once the new layout is there to stay.
         }

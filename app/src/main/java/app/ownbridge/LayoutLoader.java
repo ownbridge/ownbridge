@@ -148,7 +148,7 @@ final class LayoutLoader {
         if (!file.names.isEmpty()) {
             StringBuilder names = new StringBuilder(context.getString(R.string.layout_file_renames));
             file.names.forEach((app, name) -> names.append('\n').append(
-                    context.getString(R.string.layout_file_rename, nameOf(app, installed), inQuotes(name))));
+                    context.getString(R.string.layout_file_rename, nameOf(app, installed), OneLine.inQuotes(name))));
             parts.add(names.toString());
         }
         if (!file.hidden.isEmpty()) {
@@ -159,11 +159,6 @@ final class LayoutLoader {
             parts.add(hidden.toString());
         }
         return String.join("\n\n", parts);
-    }
-
-    /** A name from a file, fit to stand between quotes: it cannot end them and go on in our words. */
-    static String inQuotes(String name) {
-        return name.replaceAll("[\"\\u201C-\\u201F\\u00AB\\u00BB\\uFF02\\u2033\\u2036\\u301D-\\u301F]", "'");
     }
 
     private String nameOf(LayoutFile.Part app, Map<LayoutFile.Part, String> installed) {
