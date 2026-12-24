@@ -28,8 +28,11 @@ import org.junit.runner.RunWith;
 
 import java.io.File;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 import javax.crypto.SecretKey;
 
@@ -115,6 +118,108 @@ public class LockedStorageTest {
         assertNull(new WorkingStore(context, TEST_NAME).records().get("mail"));
     }
 
+    // ---- The old copy alarm, with the counter in the phone's real key store -----------------
+
+    /** The files of the store as they are now, to put back later. */
+    private Map<String, byte[]> copyOfTheFolder() throws Exception {
+        Map<String, byte[]> copy = new HashMap<>();
+        for (File file : folder().listFiles()) {
+            copy.put(file.getName(), Files.readAllBytes(file.toPath()));
+        }
+        return copy;
+    }
+
+    private void putBack(Map<String, byte[]> copy) throws Exception {
+        for (File file : folder().listFiles()) {
+            assertTrue(file.delete());
+        }
+        for (Map.Entry<String, byte[]> each : copy.entrySet()) {
+            Files.write(new File(folder(), each.getKey()).toPath(), each.getValue());
+        }
+    }
+
+    private File folder() {
+        return new File(context.getFilesDir(), "locked/" + TEST_NAME);
+    }
+
+    private GuardedRecords afterARestart() throws Exception {
+        return new WorkingStore(context, TEST_NAME).guarded();
+    }
+
+    @Test
+    public void guardedSettingsSurviveTheAppStartingAgain() throws Exception {
+        store.guarded().put("rule", bytes("a"));
+        store.guarded().put("rule", bytes("b"));
+        assertEquals(GuardedRecords.State.GOOD, afterARestart().state());
+        assertArrayEquals(bytes("b"), afterARestart().get("rule"));
+    }
+
+    @Test
+    public void theWholeFolderPutBackFromABackupIsNoticed() throws Exception {
+        store.guarded().put("rule", bytes("old"));
+        Map<String, byte[]> backup = copyOfTheFolder();
+        store.guarded().put("rule", bytes("new"));
+        putBack(backup);
+        assertEquals(GuardedRecords.State.OLDER, afterARestart().state());
+        afterARestart().accept();
+        assertEquals(GuardedRecords.State.GOOD, afterARestart().state());
+        assertArrayEquals(bytes("old"), afterARestart().get("rule"));
+    }
+
+    @Test
+    public void theWholeFolderTakenAwayIsNoticed() throws Exception {
+        store.guarded().put("rule", bytes("a"));
+        putBack(new HashMap<>());
+        assertEquals(GuardedRecords.State.MISSING, afterARestart().state());
+    }
+
+    @Test
+    public void eraseAlsoForgetsTheCounter() throws Exception {
+        store.guarded().put("rule", bytes("a"));
+        store.erase();
+        assertEquals(GuardedRecords.State.EMPTY, afterARestart().state());
+    }
+
+    @Test
+    public void theCounterOnlyGoesUpAndKeepsOneKey() throws Exception {
+        String prefix = "ownbridge.counter-test.";
+        KeyStoreCounter counter = new KeyStoreCounter(prefix);
+        counter.clear();
+        try {
+            assertEquals(0, counter.read());
+            counter.raise(9);
+            counter.raise(10); // As text, 10 comes before 9.
+            assertEquals(10, new KeyStoreCounter(prefix).read());
+            assertEquals(1, LockedKeys.namesStartingWith(prefix).size());
+            try {
+                counter.raise(10);
+                fail("the same number is not higher");
+            } catch (StoreException expected) {
+                assertEquals(10, counter.read());
+            }
+            // Stopped halfway through a raise: both keys are there, and the higher one counts.
+            LockedKeys.makeMarker(prefix + 11);
+            assertEquals(11, counter.read());
+            counter.raise(Long.MAX_VALUE);
+            assertEquals(Long.MAX_VALUE, counter.read());
+            assertEquals(1, LockedKeys.namesStartingWith(prefix).size());
+        } finally {
+            counter.clear();
+        }
+        assertEquals(0, counter.read());
+    }
+
+    @Test
+    public void theOwnersOldCopyCheckPassesOnThisPhone() throws Exception {
+        long start = SystemClock.elapsedRealtime();
+        OldCopyCheck.run(store.records(), new KeyStoreCounter("ownbridge.check-test."));
+        System.out.println("The old copy check took " + (SystemClock.elapsedRealtime() - start)
+                + " ms, with three changes in it");
+        assertEquals(0, store.records().list().names.size());
+    }
+
+    // ---- The private store and the page -----------------------------------------------------
+
     @Test
     public void thePrivateStoreIsOffOrNeedsAScreenLock() {
         boolean secure = context.getSystemService(KeyguardManager.class).isDeviceSecure();
@@ -161,6 +266,7 @@ public class LockedStorageTest {
                     found[0] = text.contains(activity.getString(R.string.section_storage_working))
                             && text.contains(activity.getString(R.string.section_storage_private))
                             && text.contains(activity.getString(R.string.storage_erase))
+                            && text.contains(activity.getString(R.string.guarded_empty))
                             && text.contains("Records: ");
                 });
                 if (!found[0]) {

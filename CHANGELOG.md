@@ -7,9 +7,16 @@ The layout follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
 
 ## [Unreleased]
 
+### Added
+
+- Settings, Storage has a new line, Safety settings. The Guardian will keep its rules there. If someone puts an old copy of them back, OwnBridge notices, and does not use it until you say so with your fingerprint or screen lock. Tap the line to test it.
+- Important questions, such as erasing locked storage or removing a tab, ignore a tap while another app is drawing over them.
+
 ### Changed
 
-- Nothing you can see. The code of the home screen is split into smaller files, to make room for the Guardian.
+- The keyboard is asked not to learn from what you type in OwnBridge. Most keyboards listen, but OwnBridge cannot make them.
+- A removed widget is only given back to Android once your layout without it is saved.
+- The code of the home screen is split into smaller files, to make room for the Guardian.
 
 ## [0.3.56] - 2026-12-24
 

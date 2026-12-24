@@ -61,6 +61,8 @@ Two stores of encrypted records, both in `app/src/main/java/app/ownbridge`:
 
 How it fits together: `RecordFiles` encrypts one file per record (AES-256-GCM, plain Java, tested on a computer). Each store has a random data key, kept in `data.key` wrapped by an Android Keystore key (`LockedKeys`). Wrapping a random data key, not using the Keystore key on records directly, is what lets recovery words be added later without touching a record. `LockedStorage` is the way in. Nothing is stored there yet. The Storage page in settings (`StorageActivity`) tests both stores and erases them.
 
+Settings that keep the owner safe will go in the working store's `GuardedRecords`: one record with a number that goes up with every change. The same number is kept in Android's key store (`KeyStoreCounter`), outside the app's files. If an old copy of the files is put back, the two no longer agree, and the settings are not used until the owner accepts them on the Storage page. It does not stop someone with full control of the phone (root), who can put the key store back too.
+
 ## Builds and signing
 
 - **Test build** (`app.apk`, debuggable): made on every push, used by the phone tests and for trying a pull request. Signed with a throwaway key made by the workflow, so it cannot install over the real app.

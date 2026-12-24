@@ -52,12 +52,12 @@ public final class PinWidgetActivity extends Activity {
         for (int i = 0; i < tabs.size(); i++) {
             places[i + 1] = tabs.get(i).name;
         }
-        new AlertDialog.Builder(this)
+        CoveredTaps.guard(new AlertDialog.Builder(this)
                 .setTitle(getString(R.string.pin_title, info.loadLabel(getPackageManager())))
                 .setItems(places, (dialog, which) -> accept(
                         which == 0 ? WidgetLayout.DESKTOP : tabs.get(which - 1).id))
                 .setOnCancelListener(dialog -> finish())
-                .show();
+                .show());
     }
 
     /**

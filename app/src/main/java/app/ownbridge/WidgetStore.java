@@ -42,13 +42,7 @@ final class WidgetStore {
         return LayoutHistory.parse(text == null ? "" : text);
     }
 
-    /** Saves under the current name and lets go of the old key, so nothing stale is left behind. */
-    void saveHistory(String place, LayoutHistory history) {
-        SharedPreferences.Editor edit = saved.edit();
-        put(edit, place, history);
-        edit.apply();
-    }
-
+    /** Under the current name. The old key goes, so nothing stale is left behind. */
     private static void put(SharedPreferences.Editor edit, String place, LayoutHistory history) {
         String old = oldKey(place);
         if (old != null) {
@@ -60,11 +54,25 @@ final class WidgetStore {
 
     /** Saves several places at once, so that a widget that moves is never saved in two, or in none. */
     void saveHistories(Map<String, LayoutHistory> changed) {
+        editFor(changed).apply();
+    }
+
+    /** As {@link #saveHistories}, but waits until it is on the phone. False if it could not be saved. */
+    boolean saveHistoriesNow(Map<String, LayoutHistory> changed) {
+        return editFor(changed).commit();
+    }
+
+    /** Puts these in the place of the shared history of the first builds, all in one go. */
+    boolean replaceOldHistory(Map<String, LayoutHistory> split) {
+        return editFor(split).remove(OLD_HISTORY).commit();
+    }
+
+    private SharedPreferences.Editor editFor(Map<String, LayoutHistory> changed) {
         SharedPreferences.Editor edit = saved.edit();
         for (Map.Entry<String, LayoutHistory> each : changed.entrySet()) {
             put(edit, each.getKey(), each.getValue());
         }
-        edit.apply();
+        return edit;
     }
 
     /** Every place that has a history, also one that this build has no tab for. */
@@ -78,9 +86,9 @@ final class WidgetStore {
         return places;
     }
 
-    /** Lets go of what a place held. Only for a tab that will never come back. */
-    void forgetHistory(String place) {
-        saved.edit().remove(HISTORY + place).apply();
+    /** Lets go of what a place held. Only for a tab that will never come back. False if not saved. */
+    boolean forgetHistory(String place) {
+        return saved.edit().remove(HISTORY + place).commit();
     }
 
     /** The key an older build used for this place, or null if the place was never renamed. */
@@ -93,10 +101,6 @@ final class WidgetStore {
     LayoutHistory oldHistory() {
         String text = saved.getString(OLD_HISTORY, null);
         return text == null ? null : LayoutHistory.parse(text);
-    }
-
-    void forgetOldHistory() {
-        saved.edit().remove(OLD_HISTORY).apply();
     }
 
     /** The id of a widget that was asked for but not yet placed, or 0. */

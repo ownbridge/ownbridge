@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 name: Build OwnBridge
 # Five jobs. "check" and "phone" are meant to be required before a merge to main:
-#   check: compile, Android lint, plain tests, permissions. Runs on every push to a pull request.
+#   check: compile, Android lint, plain tests, permissions, exported parts, safety rules. Runs on every push to a pull request.
 #          It never sees the permanent signing key.
 #   phone: the tests on a virtual phone. Runs on every push to a pull request and on every push to main.
 #          Needs check to pass first. It must not be skipped on pull requests: GitHub counts a skipped
@@ -88,6 +88,10 @@ jobs:
             echo "::error::A Gradle wrapper jar is in the repository ($jars). Add gradle/actions/wrapper-validation, pinned to a commit, before it."
             exit 1
           fi
+      - name: Check the code against the written safety rules
+        run: |
+          (cd .github && python3 -m unittest test_check_rules)
+          python3 .github/check_rules.py source app/src/main
       - name: Build, test the plain Java, and run Android's code checks
         run: |
           gradle --no-daemon -PbuildNumber=$GITHUB_RUN_NUMBER testDebugUnitTest lintDebug assembleDebug assembleDebugAndroidTest assembleRelease
@@ -100,6 +104,13 @@ jobs:
           for file in app.apk release-unsigned.apk; do
             "${tool}aapt2" dump permissions "$file" | sed -n "s/^uses-permission: name='\(.*\)'.*/\1/p" | sort > "found-$file.txt"
             diff permissions.txt "found-$file.txt"
+          done
+      - name: Check that other apps can start nothing outside exported.txt
+        run: |
+          tool=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)
+          for file in app.apk release-unsigned.apk; do
+            "${tool}aapt2" dump xmltree --file AndroidManifest.xml "$file" > "manifest-$file.txt"
+            python3 .github/check_rules.py parts exported.txt "manifest-$file.txt"
           done
       - name: Check that the release build is not debuggable and the test build is
         run: |
