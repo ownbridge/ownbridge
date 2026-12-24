@@ -282,7 +282,7 @@ public class ShadowLogTest {
     public void aPlaceholderWithANewTimeAtEachChangeIsLoggedOnce() throws Exception {
         for (int i = 0; i < 5; i++) {
             long posted = NOW + i * 1000;
-            post(posted, false, 0, NoticeRulesTest.from("Anna", "Hidden", posted + 3));
+            post(posted, false, 0, NoticeRulesTest.from("", "Hidden", posted + 3));
         }
         assertEquals(1, log.newestFirst(NOW).size());
     }
@@ -293,6 +293,41 @@ public class ShadowLogTest {
         post(NOW, false, 0, ahead);
         post(NOW + 10_000, false, 0, ahead, NoticeRulesTest.from("Anna", "two", NOW + 9000));
         assertEquals(Arrays.asList("two", "one"), lines(log, NOW));
+    }
+
+    @Test
+    public void theSameWordsTwiceAreTwoMessagesAlsoWhenTheirClockIsALittleAhead() throws Exception {
+        Notice.Message ok = NoticeRulesTest.from("Anna", "ok", NOW + 1500);
+        Notice.Message when = NoticeRulesTest.from("Anna", "what time?", NOW + 11_500);
+        Notice.Message again = NoticeRulesTest.from("Anna", "ok", NOW + 21_500);
+        post(NOW, false, 0, ok);
+        post(NOW + 10_000, false, 0, ok, when);
+        post(NOW + 20_000, false, 0, ok, when, again);
+        assertEquals(Arrays.asList("ok", "what time?", "ok"), lines(log, NOW));
+        // Sent before the erase by our clock, so it stays out, however far ahead theirs is.
+        log.erase();
+        restart();
+        post(NOW + 20_000, true, NOW + 20_001, ok, when, again);
+        assertTrue(lines(log, NOW).isEmpty());
+    }
+
+    @Test
+    public void anEraseOfLongAgoNoLongerKeepsMessagesOut() throws Exception {
+        post(NOW, true, NOW - 8 * DAY, NoticeRulesTest.from("Anna", "one", 0));
+        assertEquals(1, log.newestFirst(NOW).size());
+    }
+
+    @Test
+    public void aFloodOfAnotherAppDoesNotMakeAShowingMessageNew() throws Exception {
+        Notice.Message one = NoticeRulesTest.from("Anna", "one", NOW - 5);
+        for (int i = 0; i < 45_000; i++) {
+            if (i % 5_000 == 0) {
+                post(NOW + i, false, 0, one);
+            }
+            log.skip(entry("flood", "line " + i, NOW));
+        }
+        assertEquals(1, log.newestFirst(NOW).size());
+        assertTrue("" + log.marks().size(), log.marks().size() <= 20_000);
     }
 
     @Test
@@ -315,7 +350,7 @@ public class ShadowLogTest {
     public void theMarksGoOnInTheNextStore() throws Exception {
         post(NOW, false, 0, NoticeRulesTest.from("Anna", "one", 0));
         ShadowLog next = new ShadowLog(new Memory());
-        next.rememberFrom(log);
+        next.rememberMarks(log.marks());
         log = next;
         post(NOW + 1000, false, 0, NoticeRulesTest.from("Anna", "one", 0));
         assertTrue(lines(log, NOW).isEmpty());

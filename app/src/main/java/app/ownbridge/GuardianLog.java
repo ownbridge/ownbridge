@@ -51,17 +51,19 @@ final class GuardianLog {
     private static NoticeSorter sorter = new NoticeSorter();
     private static ShadowLog log;
     private static Records store;
-    /** The log of a store that was erased. Only the marks of the messages it saw are still used. */
-    private static ShadowLog before;
+    /** The marks of the messages that the log of an erased store saw. None of their words. */
+    private static List<Long> before = Collections.emptyList();
     private static long tidiedAt;
     private static boolean saveIsPlanned;
-    /** Summaries that went away while they waited, and how many wait. */
+    /** The keys of summaries that wait, with how often, and those that went away meanwhile. */
+    private static final Map<String, Integer> SUMMARIES = new HashMap<>();
     private static final Set<String> GONE = new HashSet<>();
-    private static int summariesWaiting;
     /** What went wrong with the store the last time, or empty. */
     private static String trouble = "";
     /** What went wrong with saving, until saving works again. */
     private static String saveTrouble = "";
+    /** What went wrong with removing what is too old, until that works again. */
+    private static String tidyTrouble = "";
 
     /** What the page shows. */
     static final class Look {
@@ -106,7 +108,7 @@ final class GuardianLog {
         String brief = NoticeReader.brief(key);
         WORK.execute(() -> listener.carefully(() -> {
             sorter.gone(brief);
-            if (summariesWaiting > 0) {
+            if (SUMMARIES.containsKey(brief)) {
                 GONE.add(brief);
             }
         }));
@@ -168,15 +170,15 @@ final class GuardianLog {
             TURNED_AWAY.incrementAndGet();
             return;
         }
-        summariesWaiting++;
+        SUMMARIES.merge(notice.key, 1, Integer::sum);
         GONE.remove(notice.key);
         WORK.schedule(() -> {
             noLongerWaits(notice.app);
-            summariesWaiting--;
-            boolean gone = GONE.contains(notice.key);
-            if (summariesWaiting == 0) {
-                GONE.clear();
+            boolean last = SUMMARIES.merge(notice.key, -1, Integer::sum) == 0;
+            if (last) {
+                SUMMARIES.remove(notice.key);
             }
+            boolean gone = last && GONE.remove(notice.key);
             listener.carefully(() -> {
                 log(listener, notice);
                 if (gone) {
@@ -188,7 +190,9 @@ final class GuardianLog {
 
     private static void log(Context context, Notice notice) {
         long now = System.currentTimeMillis();
+        boolean[] opened = new boolean[1];
         with(context, log -> {
+            opened[0] = true;
             log.countOver(TURNED_AWAY.getAndSet(0));
             long erasedAt = erasedAt(context, now);
             for (LogEntry each : sorter.sort(notice, log.choicesAreKnown(), now)) {
@@ -199,6 +203,9 @@ final class GuardianLog {
                 }
             }
         });
+        if (!opened[0]) {
+            TURNED_AWAY.incrementAndGet(); // It is lost, and counted once the store opens again.
+        }
         if (!trouble.isEmpty()) {
             saveTrouble = trouble;
         }
@@ -224,6 +231,10 @@ final class GuardianLog {
 
     /** Reading the log from memory works also on a full phone, so this trouble is kept apart. */
     private static void save(Context app) {
+        if (log == null || !log.hasUnsaved()) { // Then no store need be opened, or even made, for it.
+            saveTrouble = "";
+            return;
+        }
         withCare(app, ShadowLog::save);
         saveTrouble = trouble;
     }
@@ -244,11 +255,12 @@ final class GuardianLog {
                     look.entries = log.newestFirst(System.currentTimeMillis());
                     look.leftOutApps = log.leftOutApps();
                     look.choicesAreKnown = log.choicesAreKnown();
-                    look.over = log.over();
+                    look.over = log.over() + TURNED_AWAY.get();
                     look.damagedPages = log.damagedPages();
                 });
             }
-            look.trouble = saveTrouble.isEmpty() ? trouble : saveTrouble;
+            look.trouble = !saveTrouble.isEmpty() ? saveTrouble
+                    : !trouble.isEmpty() ? trouble : tidyTrouble;
             shown.accept(look);
         });
     }
@@ -304,10 +316,12 @@ final class GuardianLog {
         Context app = context.getApplicationContext();
         try {
             WORK.submit(() -> {
-                before = log == null ? before : log;
+                before = log == null ? before : log.marks();
                 log = null;
                 store = null;
+                trouble = "";
                 saveTrouble = "";
+                tidyTrouble = "";
                 erasing.run(); // First of all, also if the phone is too full to write anything down.
                 rememberErased(app);
                 saved(app).edit().putBoolean(STARTED, false).commit();
@@ -337,6 +351,7 @@ final class GuardianLog {
         if (wasStarted(context) && Math.abs(now - tidiedAt) >= TIDY_EVERY_MS) {
             tidiedAt = now;
             withCare(context, log -> log.tidy(now));
+            tidyTrouble = trouble;
         }
     }
 
@@ -350,10 +365,8 @@ final class GuardianLog {
             Records now = LockedStorage.working(context).records();
             if (log == null || store != now) {
                 ShadowLog opened = new ShadowLog(now);
-                if (before != null) {
-                    opened.rememberFrom(before);
-                    before = null;
-                }
+                opened.rememberMarks(before);
+                before = Collections.emptyList();
                 log = opened;
                 store = now;
                 saved(context).edit().putBoolean(STARTED, true).commit();

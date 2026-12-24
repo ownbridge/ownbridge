@@ -162,7 +162,8 @@ public class NoticeRulesTest {
 
     @Test
     public void aMessageWithoutATrueTimeIsKnownWithoutIt() {
-        for (long time : new long[] {0, -1, NOW / 1000, NOW + 2 * NoticeRules.DAY_MS, NOW, NOW - 9}) {
+        for (long time : new long[] {0, -1, NOW / 1000, NOW + 2 * NoticeRules.DAY_MS,
+                NOW + NoticeRules.DAY_MS / 2}) {
             LogEntry entry = only(chat(false, from("Anna", "one", time)));
             assertFalse("" + time, entry.hasTime());
             assertEquals("when it was posted", NOW - 10, entry.sent);
@@ -176,6 +177,15 @@ public class NoticeRulesTest {
     }
 
     @Test
+    public void theSameWordsInAnotherChatWithoutATimeAreAnotherMessage() {
+        Notice other = new Notice("com.chat", "another key", NOW - 10);
+        other.title = "Bob";
+        other.messages.add(from("", "ok", 0));
+        assertNotEquals(only(other).markWithoutTime,
+                only(chat(false, from("", "ok", 0))).markWithoutTime);
+    }
+
+    @Test
     public void anAppCannotWriteAmongOurOwnWords() {
         assertEquals("", only(notice("sent by you", "Title", "Text")).category);
         assertEquals("email", only(notice("email", "Title", "Text")).category);
@@ -185,6 +195,17 @@ public class NoticeRulesTest {
     public void aCodeBehindTheLineThatIsKeptCountsToo() {
         assertEquals(LogEntry.Withheld.CODE,
                 only(notice("", "Bank", "Sign in\nYour code is 482913")).withheld);
+        LogEntry message = only(chat(false, from("Bank", "Hello\nYour code is 482913", NOW - 20)));
+        assertEquals(LogEntry.Withheld.CODE, message.withheld);
+        assertFalse(message.hasWords());
+    }
+
+    @Test
+    public void aCodeAloneInATitleIsFoundButAPhoneNumberAsASenderIsNone() {
+        assertEquals(LogEntry.Withheld.CODE, only(notice("", "482913", "Example Bank")).withheld);
+        Notice chat = chat(false, from("0612345678", "Dinner?", NOW - 20));
+        chat.title = "0612345678";
+        assertEquals("Dinner?", only(chat).line);
     }
 
     @Test

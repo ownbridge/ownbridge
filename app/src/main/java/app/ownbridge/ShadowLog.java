@@ -82,8 +82,8 @@ final class ShadowLog {
     private List<LogEntry> lines = new ArrayList<>();
     private int bytes;
     private boolean unsaved;
-    /** The messages that were seen before, by their mark. */
-    private final Map<Long, Boolean> known = new LinkedHashMap<Long, Boolean>() {
+    /** The messages that were seen before, by their mark. The one not seen for longest goes first. */
+    private final Map<Long, Boolean> known = new LinkedHashMap<Long, Boolean>(16, 0.75f, true) {
         @Override
         protected boolean removeEldestEntry(Map.Entry<Long, Boolean> eldest) {
             return size() > MOST_KNOWN;
@@ -164,8 +164,11 @@ final class ShadowLog {
             }
             after = Math.max(after, since <= now ? since : 0); // From a clock that was ahead.
         }
+        if (after < now - NoticeRules.KEEP_MS) {
+            return true; // So long ago that it no longer matters.
+        }
         // Without a true time nobody can tell whether one that was already showing is from before.
-        return after <= 0 || (entry.hasTime() || !entry.late) && entry.sent > after;
+        return (entry.hasTime() || !entry.late) && entry.sent > after;
     }
 
     /** It is not logged, and not later either when its app posts it again. */
@@ -173,9 +176,13 @@ final class ShadowLog {
         remember(entry);
     }
 
-    /** Takes over which messages were seen before, when another store takes the place of the old one. */
-    void rememberFrom(ShadowLog before) {
-        known.putAll(before.known);
+    /** The marks of the messages that were seen, for the log that takes the place of this one. */
+    List<Long> marks() {
+        return new ArrayList<>(known.keySet());
+    }
+
+    void rememberMarks(List<Long> marks) {
+        marks.forEach(mark -> known.put(mark, true));
     }
 
     private void remember(LogEntry entry) {

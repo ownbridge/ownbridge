@@ -67,22 +67,13 @@ public final class GuardianAppsActivity extends LookedActivity {
     private void refresh() {
         // Finding the names takes a while, and must hold up neither the log nor the screen.
         GuardianLog.look(this, look -> NAMES.execute(() -> {
-            Set<String> apps = new HashSet<>(look.leftOutApps);
-            look.entries.forEach(each -> apps.add(each.app));
-            try {
-                for (LauncherActivityInfo each : getSystemService(LauncherApps.class)
-                        .getActivityList(null, Process.myUserHandle())) {
-                    apps.add(each.getComponentName().getPackageName());
-                }
-            } catch (RuntimeException noAnswer) {
-                // Then only those that the log knows of are shown.
-            }
-            apps.remove(getPackageName());
             Map<String, String> names = new HashMap<>();
-            for (String app : apps) {
-                names.put(app, GuardianLogActivity.nameOf(getPackageManager(), app));
+            try {
+                findNames(look, names);
+            } catch (RuntimeException noAnswer) {
+                // Then only those that were found are shown. A fault here must not take home down.
             }
-            List<String> sorted = new ArrayList<>(apps);
+            List<String> sorted = new ArrayList<>(names.keySet());
             Collator byName = Collator.getInstance();
             sorted.sort((a, b) -> byName.compare(names.get(a), names.get(b)));
             main.post(() -> {
@@ -91,6 +82,20 @@ public final class GuardianAppsActivity extends LookedActivity {
                 }
             });
         }));
+    }
+
+    private void findNames(GuardianLog.Look look, Map<String, String> names) {
+        Set<String> apps = new HashSet<>(look.leftOutApps);
+        look.entries.forEach(each -> apps.add(each.app));
+        apps.forEach(app -> names.put(app, GuardianLogActivity.nameOf(getPackageManager(), app)));
+        for (LauncherActivityInfo each : getSystemService(LauncherApps.class)
+                .getActivityList(null, Process.myUserHandle())) {
+            String app = each.getComponentName().getPackageName();
+            if (!app.equals(getPackageName())) {
+                names.computeIfAbsent(app, name ->
+                        GuardianLogActivity.nameOf(getPackageManager(), name));
+            }
+        }
     }
 
     private void render(List<String> apps, Map<String, String> names, Set<String> leftOut,

@@ -17,6 +17,7 @@ final class NoticeRules {
     static final long KEEP_MS = 7 * DAY_MS;
     /** A time before this, in 2001, is no time in milliseconds. */
     private static final long EARLIEST = 1_000_000_000_000L;
+    private static final long CLOCKS_DIFFER_MS = 5 * 60 * 1000L;
     private static final Set<String> KNOWN = new HashSet<>(Arrays.asList("alarm", "call", "email",
             "err", "event", "location_sharing", "missed_call", "msg", "navigation", "progress", "promo",
             "recommendation", "reminder", "service", "social", "status", "stopwatch", "sys", "transport",
@@ -38,6 +39,7 @@ final class NoticeRules {
                 || all == LogEntry.Withheld.ALARM) {
             LogEntry.Withheld why = all != LogEntry.Withheld.NOTHING ? all
                     : LoginCodes.mayHold(notice.text, notice.title)
+                            || LoginCodes.mayHold(notice.title) // Here the title may be the code.
                             ? LogEntry.Withheld.CODE : LogEntry.Withheld.NOTHING;
             String line = why == LogEntry.Withheld.NOTHING ? firstLine(notice.text) : "";
             LogEntry entry = new LogEntry(notice.app, notice.title, "", line, category(notice),
@@ -73,20 +75,22 @@ final class NoticeRules {
         String sender = keep ? message.sender : "";
         String own = message.own ? "own" : "other";
 
-        // Not the name of the chat, because some apps put a count of new messages in it. A message
-        // from after its own notification has no true time: Android itself puts such a one in place of
-        // words it hides from us, with a new time at every change. One a little ahead can also be a
-        // fast clock, so it is known by its time as well.
+        // Not the name of the chat, because some apps put a count of new messages in it. A message can
+        // be a little ahead of its own notification, as no two clocks agree. But where Android hides
+        // words from us, it puts one message without a name in their place, with a new time at every
+        // change. That time says nothing.
         boolean usable = message.sent >= EARLIEST && message.sent <= now + DAY_MS;
         long withoutTime = LogEntry.markOf(notice.app, "no time", notice.key, sender, line, own);
         long mark = usable ? LogEntry.markOf(notice.app, "message", sender, line, own, "" + message.sent)
                 : withoutTime;
-        boolean trusted = usable && message.sent <= notice.posted;
+        boolean hidden = message.sent > notice.posted && !message.own
+                && message.sender.trim().isEmpty() && notice.messages.size() == 1;
+        boolean trusted = usable && !hidden && message.sent <= notice.posted + CLOCKS_DIFFER_MS;
         LogEntry.Level level = message.own ? LogEntry.Level.LEFT_ALONE
                 : group ? LogEntry.Level.DIGEST : LogEntry.Level.SHOW;
         return new LogEntry(notice.app, chat, group && !message.own ? sender : "", line,
                 category(notice), level, why, message.own, notice.late, now,
-                trusted ? message.sent : notice.posted, mark, trusted ? 0 : withoutTime);
+                trusted ? Math.min(message.sent, notice.posted) : notice.posted, mark, trusted ? 0 : withoutTime);
     }
 
     /** Only Android's own words, because the page shows it among ours and an app can write anything. */
