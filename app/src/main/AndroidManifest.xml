@@ -64,6 +64,11 @@
             android:exported="false"
             android:theme="@style/SettingsTheme" />
 
+        <activity
+            android:name=".LayoutFileActivity"
+            android:exported="false"
+            android:theme="@style/SettingsTheme" />
+
         <!-- Lets an app ask us to pin a widget it made itself, as Claude does for its custom widgets. -->
         <activity
             android:name=".PinWidgetActivity"

@@ -45,6 +45,11 @@ final class AppNames {
         return own == null ? original : own;
     }
 
+    /** Every name the owner gave, by app key. */
+    Map<String, String> all() {
+        return new LinkedHashMap<>(names);
+    }
+
     boolean has(String key) {
         return names.containsKey(key);
     }

@@ -5,6 +5,9 @@ package app.ownbridge;
 import android.content.Context;
 import android.content.SharedPreferences;
 
+import java.util.LinkedHashMap;
+import java.util.Map;
+
 /** How the owner likes the home screen to look. */
 final class LookStore {
     /** The entries of the menu that a long press on an app opens, which can each be switched off. */
@@ -26,11 +29,32 @@ final class LookStore {
     private static final float FIRST_ALONG = 0.6f;
     private static final int FIRST_BAR_SEE_THROUGH = 32;
     static final String BAR_ORDER = "bar.order";
+    static final String ICON_PERCENT = "iconPercent";
 
     private final SharedPreferences saved;
 
     LookStore(Context context) {
         saved = context.getSharedPreferences("look", Context.MODE_PRIVATE);
+    }
+
+    /**
+     * What the owner set, as text, for a layout file. What was never set is left out, so it follows
+     * the standard of the phone it is loaded on.
+     */
+    Map<String, String> forFile() {
+        Map<String, ?> all = saved.getAll();
+        Map<String, String> found = new LinkedHashMap<>();
+        for (Map.Entry<String, LookSettings.Rule> each : LookSettings.ALL.entrySet()) {
+            Object value = all.get(each.getKey());
+            if (each.getKey().equals(ICON_PERCENT) && all.containsKey("iconSize")) {
+                value = iconPercent(); // The first builds saved it as one of three sizes.
+            }
+            String text = value == null ? null : each.getValue().write(value);
+            if (text != null) {
+                found.put(each.getKey(), text);
+            }
+        }
+        return found;
     }
 
     // ---- Icon size -----------------------------------------------------------------------
@@ -40,14 +64,14 @@ final class LookStore {
      * three choices instead, which are read as the nearest percentage until a new one is saved.
      */
     int iconPercent() {
-        if (saved.contains("iconPercent")) {
-            return IconSize.clamp(saved.getInt("iconPercent", IconSize.STANDARD_PERCENT));
+        if (saved.contains(ICON_PERCENT)) {
+            return IconSize.clamp(saved.getInt(ICON_PERCENT, IconSize.STANDARD_PERCENT));
         }
         return IconSize.fromOldChoice(saved.getInt("iconSize", MIDDLE));
     }
 
     void setIconPercent(int percent) {
-        saved.edit().putInt("iconPercent", IconSize.clamp(percent)).apply();
+        saved.edit().putInt(ICON_PERCENT, IconSize.clamp(percent)).apply();
     }
 
     /** Whether the full list of apps uses the desktop's icon size. */

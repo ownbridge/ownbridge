@@ -9,6 +9,12 @@ The layout follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
 
 ### Added
 
+- Settings, Layout file: save your layout and settings to a file, on the phone or in your cloud storage. It holds your look, tabs, pinned and hidden apps, bottom bar, app names, and where your widgets and desktop icons are. It is not encrypted. Loading a file comes in the next version.
+
+## [0.3.66] - 2026-12-24
+
+### Added
+
 - Settings, Storage has a new line, Safety settings. The Guardian will keep its rules there. If someone puts an old copy of them back, OwnBridge notices, and does not use it until you say so. If your phone has a screen lock, it asks for that or your fingerprint first. Tap the line to test it.
 - Important questions, such as erasing locked storage or removing a tab, ignore a tap while another app is drawing over them.
 
@@ -144,7 +150,8 @@ The first public version. It was not put on the Releases page.
 - Locked storage: two encrypted stores on the phone. One opens by itself, the other only with your fingerprint, face or screen lock. Nothing is stored in them yet.
 - No internet permission. The app asks for three permissions, listed in `permissions.txt`.
 
-[Unreleased]: https://github.com/ownbridge/ownbridge/compare/v0.3.64...HEAD
+[Unreleased]: https://github.com/ownbridge/ownbridge/compare/v0.3.66...HEAD
+[0.3.66]: https://github.com/ownbridge/ownbridge/releases/tag/v0.3.66
 [0.3.64]: https://github.com/ownbridge/ownbridge/releases/tag/v0.3.64
 [0.3.56]: https://github.com/ownbridge/ownbridge/releases/tag/v0.3.56
 [0.3.52]: https://github.com/ownbridge/ownbridge/releases/tag/v0.3.52
