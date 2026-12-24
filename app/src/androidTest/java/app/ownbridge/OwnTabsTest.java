@@ -234,8 +234,11 @@ public class OwnTabsTest {
                     TextView status = places.getChildAt(i).findViewById(R.id.service_status);
                     assertEquals(names[i], name.getText().toString());
                     assertEquals("Not set up", status.getText().toString());
-                    assertEquals(names[i] + " is cut off", 0, name.getLayout().getEllipsisCount(0));
-                    assertEquals("the status is cut off", 0, status.getLayout().getEllipsisCount(0));
+                    for (TextView each : new TextView[] {name, status}) {
+                        assertEquals(each.getText() + " needs two lines", 1, each.getLineCount());
+                        assertEquals(each.getText() + " is cut off", 0,
+                                each.getLayout().getEllipsisCount(0));
+                    }
                 }
                 activity.findViewById(R.id.app_button).performClick();
                 assertEquals(View.GONE, places.getVisibility());

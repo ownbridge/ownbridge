@@ -158,6 +158,7 @@ final class LayoutHistory {
     /**
      * Makes a new version after the current one because of something done in another place. The owner
      * did nothing here, so what could be redone stays: {@code also} makes the same change to that.
+     * Only when there are too many versions does the oldest go, as with any change.
      */
     void slipIn(String label, Move move, UnaryOperator<WidgetLayout> also) {
         List<Version> later = new ArrayList<>(versions.subList(at + 1, versions.size()));
@@ -176,6 +177,21 @@ final class LayoutHistory {
         }
         while (versions.size() > MAX_VERSIONS) {
             versions.remove(versions.size() - 1);
+        }
+    }
+
+    /**
+     * Puts a widget that must stay into this version and its neighbours that lack it. {@code step} is
+     * the way the owner was going. No version is added, so undo and redo go on from here.
+     */
+    void keepIn(int id, int step, UnaryOperator<WidgetLayout> with) {
+        int first = at;
+        while (at(first - step) != null && at(first - step).find(id) == null) {
+            first -= step;
+        }
+        for (int i = first; at(i) != null && at(i).find(id) == null; i += step) {
+            Version each = versions.get(i);
+            versions.set(i, new Version(each.label, with.apply(each.layout), each.move));
         }
     }
 
@@ -212,6 +228,14 @@ final class LayoutHistory {
     /** What this version brought in from another place or sent there, or null. */
     Move moveAt(int index) {
         return versions.get(index).move;
+    }
+
+    /** Notes afterwards that a version moved a widget. What it said before stays. */
+    void noteMove(int index, Move move) {
+        Version each = versions.get(index);
+        if (each.move == null) {
+            versions.set(index, new Version(each.label, each.layout, move));
+        }
     }
 
     /** Goes straight to one version, oldest first from 0. */

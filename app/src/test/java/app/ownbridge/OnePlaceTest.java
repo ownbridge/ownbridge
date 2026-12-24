@@ -162,7 +162,80 @@ public class OnePlaceTest {
         goTo(DESKTOP, all.get(DESKTOP).position() + 1, withoutMusic);
         expect("[2, 1]", "[3]");
         goTo(DESKTOP, all.get(DESKTOP).position() - 1, withoutMusic);
-        expect("[2, 1]", "[3]");
+        expect("[1, 2]", "[3]");
+        undoToTheStart(withoutMusic);
+    }
+
+    @Test
+    public void undoDoesNotGetStuckWhenTheTabItCameBackFromIsGone() {
+        move(1, "MUSIC");
+        add(DESKTOP, 4);
+        undo("MUSIC");
+        undoToTheStart(Arrays.asList(DESKTOP, "HEALTH"));
+    }
+
+    private void undoToTheStart(List<String> shown) {
+        for (int i = all.get(DESKTOP).position() - 1; i >= 0; i--) {
+            goTo(DESKTOP, i, shown);
+            assertEquals("undo is stuck", i, all.get(DESKTOP).position());
+        }
+        assertEquals("[]", ids(DESKTOP));
+    }
+
+    @Test
+    public void aFarJumpGoesByTheLastThingThatHappenedToAWidget() {
+        move(1, "MUSIC");
+        undo(DESKTOP);
+        remove(DESKTOP, 1);
+        add(DESKTOP, 4);
+        redo("MUSIC");
+        undo("MUSIC");
+        move(1, "HEALTH");
+        int newest = all.get(DESKTOP).position();
+        goTo(DESKTOP, 2, SHOWN);
+        assertEquals("[1, 2]", ids(DESKTOP));
+        goTo(DESKTOP, newest, SHOWN);
+        assertEquals("[1]", ids("HEALTH"));
+    }
+
+    @Test
+    public void undoAfterRedoingAnOldAddPutsTheWidgetBackInItsDrawer() {
+        move(1, "MUSIC");
+        goTo(DESKTOP, 0, SHOWN);
+        expect("[]", "[3, 1]");
+        redo(DESKTOP);
+        expect("[1]", "[3]");
+        undo(DESKTOP);
+        expect("[]", "[3, 1]");
+    }
+
+    @Test
+    public void aPlainUndoAndRedoOfAMoveAddNoVersions() {
+        move(1, "MUSIC");
+        List<String> before = all.get("MUSIC").labels();
+        undo(DESKTOP);
+        redo(DESKTOP);
+        undo("MUSIC");
+        redo("MUSIC");
+        assertEquals(before, all.get("MUSIC").labels());
+        assertEquals(4, all.get(DESKTOP).labels().size());
+    }
+
+    @Test
+    public void aFullHistoryAtItsStartTakesInAWidgetAndStaysThere() {
+        for (int i = 0; i < LayoutHistory.MAX_VERSIONS; i++) {
+            add("MUSIC", 100 + i);
+        }
+        goTo("MUSIC", 0, SHOWN);
+        move(1, "HEALTH");
+        LayoutHistory music = all.get("MUSIC");
+        music.slipIn("Moved 9", new LayoutHistory.Move(9, DESKTOP),
+                layout -> layout.with(new WidgetLayout.Placement(9, "MUSIC", 100)));
+        assertEquals(LayoutHistory.MAX_VERSIONS, music.labels().size());
+        assertEquals(1, music.position());
+        assertNotNull(music.current().find(9));
+        undo("MUSIC");
+        assertNull(music.current().find(9));
     }
 
     @Test
@@ -290,15 +363,11 @@ public class OnePlaceTest {
                     int to = what < 6 ? history.position() - 1 : what < 8 ? history.position() + 1
                             : random.nextInt(versions);
                     to = Math.max(0, Math.min(versions - 1, to));
-                    List<String> labels = history.labels();
-                    for (int i = Math.min(to, history.position()) + 1;
-                            i <= Math.max(to, history.position()); i++) {
-                        String[] words = labels.get(i).split(" ");
-                        if (words[0].equals(to < history.position() ? "Added" : "Removed")) {
-                            mayGo.add(Integer.parseInt(words[1]));
-                        }
-                    }
+                    mayGo = lastAddedOrRemoved(history, to);
                     goTo(place, to, shown);
+                    if (shown == SHOWN) {
+                        assertEquals("seed " + seed + ", step " + step, to, history.position());
+                    }
                     assertTrue(all.get(place).labels().size() <= LayoutHistory.MAX_VERSIONS);
                 }
                 Set<Integer> lost = new HashSet<>(before);
@@ -311,6 +380,24 @@ public class OnePlaceTest {
             }
         }
         assertTrue("hardly anything was moved", moved > 5000);
+    }
+
+    /** The widgets whose last leaving, on the way to a version, is by their own add or removal. */
+    private static Set<Integer> lastAddedOrRemoved(LayoutHistory history, int to) {
+        Set<Integer> found = new HashSet<>();
+        int step = to < history.position() ? -1 : 1;
+        for (int id : history.current().ids()) {
+            for (int i = to; i != history.position(); i -= step) {
+                if (history.at(i).find(id) == null && history.at(i - step).find(id) != null) {
+                    String label = history.labels().get(Math.max(i, i - step));
+                    if (label.equals((step < 0 ? "Added " : "Removed ") + id)) {
+                        found.add(id);
+                    }
+                    break;
+                }
+            }
+        }
+        return found;
     }
 
     private Set<Integer> onScreen() {

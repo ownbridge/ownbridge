@@ -84,6 +84,7 @@ final class OnePlace {
             for (String other : all.keySet()) {
                 if (!other.equals(place) && all.get(other).current().find(id) != null) {
                     letGo(other, id, to < from ? -1 : 1, place);
+                    noteWhereFrom(here, id, from, to, other);
                 }
             }
         }
@@ -102,7 +103,21 @@ final class OnePlace {
                 takeIn(move.elsewhere, move.id, to < from ? -1 : 1, place, before.find(move.id));
             } else {
                 WidgetLayout.Placement stays = before.find(move.id);
-                here.slipIn(words.moved(move.id, place), move, layout -> with(layout, stays));
+                here.keepIn(move.id, to < from ? -1 : 1, layout -> with(layout, stays));
+            }
+        }
+    }
+
+    /**
+     * Redoing an old "Added" can take a widget out of a drawer it was carried to since. The version
+     * then says so, and pressing undo puts the widget back in that drawer.
+     */
+    private static void noteWhereFrom(LayoutHistory here, int id, int from, int to, String other) {
+        int step = to < from ? -1 : 1;
+        for (int i = to; i != from; i -= step) {
+            if (here.at(i - step).find(id) == null) {
+                here.noteMove(Math.max(i, i - step), new LayoutHistory.Move(id, other));
+                return;
             }
         }
     }
@@ -117,13 +132,13 @@ final class OnePlace {
     }
 
     /**
-     * The move by which a widget left, on the way from one version to another. Null if it left
+     * The move by which a widget last left, on the way from one version to another. Null if it left
      * because the owner had added it (and that was undone) or removed it (and that was redone).
      */
     private static LayoutHistory.Move moveCrossed(LayoutHistory here, int id, int from, int to) {
         int step = to < from ? -1 : 1;
-        for (int i = from; i != to; i += step) {
-            if (here.at(i + step).find(id) == null) {
+        for (int i = to - step; i != from - step; i -= step) {
+            if (here.at(i + step).find(id) == null && here.at(i).find(id) != null) {
                 LayoutHistory.Move move = here.moveAt(Math.max(i, i + step));
                 return move != null && move.id == id ? move : null;
             }
