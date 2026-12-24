@@ -216,7 +216,7 @@ public class HomeActivity extends LookedActivity {
         return super.dispatchTouchEvent(event);
     }
 
-    /** With "By time of day" chosen, redraws at the minute day or night starts, if the screen is still on. */
+    /** With "By time of day" chosen, looks again at the minute day or night starts, if the screen is still on. */
     private void scheduleLookChange() {
         main.removeCallbacks(lookChanged);
         if (look.theme() != LookStore.BY_TIME) {

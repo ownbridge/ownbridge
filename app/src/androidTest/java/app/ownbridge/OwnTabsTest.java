@@ -355,7 +355,12 @@ public class OwnTabsTest {
                 assertFalse("the add would be lost", activity.canStartAnew());
             });
             Waits.until(home, "Android asked nothing", activity -> !activity.hasWindowFocus());
+            find(node -> !context.getPackageName().contentEquals(node.getPackageName()), "Android's question");
             nightIs(true);
+            home.onActivity(HomeActivity::followTheTime);
+            SystemClock.sleep(1500);
+            assertSame("the screen was started anew", first, itself(home));
+            home.onActivity(activity -> assertTrue("the add was lost", activity.widgetDesk().isBusy()));
             InstrumentationRegistry.getInstrumentation().getUiAutomation()
                     .performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK);
             Waits.until(home, "the night never came", activity -> activity != first && isDark(activity));

@@ -329,7 +329,8 @@ public class FloatingBarTest {
                 send(down, MotionEvent.ACTION_MOVE, music[0], border + (step % 2 == 0 ? 3 : -3));
             }
             send(down, MotionEvent.ACTION_UP, music[0], border + 3);
-            InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+            Waits.until(home, "a finger that trembles counts as still, so the menu opens", activity ->
+                    !activity.hasWindowFocus());
             assertEquals("", look.barOrder());
         }
     }
