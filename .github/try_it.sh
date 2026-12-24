@@ -180,8 +180,19 @@ pages() {
     adb shell input swipe $(at 50 50) $(at 50 50) 1200; sleep 2
     # The last line of the desktop's menu is settings.
     tap_text "OwnBridge settings"; shot "8-$theme-settings" 3
+    adb shell input swipe $(at 50 80) $(at 50 10) 200; adb shell input swipe $(at 50 80) $(at 50 10) 200; sleep 1
+    tap_text "Layout file"; shot "8-$theme-layout-file" 2
     adb shell input keyevent KEYCODE_HOME; sleep 2
   done
 }
 # Pictures to look at, not a test: a button that could not be found must not fail the run.
+# A desktop with a grey tile on it, as a loaded layout file leaves one.
+tile() {
+  adb shell am force-stop "$APP"
+  adb shell "run-as $APP sh -c 'cat > shared_prefs/widgets.xml'" <<'XML'
+<?xml version='1.0' encoding='utf-8' standalone='yes' ?><map><string name="history.desktop">at=0&#10;Start&#9;-1,desktop,120,0,1,3,2,</string><string name="tile.-1">0&#9;com.nobody.made/com.nobody.made.Clock&#9;Their clock</string></map>
+XML
+  adb shell input keyevent KEYCODE_HOME; shot 8-tile 5
+}
+tile || echo "::warning::The picture of the grey tile could not be made."
 pages || echo "::warning::Not all pictures of the pages could be made."

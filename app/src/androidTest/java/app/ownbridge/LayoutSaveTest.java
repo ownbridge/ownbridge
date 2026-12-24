@@ -56,7 +56,7 @@ public class LayoutSaveTest {
     @Before
     @After
     public void startAndEndWithNothingSaved() {
-        for (String each : new String[] {"look", "pins", "widgets"}) {
+        for (String each : new String[] {"look", "pins", "widgets", LayoutSwap.SAVED}) {
             context.getSharedPreferences(each, Context.MODE_PRIVATE).edit().clear().commit();
         }
         target.delete();
@@ -240,7 +240,7 @@ public class LayoutSaveTest {
         return null;
     }
 
-    private static String wordsIn(View view) {
+    static String wordsIn(View view) {
         if (view instanceof TextView) {
             return ((TextView) view).getText().toString();
         }
@@ -253,8 +253,8 @@ public class LayoutSaveTest {
         return words.toString();
     }
 
-    private void shell(String command) throws IOException {
-        try (ParcelFileDescriptor said = phone.getUiAutomation().executeShellCommand(command);
+    static void shell(String command) throws IOException {
+        try (ParcelFileDescriptor said = InstrumentationRegistry.getInstrumentation().getUiAutomation().executeShellCommand(command);
                 java.io.InputStream in = new ParcelFileDescriptor.AutoCloseInputStream(said)) {
             while (in.read() >= 0) {
                 continue; // Until the command is done.

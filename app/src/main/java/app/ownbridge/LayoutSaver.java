@@ -98,6 +98,10 @@ final class LayoutSaver {
                 with(all, each.appKey, app -> all.file.icons.add(new LayoutFile.Icon(app, cells)));
                 continue;
             }
+            if (WidgetStore.isTile(each.id)) {
+                gatherTile(all, store.tile(each.id), each, cells);
+                continue;
+            }
             AppWidgetProviderInfo info = AppWidgetManager.getInstance(context).getAppWidgetInfo(each.id);
             String profile = info == null ? null : profiles.nameOf(info.getProfile());
             if (profile == null || !LayoutFile.isComponent(info.provider.flattenToString())) {
@@ -108,6 +112,18 @@ final class LayoutSaver {
                     new LayoutFile.Part(profile, info.provider.flattenToString()),
                     info.loadLabel(context.getPackageManager())));
         }
+    }
+
+    /** A widget of an earlier file that was not set up yet goes on to the next file. */
+    private void gatherTile(Gathered all, WidgetStore.Tile tile, WidgetLayout.Placement placed,
+            LayoutFile.Cells cells) {
+        String profile = tile == null ? null : profiles.nameOf(tile.profile);
+        if (profile == null || !LayoutFile.isComponent(tile.component)) {
+            all.leftOut++;
+            return;
+        }
+        all.file.widgets.add(new LayoutFile.Widget(placed.place, placed.heightDp, cells,
+                new LayoutFile.Part(profile, tile.component), tile.label));
     }
 
     // ---- Writing -------------------------------------------------------------------------
@@ -159,7 +175,7 @@ final class LayoutSaver {
     }
 
     /** Stops soon after the most a layout file can be, whatever the place goes on sending. */
-    private byte[] read(Uri where) throws IOException {
+    byte[] read(Uri where) throws IOException {
         try (InputStream in = there(context.getContentResolver().openInputStream(where))) {
             ByteArrayOutputStream all = new ByteArrayOutputStream();
             byte[] piece = new byte[8192];

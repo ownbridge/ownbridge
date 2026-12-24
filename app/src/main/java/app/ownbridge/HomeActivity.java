@@ -3,6 +3,7 @@
 package app.ownbridge;
 
 import android.app.role.RoleManager;
+import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.graphics.Insets;
@@ -18,6 +19,8 @@ import android.widget.Toast;
 
 /** The home screen: the wallpaper, the bottom bar, and the panel of apps above it. */
 public class HomeActivity extends LookedActivity {
+    private static final long LAYOUT_WORKS_MS = 2000;
+
     private final Handler main = new Handler(Looper.getMainLooper());
 
     private AppList appList;
@@ -32,14 +35,26 @@ public class HomeActivity extends LookedActivity {
     private Desktop desktop;
     private PanelCarry carry;
     private PinnedDrop pinnedDrop;
+    private LayoutSwap swap;
+    /** The layout has been on the screen with its apps for a moment, so it works. */
+    private final Runnable layoutWorks = this::settleLayout;
+    private boolean drawnWithApps;
     /** The look this screen was drawn in: dark, light or follow the phone (never "by time of day"). */
     private int shownTheme;
     /** Redraws the screen when the time of day changes the look. */
     private final Runnable lookChanged = this::recreate;
 
+    /** Puts a loaded layout in place first, because even the colours of this screen are part of it. */
+    @Override
+    protected void attachBaseContext(Context base) {
+        new LayoutSwap(base).finish();
+        super.attachBaseContext(base);
+    }
+
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
+        swap = new LayoutSwap(this);
         setContentView(R.layout.home);
         appList = new AppList(this);
         store = new PinStore(this);
@@ -75,11 +90,10 @@ public class HomeActivity extends LookedActivity {
         DropBins bins = new DropBins(this);
         desktop.useBins(bins, appMenu);
         desk.useBins(bins);
-        BarDrop barDrop = new BarDrop(desktop, store, () -> apps.byKey().keySet(),
-                bar::draw, bar.places());
+        BarDrop barDrop = new BarDrop(desktop, store, bar::draw, bar.places());
         desktop.useBar(barDrop);
-        pinnedDrop = new PinnedDrop(this, barDrop, store, look::pinnedCapacity,
-                panel.pinnedHost());
+        pinnedDrop = new PinnedDrop(this, barDrop, store, () -> apps.byKey().keySet(),
+                look::pinnedCapacity, panel.pinnedHost());
         desktop.usePins(pinnedDrop);
         // An app lifted from the bottom bar is moved, not copied: dropped anywhere but on the bar
         // (the desktop, the pinned places), it leaves its place. After a drop on the pinned places
@@ -120,6 +134,10 @@ public class HomeActivity extends LookedActivity {
     @Override
     protected void onResume() {
         super.onResume();
+        if (swap.isWaiting()) {
+            recreate(); // A layout was loaded or undone in settings. It is put in place on the way up.
+            return;
+        }
         if (look.lookNow() != shownTheme) {
             recreate(); // Dark or light was changed in settings, or the time of day changed it.
             return;
@@ -156,6 +174,9 @@ public class HomeActivity extends LookedActivity {
 
     @Override
     protected void onStop() {
+        if (drawnWithApps) {
+            settleLayout();
+        }
         apps.stop();
         carry.cancel();
         desk.stopEditing();
@@ -165,6 +186,7 @@ public class HomeActivity extends LookedActivity {
 
     @Override
     protected void onDestroy() {
+        main.removeCallbacks(layoutWorks);
         apps.close();
         super.onDestroy();
     }
@@ -229,6 +251,23 @@ public class HomeActivity extends LookedActivity {
             StarterBar.fill(this, apps.all(), store);
         }
         redraw(); // The icons on the desktop can only be drawn once the apps are known.
+        if (!drawnWithApps && !isDestroyed()) {
+            main.postDelayed(layoutWorks, LAYOUT_WORKS_MS);
+        }
+        drawnWithApps = true;
+    }
+
+    /** A new layout is kept once this screen has shown it and still runs. Until then it can go back. */
+    private void settleLayout() {
+        main.removeCallbacks(layoutWorks);
+        LayoutSwap.Ended ended = swap.settle();
+        if (ended == LayoutSwap.Ended.NOTHING) {
+            return;
+        }
+        desk.layoutSettled();
+        int words = ended == LayoutSwap.Ended.LOADED ? R.string.layout_loaded
+                : ended == LayoutSwap.Ended.UNDONE ? R.string.layout_undone : R.string.layout_went_back;
+        Toast.makeText(this, words, Toast.LENGTH_LONG).show();
     }
 
     /** For the tests on the virtual phone. */

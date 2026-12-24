@@ -8,6 +8,7 @@ import android.view.View;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Which tabs there are, with their names and icons, kept on the phone. The order they have on the
@@ -103,6 +104,30 @@ final class TabStore {
 
     private static void write(SharedPreferences.Editor edit, TabBook.Own tab) {
         edit.putString(NAME + tab.id, tab.name).putString(ICON + tab.id, tab.icon);
+    }
+
+    /**
+     * The tabs of a layout file as they are saved, for {@link LayoutNext}. The number for the next new
+     * tab is past every one in use, because an id is never used twice.
+     */
+    static void write(Map<String, Object> look, List<TabBook.Own> own) {
+        List<String> ids = new ArrayList<>();
+        int next = 1;
+        for (TabBook.Own each : own) {
+            ids.add(each.id);
+            look.put(NAME + each.id, each.name);
+            look.put(ICON + each.id, each.icon);
+            if (each.id.matches("T[0-9]{1,8}")) {
+                next = Math.max(next, Integer.parseInt(each.id.substring(1)) + 1);
+            }
+        }
+        look.put(OWN, String.join(",", ids));
+        look.put(NEXT, next);
+    }
+
+    /** Whether this is saved for the tabs. */
+    static boolean isForTabs(String key) {
+        return key.startsWith("tabs.") || key.startsWith(NAME) || key.startsWith(ICON);
     }
 
     // ---- What the bar shows --------------------------------------------------------------

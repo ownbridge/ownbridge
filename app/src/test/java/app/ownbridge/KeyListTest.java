@@ -31,8 +31,20 @@ public class KeyListTest {
     @Test
     public void removedAppsDoNotHoldAPlace() {
         KeyList list = KeyList.parse("gone\nb", 2);
-        list.keepOnly(Collections.singleton("b"));
+        list.makeRoom(Collections.singleton("b"));
         assertTrue(list.add("c"));
+        assertEquals(Arrays.asList("b", "c"), list.keys());
+    }
+
+    @Test
+    public void appsThatAreGoneKeepTheirPlaceWhileThereIsRoom() {
+        KeyList list = KeyList.parse("gone\nb\ngone too", 4);
+        list.makeRoom(Collections.singleton("b"));
+        assertEquals(3, list.keys().size());
+        assertEquals(1, list.countOf(Collections.singleton("b")));
+        KeyList full = KeyList.parse("gone\nb\ngone too", 3);
+        full.makeRoom(Collections.singleton("b"));
+        assertEquals("only as many as needed, the last first", Arrays.asList("gone", "b"), full.keys());
     }
 
     @Test

@@ -6,9 +6,6 @@ import android.graphics.drawable.GradientDrawable;
 import android.view.View;
 import android.view.ViewGroup;
 
-import java.util.Set;
-import java.util.function.Supplier;
-
 /**
  * Makes the places of the bottom bar a second drop target for a carried app, beside the desktop.
  * Everything not over the bar is passed on to the desktop. A carried app dropped on a place takes
@@ -24,18 +21,15 @@ final class BarDrop implements PanelCarry.Target {
 
     private final PanelCarry.Target desktop;
     private final PinStore store;
-    private final Supplier<Set<String>> installed;
     private final Runnable redrawBar;
     private final View[] places;
     private final float density;
     private View outlined;
     private GradientDrawable box;
 
-    BarDrop(PanelCarry.Target desktop, PinStore store, Supplier<Set<String>> installed,
-            Runnable redrawBar, View... places) {
+    BarDrop(PanelCarry.Target desktop, PinStore store, Runnable redrawBar, View... places) {
         this.desktop = desktop;
         this.store = store;
-        this.installed = installed;
         this.redrawBar = redrawBar;
         this.places = places;
         density = places[0].getResources().getDisplayMetrics().density;
@@ -78,7 +72,6 @@ final class BarDrop implements PanelCarry.Target {
 
     private boolean putOnPlace(AppEntry app, int place) {
         BarPlaces bar = store.bar();
-        bar.keepOnly(installed.get());
         if (!bar.drop(app.key, place)) {
             return false;
         }

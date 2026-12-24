@@ -225,6 +225,8 @@ final class Desktop implements WidgetDesk.DesktopSide, PanelCarry.Target {
             text.append(';').append(placed.isApp() ? placed.appKey : String.valueOf(placed.id));
             if (placed.isApp()) {
                 text.append(findApp.apply(placed.appKey).label);
+            } else if (WidgetStore.isTile(placed.id)) {
+                text.append(desk.tileWords(placed.id)); // Changes when its app is installed.
             }
             if (each.cells != null) {
                 text.append(',').append(each.cells.col).append(',').append(each.cells.row)

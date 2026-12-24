@@ -77,6 +77,23 @@ final class BarPlaces {
         return found;
     }
 
+    /**
+     * Puts the app in the first empty place, or else in the first that holds an app that is not on the
+     * phone, which looks empty to the owner. False when every place is taken.
+     */
+    boolean add(String key, Collection<String> installed) {
+        if (add(key)) {
+            return true;
+        }
+        for (int i = 0; i < PLACES; i++) {
+            if (!installed.contains(keys[i])) {
+                keys[i] = key;
+                return true;
+            }
+        }
+        return false;
+    }
+
     /** Puts the app in the first empty place. False when every place is taken. */
     boolean add(String key) {
         if (contains(key)) {
@@ -117,15 +134,6 @@ final class BarPlaces {
         }
         keys[place] = key;
         return true;
-    }
-
-    /** Drops apps that are gone, so they do not hold a place nobody can see. */
-    void keepOnly(Collection<String> installed) {
-        for (int i = 0; i < PLACES; i++) {
-            if (keys[i] != null && !installed.contains(keys[i])) {
-                keys[i] = null;
-            }
-        }
     }
 
     private void removeRepeats() {

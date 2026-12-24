@@ -144,8 +144,7 @@ final class AppMenu {
                     bar.remove(app.key);
                     store.saveBar(bar);
                 } else {
-                    bar.keepOnly(installed.get());
-                    if (bar.add(app.key)) {
+                    if (bar.add(app.key, installed.get())) {
                         store.saveBar(bar);
                     } else {
                         Toast.makeText(home, R.string.bar_full, Toast.LENGTH_SHORT).show();
@@ -359,16 +358,19 @@ final class AppMenu {
 
     /**
      * Takes the app off the list, or adds it. False when there is no room: the list already holds
-     * as many as {@code limit}, which may be fewer than are stored.
+     * as many apps of this phone as {@code limit}, which may be fewer than are stored.
      */
     private boolean change(KeyList list, String key, boolean remove, int limit, int fullMessage) {
         if (remove) {
             list.remove(key);
             return true;
         }
-        list.keepOnly(installed.get());
-        if (list.keys().size() < limit && list.add(key)) {
-            return true;
+        // Only what the owner can see counts. The others keep their place while there is room.
+        if (list.countOf(installed.get()) < limit) {
+            list.makeRoom(installed.get());
+            if (list.add(key)) {
+                return true;
+            }
         }
         Toast.makeText(home, fullMessage, Toast.LENGTH_SHORT).show();
         return false;

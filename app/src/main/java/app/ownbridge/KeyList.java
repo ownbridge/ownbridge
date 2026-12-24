@@ -101,8 +101,25 @@ final class KeyList {
         return next;
     }
 
-    /** Drops apps that are gone, so they do not hold a place nobody can see. */
-    void keepOnly(Collection<String> installed) {
-        keys.retainAll(installed);
+    /**
+     * When the list is full, drops the last app that is not on the phone, so that nothing the owner
+     * cannot see takes up the room. Until then such an app keeps its place, because it may be back: it is
+     * being updated, or it is still to be installed on a phone that got its layout from a file.
+     */
+    void makeRoom(Collection<String> installed) {
+        for (int i = keys.size() - 1; i >= 0 && keys.size() >= limit; i--) {
+            if (!installed.contains(keys.get(i))) {
+                keys.remove(i);
+            }
+        }
+    }
+
+    /** How many of these are on the phone. */
+    int countOf(Collection<String> installed) {
+        int count = 0;
+        for (String key : keys) {
+            count += installed.contains(key) ? 1 : 0;
+        }
+        return count;
     }
 }
