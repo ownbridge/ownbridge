@@ -180,7 +180,7 @@ pages() {
     adb shell input swipe $(at 50 50) $(at 50 50) 1200; sleep 2
     # The last line of the desktop's menu is settings.
     tap_text "OwnBridge settings"; shot "8-$theme-settings" 3
-    adb shell input swipe $(at 50 80) $(at 50 10) 200; adb shell input swipe $(at 50 80) $(at 50 10) 200; sleep 1
+    adb shell input swipe $(at 50 80) $(at 50 10) 200; adb shell input swipe $(at 50 80) $(at 50 10) 200; adb shell input swipe $(at 50 80) $(at 50 10) 200; sleep 1
     tap_text "Layout file"; shot "8-$theme-layout-file" 2
     adb shell input keyevent KEYCODE_HOME; sleep 2
   done

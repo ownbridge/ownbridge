@@ -133,7 +133,7 @@ final class Guardian {
     }
 
     static void disconnected(GuardianListener listener) {
-        if (letGo(listener, listener) && STATE.wake(now()) && hasAccess(listener)) {
+        if (letGo(listener, listener) && hasAccess(listener) && STATE.wake(now())) {
             askToConnect(listener);
         }
     }
@@ -157,7 +157,7 @@ final class Guardian {
     // ---- Inside ----------------------------------------------------------------------------
 
     /** False if another one took its place, or it was let go before. */
-    private static boolean letGo(Context context, GuardianListener listener) {
+    static boolean letGo(Context context, GuardianListener listener) {
         boolean access = hasAccess(context); // First, because asking Android takes time.
         return STATE.disconnected(listener, access, now());
     }

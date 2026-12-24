@@ -15,9 +15,16 @@ import android.service.notification.StatusBarNotification;
  * processes cannot safely share the locked store that it will write to later.
  */
 public final class GuardianListener extends NotificationListenerService {
+    /** Android tells of "connected" and "destroyed" by two routes, so the first can come last. */
+    private boolean destroyed;
+
     @Override
     public void onListenerConnected() {
-        carefully(() -> Guardian.connected(this));
+        carefully(() -> {
+            if (!destroyed) {
+                Guardian.connected(this);
+            }
+        });
     }
 
     @Override
@@ -27,6 +34,7 @@ public final class GuardianListener extends NotificationListenerService {
 
     @Override
     public void onDestroy() {
+        destroyed = true;
         carefully(() -> Guardian.disconnected(this));
         super.onDestroy();
     }

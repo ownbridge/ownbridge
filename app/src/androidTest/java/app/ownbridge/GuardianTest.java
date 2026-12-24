@@ -4,6 +4,7 @@ package app.ownbridge;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import android.content.Context;
@@ -73,16 +74,28 @@ public class GuardianTest {
         assertEquals(GuardianState.Status.AWAKE, Guardian.status(context));
     }
 
-    /** After it was told to stop, Android connects it again when asked. */
+    /** Android still has it, but the app lost it. Android then ignores a plain request to connect. */
     @Test
-    public void itConnectsAgainAfterItWasStopped() throws IOException {
+    public void aTapGetsItBackWhenOnlyAndroidThinksItIsConnected() throws IOException {
         awake();
         GuardianListener before = Guardian.connectedNow();
-        before.stop();
-        until("still connected", () -> Guardian.connectedNow() != before);
+        assertTrue(Guardian.letGo(context, before));
+        assertEquals(GuardianState.Status.WAKING, Guardian.status(context));
         Guardian.startOver(context);
         until("it did not come back", () -> Guardian.connectedNow() != null
+                && Guardian.connectedNow() != before
                 && Guardian.status(context) == GuardianState.Status.AWAKE);
+    }
+
+    /** The last message to a listener that is already gone. */
+    @Test
+    public void aListenerThatIsGoneCannotSayThatItIsConnected() throws IOException {
+        awake();
+        GuardianListener before = Guardian.connectedNow();
+        access(false);
+        until("still connected", () -> Guardian.connectedNow() == null);
+        InstrumentationRegistry.getInstrumentation().runOnMainSync(before::onListenerConnected);
+        assertNull(Guardian.connectedNow());
     }
 
     /** This one has no phone behind it, so even handling its fault goes wrong. */
