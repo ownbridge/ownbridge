@@ -34,6 +34,30 @@ There is nothing else to sign. Contributions are licensed under Apache 2.0, the 
 - No new permission without saying why in the pull request. `permissions.txt` lists the ones the app holds,
   and the build fails if the manifest asks for anything else.
 
+## Safety rules for the code
+
+`.github/check_rules.py` checks the first four on every pull request. It catches slips, not every way round. The rest is up to you and the reviewer.
+
+- **No logging** in the app, and no clipboard. Other apps, or a computer on the cable, may read them.
+- **Every text field** asks the keyboard not to learn from it (`IME_FLAG_NO_PERSONALIZED_LEARNING`). No `SearchView`, which hides its field.
+- **Every `PendingIntent` is immutable** (checked), and names the class it is for (not checked).
+- **Exported parts:** what other apps can start is listed in `exported.txt`, with the permission it asks of them.
+  A notification listener must ask for Android's own `BIND_NOTIFICATION_LISTENER_SERVICE`.
+- **A `FileProvider`**, if one is ever needed, is not exported and shares one folder, never all of the app's files.
+- **A question that cannot be undone** goes through `CoveredTaps.guard`, so it ignores a touch while another app covers it.
+- **Text from an AI or from another person** is shown as plain text. It is never drawn as a button, a link or a
+  question of OwnBridge's own.
+- **Settings that keep the owner safe** go in `WorkingStore.guarded()`, so an old copy put back is noticed.
+
+## Android versions
+
+- **Oldest version we run on (`minSdk`): 31, Android 12.** The locked stores and the owner's check use what it offers.
+  It goes up only when a feature needs it, and the changelog says so first.
+- **Version we build for (`targetSdk`): 35, Android 15.** The rule is to be at most one yearly version behind the newest,
+  and always to meet Google Play's rule before any release there. We are behind that rule today: 36 needs a newer
+  Android Gradle Plugin, and the two move together in one pull request of their own.
+- Each step up of `targetSdk` gets the full phone tests, and a read of Android's list of changes for that version.
+
 ## Builds
 
 Pull request builds are signed with a throwaway key and cannot install over the official app.

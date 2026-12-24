@@ -27,16 +27,21 @@ import javax.crypto.spec.GCMParameterSpec;
  */
 final class WorkingStore {
     static final String LEVEL = "working";
+    /** The record that holds the guarded settings. */
+    static final String GUARDED = "guarded-settings";
 
     private final File folder;
     private final String alias;
+    private final UpCounter counter;
     private RecordFiles records;
+    private GuardedRecords guarded;
     private String where = "";
 
     /** {@code name} tells this store from another with a different name, for tests. */
     WorkingStore(Context context, String name) {
         folder = new File(context.getFilesDir(), "locked/" + name);
         alias = "ownbridge." + name + ".key";
+        counter = new KeyStoreCounter("ownbridge." + name + ".count.");
     }
 
     /** The name the hardware key goes by, for tests. */
@@ -52,6 +57,17 @@ final class WorkingStore {
         return records;
     }
 
+    /**
+     * The settings that may not be turned back without the owner knowing, such as the Guardian's
+     * rules. They are in one of this store's records, which nothing else may write.
+     */
+    synchronized GuardedRecords guarded() throws StoreException {
+        if (guarded == null) {
+            guarded = new GuardedRecords(records(), counter, GUARDED);
+        }
+        return guarded;
+    }
+
     /** Where the wrapping key lives, for the Storage page. Opens the store if it is not open. */
     synchronized String whereTheKeyLives() throws StoreException {
         records();
@@ -65,8 +81,10 @@ final class WorkingStore {
      */
     synchronized void erase() throws StoreException {
         records = null;
+        guarded = null;
         where = "";
         LockedKeys.delete(alias);
+        counter.clear(); // Or the empty store would look as if its settings had been taken away.
         File[] files = folder.listFiles();
         if (files != null) {
             for (File file : files) {
@@ -113,7 +131,7 @@ final class WorkingStore {
             cipher.updateAAD(wrapText());
             byte[] wrapped = cipher.doFinal(dataKey);
             return KeyEnvelope.pack(cipher.getIV(), wrapped);
-        } catch (GeneralSecurityException failed) {
+        } catch (GeneralSecurityException | RuntimeException failed) {
             throw new StoreException("Cannot lock the data key", failed);
         }
     }
@@ -125,7 +143,7 @@ final class WorkingStore {
                     new GCMParameterSpec(128, KeyEnvelope.nonceOf(blob)));
             cipher.updateAAD(wrapText());
             return cipher.doFinal(KeyEnvelope.wrappedOf(blob));
-        } catch (GeneralSecurityException failed) {
+        } catch (GeneralSecurityException | RuntimeException failed) {
             throw new StoreException("Cannot unlock the data key", failed);
         }
     }

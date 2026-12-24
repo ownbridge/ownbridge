@@ -12,7 +12,7 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:hint="@string/search_widgets"
-        android:imeOptions="flagNoExtractUi"
+        android:imeOptions="flagNoExtractUi|flagNoPersonalizedLearning"
         android:importantForAutofill="no"
         android:inputType="text"
         android:minHeight="48dp" />

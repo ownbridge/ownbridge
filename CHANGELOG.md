@@ -7,9 +7,23 @@ The layout follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
 
 ## [Unreleased]
 
+### Added
+
+- Settings, Storage has a new line, Safety settings. The Guardian will keep its rules there. If someone puts an old copy of them back, OwnBridge notices, and does not use it until you say so. If your phone has a screen lock, it asks for that or your fingerprint first. Tap the line to test it.
+- Important questions, such as erasing locked storage or removing a tab, ignore a tap while another app is drawing over them.
+
 ### Changed
 
-- Nothing you can see. The code of the home screen is split into smaller files, to make room for the Guardian.
+- The keyboard is asked not to learn from what you type in OwnBridge. Most keyboards listen, but OwnBridge cannot make them.
+- A removed widget is only given back to Android once your layout without it is saved.
+
+## [0.3.64] - 2026-12-24
+
+The app works the same as 0.3.56, so there is no need to update.
+
+### Changed
+
+- The code of the home screen is split into smaller files, to make room for the Guardian.
 
 ## [0.3.56] - 2026-12-24
 
@@ -130,7 +144,8 @@ The first public version. It was not put on the Releases page.
 - Locked storage: two encrypted stores on the phone. One opens by itself, the other only with your fingerprint, face or screen lock. Nothing is stored in them yet.
 - No internet permission. The app asks for three permissions, listed in `permissions.txt`.
 
-[Unreleased]: https://github.com/ownbridge/ownbridge/compare/v0.3.56...HEAD
+[Unreleased]: https://github.com/ownbridge/ownbridge/compare/v0.3.64...HEAD
+[0.3.64]: https://github.com/ownbridge/ownbridge/releases/tag/v0.3.64
 [0.3.56]: https://github.com/ownbridge/ownbridge/releases/tag/v0.3.56
 [0.3.52]: https://github.com/ownbridge/ownbridge/releases/tag/v0.3.52
 [0.3.39]: https://github.com/ownbridge/ownbridge/releases/tag/v0.3.39

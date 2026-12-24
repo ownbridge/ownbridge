@@ -9,6 +9,7 @@ import android.graphics.drawable.GradientDrawable;
 import android.text.InputFilter;
 import android.text.InputType;
 import android.view.ViewGroup;
+import android.view.inputmethod.EditorInfo;
 import android.widget.EditText;
 import android.widget.ImageButton;
 import android.widget.ImageView;
@@ -101,9 +102,8 @@ final class TabEditor {
 
     private void letGoOfGone() {
         String gone = tabs.gone();
-        if (gone != null) {
-            desk.forget(gone);
-            tabs.goneIsDone();
+        if (gone != null && desk.forget(gone)) {
+            tabs.goneIsDone(); // Not before it is saved. Otherwise the next start tries again.
         }
     }
 
@@ -169,12 +169,12 @@ final class TabEditor {
         if (removed != null) {
             text.append("\n\n").append(home.getString(R.string.tab_gone_for_good, tabs.nameOf(removed)));
         }
-        new AlertDialog.Builder(home)
+        CoveredTaps.guard(new AlertDialog.Builder(home)
                 .setTitle(home.getString(R.string.remove_tab_title, tabs.nameOf(tab)))
                 .setMessage(text)
                 .setPositiveButton(R.string.remove_short, (shown, which) -> remove(tab))
                 .setNegativeButton(android.R.string.cancel, null)
-                .show();
+                .show());
     }
 
     /** A name and one of the icons. {@code remove} may be null, and then is not offered. */
@@ -189,6 +189,7 @@ final class TabEditor {
         field.setId(R.id.tab_name_field);
         field.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
         field.setSingleLine(true);
+        field.setImeOptions(field.getImeOptions() | EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING);
         field.setFilters(new InputFilter[] {new InputFilter.LengthFilter(TabBook.LONGEST_NAME)});
         field.setText(name);
         field.setHint(hint.isEmpty() ? home.getString(R.string.tab_name) : hint);

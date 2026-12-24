@@ -70,6 +70,7 @@ final class WidgetDesk {
     private final Map<Integer, AppWidgetHostView> views = new HashMap<>();
     /** One history for each place, made when first needed. */
     private final Map<String, LayoutHistory> histories = new HashMap<>();
+    private final WidgetReturns returns = new WidgetReturns();
     private DesktopSide desktopSide;
     /** The bins shown while a widget is carried. Given later, like the desktop's. */
     private DropBins bins;
@@ -156,6 +157,7 @@ final class WidgetDesk {
             return;
         }
         Set<Integer> kept = new HashSet<>();
+        Map<String, LayoutHistory> split = new LinkedHashMap<>();
         for (String place : places()) {
             WidgetLayout mine = WidgetLayout.empty();
             for (WidgetLayout.Placement each : old.current().in(place)) {
@@ -164,14 +166,10 @@ final class WidgetDesk {
             }
             LayoutHistory fresh = LayoutHistory.startingWith(mine);
             histories.put(place, fresh);
-            store.saveHistory(place, fresh);
+            split.put(place, fresh);
         }
-        for (int id : old.allIds()) {
-            if (!kept.contains(id)) {
-                host.deleteAppWidgetId(id);
-            }
-        }
-        store.forgetOldHistory();
+        returns.settle(old.allIds(), kept, () -> store.replaceOldHistory(split),
+                () -> store.replaceOldHistory(split), host::deleteAppWidgetId);
     }
 
     /**
@@ -411,25 +409,21 @@ final class WidgetDesk {
     /**
      * Saves these places, and gives back to Android what no version of any place holds any more.
      * Looking at every place matters: a widget moved into a drawer is forgotten by the desktop after
-     * a while, and is still in the drawer then.
+     * a while, and is still in the drawer then. The order of the two is {@link WidgetReturns}' business.
      */
     private void keep(Set<String> places, Set<Integer> heldBefore) {
         Map<String, LayoutHistory> toSave = new LinkedHashMap<>();
         for (String place : places) {
             toSave.put(place, historyOf(place));
         }
-        store.saveHistories(toSave);
-        giveBack(heldBefore);
+        returns.settle(heldBefore, allHeldIds(), () -> store.saveHistoriesNow(toSave),
+                () -> store.saveHistories(toSave), this::giveBack);
         changed.run();
     }
 
-    private void giveBack(Set<Integer> heldBefore) {
-        Set<Integer> lost = new HashSet<>(heldBefore);
-        lost.removeAll(allHeldIds());
-        for (int id : lost) {
-            views.remove(id);
-            host.deleteAppWidgetId(id);
-        }
+    private void giveBack(int id) {
+        views.remove(id);
+        host.deleteAppWidgetId(id);
     }
 
     /** Goes to another version of a place, and keeps every widget in one place only. */
@@ -483,12 +477,15 @@ final class WidgetDesk {
         return store.hasHistory(place);
     }
 
-    /** A tab is gone for good. Its widgets go back to Android, but for one still used elsewhere. */
-    void forget(String place) {
+    /**
+     * A tab is gone for good. Its widgets go back to Android, but for one still used elsewhere. False
+     * if that could not be saved, and then it must be tried again.
+     */
+    boolean forget(String place) {
         Set<Integer> before = allHeldIds();
         histories.remove(place);
-        store.forgetHistory(place);
-        giveBack(before);
+        boolean saved = store.forgetHistory(place);
+        return returns.settle(before, allHeldIds(), () -> saved, () -> { }, this::giveBack) && saved;
     }
 
     boolean canUndo(String place) {

@@ -1,0 +1,119 @@
+# Copyright 2026 Benjamin Sanchez and the OwnBridge contributors.
+# SPDX-License-Identifier: Apache-2.0
+"""Shows that check_rules.py finds what it should. A check that cannot fail is worth nothing."""
+import unittest
+
+import check_rules as rules
+
+DUMP = '''N: android=http://schemas.android.com/apk/res/android (line=2)
+  E: manifest (line=2)
+    A: package="app.ownbridge" (Raw: "app.ownbridge")
+      E: application (line=30)
+        A: http://schemas.android.com/apk/res/android:name(0x01010003)="app.ownbridge.App" (Raw: "app.ownbridge.App")
+          E: activity (line=36)
+            A: http://schemas.android.com/apk/res/android:name(0x01010003)="app.ownbridge.HomeActivity" (Raw: "app.ownbridge.HomeActivity")
+            A: http://schemas.android.com/apk/res/android:exported(0x01010010)=true
+              E: intent-filter (line=43)
+                  E: action (line=44)
+                    A: http://schemas.android.com/apk/res/android:name(0x01010003)="android.intent.action.MAIN" (Raw: "android.intent.action.MAIN")
+          E: activity (line=54)
+            A: http://schemas.android.com/apk/res/android:name(0x01010003)="app.ownbridge.SettingsActivity" (Raw: "app.ownbridge.SettingsActivity")
+            A: http://schemas.android.com/apk/res/android:exported(0x01010010)=false
+          E: service (line=60)
+            A: http://schemas.android.com/apk/res/android:name(0x01010003)="app.ownbridge.Listener" (Raw: "app.ownbridge.Listener")
+            A: http://schemas.android.com/apk/res/android:permission(0x01010006)="android.permission.BIND" (Raw: "android.permission.BIND")
+            A: http://schemas.android.com/apk/res/android:exported(0x01010010)=(type 0x12)0xffffffff
+'''
+LISTED = '''# a comment
+activity app.ownbridge.HomeActivity no-permission
+service app.ownbridge.Listener android.permission.BIND
+'''
+
+
+class CheckRulesTest(unittest.TestCase):
+    def java(self, code):
+        return rules.java_faults('A.java', code)
+
+    def test_clean_code_passes(self):
+        self.assertEqual([], self.java('int a = 1; // Log.d( is fine in a comment\n/* System.out */ String s = "// x";'))
+
+    def test_logging_is_found_with_its_line(self):
+        self.assertEqual(['A.java:2: writes to the log'], self.java('int a;\nLog.d("t", text);'))
+        self.assertTrue(self.java('import android.util.Log;'))
+        self.assertTrue(self.java('System.out.println(text);'))
+        self.assertTrue(self.java('failed.printStackTrace();'))
+
+    def test_a_dialog_is_not_a_log(self):
+        self.assertEqual([], self.java('dialog.d(); catalog.i(1); MyLog x;'))
+
+    def test_code_after_a_quoted_comment_sign_is_still_read(self):
+        self.assertTrue(self.java('String s = "http://x"; Log.e("t", s);'))
+
+    def test_the_clipboard_is_found(self):
+        self.assertTrue(self.java('getSystemService(ClipboardManager.class)'))
+
+        self.assertTrue(self.java('getSystemService("clipboard")'))
+
+    def test_other_ways_round_are_found(self):
+        self.assertTrue(self.java('import java.util.logging.Logger;'))
+        self.assertTrue(self.java('registerReceiver(r, filter, Context.RECEIVER_EXPORTED);'))
+        self.assertEqual([], self.java('registerReceiver(r, filter, Context.RECEIVER_NOT_EXPORTED);'))
+        self.assertTrue(self.java('SearchView box = new SearchView(home);'))
+
+    def test_a_pending_intent_must_be_immutable(self):
+        self.assertTrue(self.java('PendingIntent.getActivity(this, 0, intent, 0);'))
+        self.assertTrue(self.java('PendingIntent.getService(this, 0, i, PendingIntent.FLAG_MUTABLE);'))
+        self.assertEqual([], self.java('PendingIntent.getActivity(this, 0, intent,\n PendingIntent.FLAG_IMMUTABLE);'))
+
+    def test_a_text_field_in_code_must_not_teach_the_keyboard(self):
+        self.assertTrue(self.java('EditText f = new EditText(home);'))
+        self.assertEqual([], self.java('EditText f = new EditText(home);\n'
+                                       'f.setImeOptions(f.getImeOptions() | EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING);'))
+
+    def test_one_field_set_twice_does_not_cover_for_another(self):
+        flag = '.setImeOptions(EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING);'
+        self.assertEqual(1, len(self.java('EditText a = new EditText(home); EditText b = new EditText(home);'
+                                          f'a{flag} a{flag}')))
+        self.assertTrue(self.java('add(new EditText(home));'))
+        self.assertEqual([], self.java('EditText a = new EditText(home); EditText b = new EditText(home);'
+                                       f'a{flag} b{flag}'))
+        self.assertTrue(self.java('EditText f = new EditText(home); EditText b = new EditText(home);\n'
+                                  f'b{flag}\nEditText f = new EditText(home); f{flag}'))
+        self.assertTrue(self.java('EditText f = new android.widget.EditText(home);'))
+        self.assertTrue(self.java('View f = new AutoCompleteTextView(home);'))
+
+    def test_a_provider_guarded_only_for_reading_says_so(self):
+        dump = DUMP.replace(':permission(0x01010006)', ':readPermission(0x01010007)')
+        self.assertIn('service app.ownbridge.Listener read=android.permission.BIND write=no-permission',
+                      rules.exported_parts(dump))
+
+    def test_a_text_field_in_a_layout_must_not_teach_the_keyboard(self):
+        self.assertTrue(rules.layout_faults('a.xml', '<EditText\n android:hint="x" />'))
+        self.assertEqual([], rules.layout_faults(
+            'a.xml', '<EditText android:imeOptions="flagNoExtractUi|flagNoPersonalizedLearning" />'))
+        self.assertTrue(rules.layout_faults(
+            'a.xml', '<SearchView android:imeOptions="flagNoPersonalizedLearning" />'))
+        self.assertTrue(rules.layout_faults(
+            'a.xml', '<!-- flagNoPersonalizedLearning --><EditText android:hint="x" />'))
+
+    def test_the_listed_parts_pass(self):
+        self.assertEqual([], rules.part_faults(LISTED, DUMP))
+
+    def test_a_new_exported_part_is_found(self):
+        self.assertEqual(['exported but not in the list: service app.ownbridge.Listener android.permission.BIND'],
+                         rules.part_faults(LISTED.replace('service', '# service'), DUMP))
+
+    def test_a_part_that_lost_its_permission_is_found(self):
+        lost = '\n'.join(line for line in DUMP.splitlines() if ':permission(' not in line)
+        self.assertEqual(2, len(rules.part_faults(LISTED, lost)))
+
+    def test_an_unreadable_dump_is_an_error_and_not_a_pass(self):
+        with self.assertRaises(ValueError):
+            rules.exported_parts('nothing useful')
+
+    def test_an_empty_folder_is_a_fault(self):
+        self.assertTrue(rules.source_faults('/nonexistent'))
+
+
+if __name__ == '__main__':
+    unittest.main()

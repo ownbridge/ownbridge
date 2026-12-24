@@ -18,6 +18,8 @@ import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
+import java.util.Collections;
+
 /**
  * The three drawers were first saved under dog names (PLUM, ROSE, LUNA) and are now called by
  * their jobs. What an older build saved holds the owner's widgets, so it must still be found, read
@@ -77,7 +79,7 @@ public class DrawerMigrationTest {
         assertEquals(1, found.current().in("ASSISTANT").size());
         assertEquals(7, found.current().in("ASSISTANT").get(0).id);
 
-        store.saveHistory("ASSISTANT", found);
+        save(store, "ASSISTANT", found);
         assertFalse("the old key is let go", prefs.contains("history.PLUM"));
         assertTrue(prefs.contains("history.ASSISTANT"));
         assertFalse("and no dog name is saved any more", prefs.getString("history.ASSISTANT", "").contains("PLUM"));
@@ -102,11 +104,11 @@ public class DrawerMigrationTest {
         // Guards the save: letting go of an old key must never remove the key just written.
         WidgetStore store = new WidgetStore(sandbox);
         WidgetLayout layout = WidgetLayout.empty().with(new WidgetLayout.Placement(5, "MUSIC", 120));
-        store.saveHistory("MUSIC", LayoutHistory.startingWith(layout));
+        save(store, "MUSIC", LayoutHistory.startingWith(layout));
         assertTrue(store.hasHistory("MUSIC"));
         assertEquals(5, new WidgetStore(sandbox).history("MUSIC").current().in("MUSIC").get(0).id);
 
-        store.saveHistory("desktop", LayoutHistory.startingWith(WidgetLayout.empty()));
+        save(store, "desktop", LayoutHistory.startingWith(WidgetLayout.empty()));
         assertTrue(store.hasHistory("desktop"));
     }
 
@@ -161,5 +163,9 @@ public class DrawerMigrationTest {
             assertFalse(each.name(), each.name().equals("PLUM") || each.name().equals("ROSE")
                     || each.name().equals("LUNA"));
         }
+    }
+
+    private static void save(WidgetStore store, String place, LayoutHistory history) {
+        assertTrue(store.saveHistoriesNow(Collections.singletonMap(place, history)));
     }
 }

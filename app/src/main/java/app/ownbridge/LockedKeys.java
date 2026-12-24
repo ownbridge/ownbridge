@@ -10,6 +10,9 @@ import java.io.IOException;
 import java.security.GeneralSecurityException;
 import java.security.KeyStore;
 import java.security.ProviderException;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 
 import javax.crypto.KeyGenerator;
 import javax.crypto.SecretKey;
@@ -22,6 +25,9 @@ import javax.crypto.SecretKeyFactory;
  * Two kinds of key, both AES-256 for wrapping a store's data key:
  * - working: usable at any time, so the Guard can work while the phone is locked.
  * - private: needs the owner's fingerprint, face or screen lock for every single use.
+ *
+ * The key store can also fail with errors that Java does not make us catch. All become a
+ * {@link StoreException} here, so a key store in trouble never takes the home screen down.
  *
  * Both try the phone's separate security chip (StrongBox) first and fall back to the ordinary
  * secure hardware, and then to software, which is what a virtual phone has.
@@ -37,7 +43,7 @@ final class LockedKeys {
         try {
             KeyStore store = open();
             return (SecretKey) store.getKey(alias, null);
-        } catch (GeneralSecurityException | IOException failed) {
+        } catch (GeneralSecurityException | IOException | RuntimeException failed) {
             throw new StoreException("Cannot reach the key store", failed);
         }
     }
@@ -45,7 +51,7 @@ final class LockedKeys {
     static boolean exists(String alias) throws StoreException {
         try {
             return open().containsAlias(alias);
-        } catch (GeneralSecurityException | IOException failed) {
+        } catch (GeneralSecurityException | IOException | RuntimeException failed) {
             throw new StoreException("Cannot reach the key store", failed);
         }
     }
@@ -56,8 +62,35 @@ final class LockedKeys {
             if (store.containsAlias(alias)) {
                 store.deleteEntry(alias);
             }
-        } catch (GeneralSecurityException | IOException failed) {
+        } catch (GeneralSecurityException | IOException | RuntimeException failed) {
             throw new StoreException("Cannot delete the key", failed);
+        }
+    }
+
+    /** The names of all our keys that start like this. */
+    static List<String> namesStartingWith(String start) throws StoreException {
+        try {
+            List<String> found = new ArrayList<>();
+            for (String alias : Collections.list(open().aliases())) {
+                if (alias.startsWith(start)) {
+                    found.add(alias);
+                }
+            }
+            return found;
+        } catch (GeneralSecurityException | IOException | RuntimeException failed) {
+            throw new StoreException("Cannot reach the key store", failed);
+        }
+    }
+
+    /**
+     * A key that is there only for its name (see {@link KeyStoreCounter}). It locks nothing, so it
+     * goes in the ordinary secure hardware, which is quicker than StrongBox.
+     */
+    static void makeMarker(String alias) throws StoreException {
+        try {
+            generate(alias, false, false);
+        } catch (GeneralSecurityException | RuntimeException failed) {
+            throw new StoreException("Cannot make the key: " + failed.getMessage(), failed);
         }
     }
 
@@ -91,7 +124,7 @@ final class LockedKeys {
                 default:
                     return "unknown";
             }
-        } catch (GeneralSecurityException failed) {
+        } catch (GeneralSecurityException | RuntimeException failed) {
             return "unknown";
         }
     }

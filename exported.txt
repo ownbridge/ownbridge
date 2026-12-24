@@ -1,0 +1,8 @@
+# The parts of the app that other apps can start: kind, name, and the permission it asks of them
+# (for a provider, read= and write= apart if they differ).
+# The build fails if the finished app has any other (.github/check_rules.py). Say why in the pull request.
+#
+# The home screen itself. Android has to be able to start it.
+activity app.ownbridge.HomeActivity no-permission
+# Answers an app that asks to pin a widget it made. It always asks the owner first.
+activity app.ownbridge.PinWidgetActivity no-permission

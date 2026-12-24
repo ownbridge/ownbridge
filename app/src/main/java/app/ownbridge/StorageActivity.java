@@ -15,6 +15,7 @@ import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.Toast;
 
+import java.lang.ref.WeakReference;
 import java.security.SecureRandom;
 import java.util.Arrays;
 import java.util.concurrent.ExecutorService;
@@ -28,7 +29,13 @@ import java.util.concurrent.Executors;
  * work, before the Guard and email rely on them.
  */
 public final class StorageActivity extends LookedActivity {
-    private final ExecutorService background = Executors.newSingleThreadExecutor();
+    // One for the app, and never shut down. What the owner decided is finished also if the page is
+    // closed or turned meanwhile, and nothing is handed to a thread that is gone.
+    private static final ExecutorService BACKGROUND = Executors.newSingleThreadExecutor();
+
+    /** The page the owner sees now. It may be a newer one than the page that asked, if it was turned. */
+    private static WeakReference<StorageActivity> showing = new WeakReference<>(null);
+
     private final Handler main = new Handler(Looper.getMainLooper());
 
     private SettingsRows rows;
@@ -39,6 +46,8 @@ public final class StorageActivity extends LookedActivity {
     /** What the page shows, worked out away from the main thread. */
     private static final class Snapshot {
         String workingSummary;
+        /** Null if the working store does not open. */
+        GuardedRecords.Standing guarded;
         PrivateStore.State privateState;
         int privateRecords;
     }
@@ -70,6 +79,7 @@ public final class StorageActivity extends LookedActivity {
     @Override
     protected void onResume() {
         super.onResume();
+        showing = new WeakReference<>(this);
         refresh();
     }
 
@@ -79,16 +89,10 @@ public final class StorageActivity extends LookedActivity {
         super.onStop();
     }
 
-    @Override
-    protected void onDestroy() {
-        background.shutdown();
-        super.onDestroy();
-    }
-
     // ---- What is shown --------------------------------------------------------------------
 
     private void refresh() {
-        background.execute(() -> {
+        BACKGROUND.execute(() -> {
             Snapshot found = new Snapshot();
             try {
                 RecordFiles.Listing listing = working.records().list();
@@ -98,6 +102,7 @@ public final class StorageActivity extends LookedActivity {
                     found.workingSummary += " "
                             + getString(R.string.working_store_unreadable, listing.unreadable);
                 }
+                found.guarded = working.guarded().standing();
             } catch (StoreException broken) {
                 found.workingSummary = getString(R.string.working_store_failed,
                         broken.getMessage());
@@ -127,6 +132,11 @@ public final class StorageActivity extends LookedActivity {
         content.addView(rows.header(R.string.section_storage_working));
         content.addView(rows.action(R.string.working_store, shown.workingSummary,
                 this::checkWorking));
+        if (shown.guarded != null) {
+            content.addView(rows.action(R.string.guarded,
+                    getString(guardedText(shown.guarded.state)), shown.guarded.trusted()
+                            ? this::tryOldCopy : () -> confirmAccept(shown.guarded)));
+        }
 
         content.addView(rows.header(R.string.section_storage_private));
         switch (shown.privateState) {
@@ -164,10 +174,90 @@ public final class StorageActivity extends LookedActivity {
         rows.groupIntoCards(content);
     }
 
+    private static int guardedText(GuardedRecords.State state) {
+        switch (state) {
+            case EMPTY:
+                return R.string.guarded_empty;
+            case GOOD:
+                return R.string.guarded_good;
+            case OLDER:
+                return R.string.guarded_older;
+            case COUNTER_LOST:
+                return R.string.guarded_counter_lost;
+            case MISSING:
+                return R.string.guarded_missing;
+            case DAMAGED:
+            default:
+                return R.string.guarded_damaged;
+        }
+    }
+
     // ---- What the rows do -----------------------------------------------------------------
 
+    private void tryOldCopy() {
+        BACKGROUND.execute(() -> {
+            try {
+                OldCopyCheck.run(working.records(),
+                        new KeyStoreCounter("ownbridge.old-copy-check."));
+                tell(getString(R.string.old_copy_check_ok));
+            } catch (StoreException failed) {
+                tell(getString(R.string.storage_check_failed, failed.getMessage()));
+            }
+            refresh();
+        });
+    }
+
+    /** Something is wrong with the safety settings, and only the owner can say what to do. */
+    private void confirmAccept(GuardedRecords.Standing shown) {
+        boolean something = shown.state == GuardedRecords.State.OLDER
+                || shown.state == GuardedRecords.State.COUNTER_LOST;
+        AlertDialog.Builder question = new AlertDialog.Builder(this)
+                .setTitle(R.string.guarded)
+                .setMessage(something ? R.string.guarded_accept_message
+                        : R.string.guarded_restart_message)
+                .setNegativeButton(android.R.string.cancel, null)
+                .setNeutralButton(R.string.guarded_restart,
+                        (dialog, which) -> askThenSettle(shown, false));
+        if (something) {
+            question.setPositiveButton(R.string.guarded_accept,
+                    (dialog, which) -> askThenSettle(shown, true));
+        }
+        CoveredTaps.guard(question.show());
+    }
+
+    private void askThenSettle(GuardedRecords.Standing shown, boolean use) {
+        OwnerCheck.ask(this, R.string.guarded_prompt_title, R.string.guarded_prompt_subtitle,
+                () -> settleGuarded(shown, use), this::tell);
+    }
+
+    /** Settles only what the owner was shown. If it changed in the meantime, the page shows that. */
+    private void settleGuarded(GuardedRecords.Standing shown, boolean use) {
+        BACKGROUND.execute(() -> {
+            try {
+                GuardedRecords guarded = working.guarded();
+                boolean done = use ? guarded.accept(shown) : guarded.startAgain(shown);
+                showOutcome(done ? null : getString(R.string.guarded_changed));
+            } catch (StoreException failed) {
+                showOutcome(getString(R.string.storage_check_failed, failed.getMessage()));
+            }
+        });
+    }
+
+    /** Says what came of the owner's decision, if there is something to say, on the page now showing. */
+    private void showOutcome(String words) {
+        main.post(() -> {
+            StorageActivity page = showing.get();
+            if (page != null && !page.isDestroyed()) {
+                if (words != null) {
+                    page.tell(words);
+                }
+                page.refresh();
+            }
+        });
+    }
+
     private void checkWorking() {
-        background.execute(() -> {
+        BACKGROUND.execute(() -> {
             try {
                 roundTrip(working.records());
                 tell(getString(R.string.storage_check_ok));
@@ -198,7 +288,7 @@ public final class StorageActivity extends LookedActivity {
         owner.unlock(this, new PrivateStore.Asked() {
             @Override
             public void opened() {
-                background.execute(() -> {
+                BACKGROUND.execute(() -> {
                     try {
                         roundTrip(owner.records());
                         tell(getString(R.string.storage_check_ok));
@@ -218,16 +308,16 @@ public final class StorageActivity extends LookedActivity {
     }
 
     private void confirmErase() {
-        new AlertDialog.Builder(this)
+        CoveredTaps.guard(new AlertDialog.Builder(this)
                 .setTitle(R.string.storage_erase_title)
                 .setMessage(R.string.storage_erase_message)
                 .setNegativeButton(android.R.string.cancel, null)
                 .setPositiveButton(R.string.storage_erase_button, (dialog, which) -> erase())
-                .show();
+                .show());
     }
 
     private void erase() {
-        background.execute(() -> {
+        BACKGROUND.execute(() -> {
             try {
                 working.erase();
                 owner.erase();
