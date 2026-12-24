@@ -261,6 +261,7 @@
     <string name="layout_saving">Saving…</string>
     <string name="layout_saved">Saved and checked.</string>
     <string name="layout_saved_unchecked">Written, but it could not be checked. A cloud drive may still be busy. To be sure, save one on this phone too.</string>
+    <string name="layout_saved_differs">Written, but what was read back is not the same, so the file may not be whole. Do not count on it. Try again, or choose another place.</string>
     <string name="layout_save_no_answer">That place has not answered for a minute, so the file may not be whole. Try again, or choose another place.</string>
     <string name="layout_saved_holds">Widgets: %1$d. Desktop icons: %2$d. Pinned apps: %3$d. Your own tabs: %4$d.</string>
     <string name="layout_saved_left_out">Could not be saved, mostly because the app is no longer on this phone: %1$d.</string>

@@ -11,7 +11,7 @@ import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
-import android.text.format.DateFormat;
+import android.text.format.DateUtils;
 import android.view.WindowInsets;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
@@ -20,7 +20,6 @@ import android.widget.Toast;
 import java.io.IOException;
 import java.lang.ref.WeakReference;
 import java.time.LocalDate;
-import java.util.Date;
 
 /**
  * The Layout file page, opened from settings: saves the layout and settings to a file. Android's own
@@ -33,7 +32,7 @@ public final class LayoutFileActivity extends LookedActivity {
     private static final long WAITS_MS = 60_000;
 
     /** The save that is under way, or null. One at a time. */
-    private static Object saving;
+    static Object saving;
     /** The page the owner sees now. It may be a newer one than the page that asked, if it was turned. */
     private static WeakReference<LayoutFileActivity> showing = new WeakReference<>(null);
     /** What came of the last save since the app started, or empty. */
@@ -138,7 +137,11 @@ public final class LayoutFileActivity extends LookedActivity {
         // Read as a stranger's file would be, so that what a load would leave out is known now.
         LayoutFile file = LayoutFile.parse(bytes);
         saver.write(where, bytes);
-        String words = context.getString(saver.isThere(where, bytes) ? R.string.layout_saved
+        LayoutSaver.ReadBack found = saver.readBack(where, bytes);
+        if (found == LayoutSaver.ReadBack.DIFFERENT) {
+            return context.getString(R.string.layout_saved_differs);
+        }
+        String words = context.getString(found == LayoutSaver.ReadBack.SAME ? R.string.layout_saved
                 : R.string.layout_saved_unchecked) + " " + context.getString(R.string.layout_saved_holds,
                 file.widgets.size(), file.icons.size(), file.pinned.size(), file.tabs.size());
         int leftOut = all.leftOut + file.skipped;
@@ -152,7 +155,8 @@ public final class LayoutFileActivity extends LookedActivity {
             return;
         }
         saving = null;
-        outcome = DateFormat.getTimeFormat(app).format(new Date()) + ": " + words;
+        outcome = DateUtils.formatDateTime(app, System.currentTimeMillis(), DateUtils.FORMAT_SHOW_DATE
+                | DateUtils.FORMAT_SHOW_TIME | DateUtils.FORMAT_ABBREV_MONTH) + ": " + words;
         LayoutFileActivity page = showing.get();
         if (page != null && !page.isDestroyed()) {
             page.render();

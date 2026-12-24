@@ -24,6 +24,9 @@ import java.util.function.Consumer;
  * removed tab that could still come back, and everything in locked storage.
  */
 final class LayoutSaver {
+    /** What was found on reading a file that was just written. */
+    enum ReadBack { SAME, DIFFERENT, NO_ANSWER }
+
     /** What came of gathering: the file, and how many things had to stay behind. */
     static final class Gathered {
         final LayoutFile file = new LayoutFile();
@@ -125,20 +128,22 @@ final class LayoutSaver {
      * Reads back what was written and compares. A cloud drive may need a moment after the file is
      * closed, so it is asked a few times.
      */
-    boolean isThere(Uri where, byte[] bytes) {
+    ReadBack readBack(Uri where, byte[] bytes) {
+        ReadBack last = ReadBack.NO_ANSWER;
         for (int tries = 0; tries < READ_TRIES; tries++) {
             if (tries > 0) {
                 SystemClock.sleep(READ_AGAIN_MS);
             }
             try {
                 if (Arrays.equals(bytes, read(where))) {
-                    return true;
+                    return ReadBack.SAME;
                 }
+                last = ReadBack.DIFFERENT;
             } catch (IOException | RuntimeException notYet) {
-                // Asked again, or given up below.
+                last = ReadBack.NO_ANSWER; // Asked again, or given up below.
             }
         }
-        return false;
+        return last;
     }
 
     /** "wt" also cuts off what is left of a longer file under the same name. Not every place knows it. */

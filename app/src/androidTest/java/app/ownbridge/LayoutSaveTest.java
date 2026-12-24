@@ -61,6 +61,7 @@ public class LayoutSaveTest {
         }
         target.delete();
         LayoutFileActivity.outcome = "";
+        LayoutFileActivity.saving = null;
     }
 
     private LayoutFile gathered() throws LayoutFile.Refused {

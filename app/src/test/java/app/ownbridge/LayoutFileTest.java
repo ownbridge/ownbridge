@@ -207,6 +207,16 @@ public class LayoutFileTest {
         assertEquals(Arrays.asList("knab", "\uD83D\uDC68\u200D\uD83D\uDE80"), new java.util.ArrayList<>(back.names.values()));
     }
 
+    @Test
+    public void aNameWithNothingToSeeIsNoNameAndAFlagStaysItsOwn() {
+        for (String empty : new String[] {"\u00A0", "\u3164", "\u2800", "\u200B", " \u200D ", ""}) {
+            assertEquals("", OneLine.fromFile(empty, 40));
+        }
+        String england = new String(Character.toChars(0x1F3F4)) + new String(new int[] {
+                0xE0067, 0xE0062, 0xE0065, 0xE006E, 0xE0067, 0xE007F}, 0, 6);
+        assertEquals(england, OneLine.fromFile(england, 40));
+    }
+
     /** The biggest files there can be, each full of one kind of line. None may keep the owner waiting. */
     @Test(timeout = 20_000)
     public void aFileMadeToBeSlowIsNot() throws Exception {
