@@ -26,6 +26,9 @@ import javax.crypto.SecretKeyFactory;
  * - working: usable at any time, so the Guard can work while the phone is locked.
  * - private: needs the owner's fingerprint, face or screen lock for every single use.
  *
+ * The key store can also fail with errors that Java does not make us catch. All become a
+ * {@link StoreException} here, so a key store in trouble never takes the home screen down.
+ *
  * Both try the phone's separate security chip (StrongBox) first and fall back to the ordinary
  * secure hardware, and then to software, which is what a virtual phone has.
  */
@@ -40,7 +43,7 @@ final class LockedKeys {
         try {
             KeyStore store = open();
             return (SecretKey) store.getKey(alias, null);
-        } catch (GeneralSecurityException | IOException failed) {
+        } catch (GeneralSecurityException | IOException | RuntimeException failed) {
             throw new StoreException("Cannot reach the key store", failed);
         }
     }
@@ -48,7 +51,7 @@ final class LockedKeys {
     static boolean exists(String alias) throws StoreException {
         try {
             return open().containsAlias(alias);
-        } catch (GeneralSecurityException | IOException failed) {
+        } catch (GeneralSecurityException | IOException | RuntimeException failed) {
             throw new StoreException("Cannot reach the key store", failed);
         }
     }
@@ -59,7 +62,7 @@ final class LockedKeys {
             if (store.containsAlias(alias)) {
                 store.deleteEntry(alias);
             }
-        } catch (GeneralSecurityException | IOException failed) {
+        } catch (GeneralSecurityException | IOException | RuntimeException failed) {
             throw new StoreException("Cannot delete the key", failed);
         }
     }
@@ -74,7 +77,7 @@ final class LockedKeys {
                 }
             }
             return found;
-        } catch (GeneralSecurityException | IOException failed) {
+        } catch (GeneralSecurityException | IOException | RuntimeException failed) {
             throw new StoreException("Cannot reach the key store", failed);
         }
     }

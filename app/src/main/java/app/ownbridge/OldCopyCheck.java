@@ -27,12 +27,13 @@ final class OldCopyCheck {
             check(Arrays.equals(new byte[] {2}, guarded.get(SETTING)), "the change was not kept");
 
             records.put(RECORD, old);
-            check(guarded.state() == GuardedRecords.State.OLDER, "an old copy was not noticed");
-            guarded.accept();
+            GuardedRecords.Standing older = guarded.standing();
+            check(older.state == GuardedRecords.State.OLDER, "an old copy was not noticed");
+            guarded.accept(older);
             check(Arrays.equals(new byte[] {1}, guarded.get(SETTING)), "an accepted copy did not open");
 
             records.remove(RECORD);
-            check(guarded.state() == GuardedRecords.State.MISSING, "a missing copy was not noticed");
+            check(guarded.standing().state == GuardedRecords.State.MISSING, "a missing copy was not noticed");
         } finally {
             clear(records, counter);
         }

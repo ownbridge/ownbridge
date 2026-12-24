@@ -4,6 +4,7 @@ package app.ownbridge;
 
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
@@ -16,7 +17,12 @@ import org.junit.rules.TemporaryFolder;
 import java.io.File;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashSet;
+import java.util.List;
 import java.util.Random;
+import java.util.Set;
 
 /** The old copy alarm, on real encrypted files and a counter that stands in for the key store. */
 public class GuardedRecordsTest {
@@ -27,29 +33,29 @@ public class GuardedRecordsTest {
 
     /** Stands in for the key store. Can be told to fail once, as if the app was stopped there. */
     private static final class TestCounter implements UpCounter {
-        long number;
+        Mark mark = Mark.NONE;
         boolean stopBeforeRaising;
 
         @Override
-        public long read() {
-            return number;
+        public Mark read() {
+            return mark;
         }
 
         @Override
-        public void raise(long to) throws StoreException {
+        public void raise(Mark to) throws StoreException {
             if (stopBeforeRaising) {
                 stopBeforeRaising = false;
                 throw new StoreException("stopped");
             }
-            if (to <= number) {
+            if (to.number <= mark.number) {
                 throw new StoreException("only up");
             }
-            number = to;
+            mark = to;
         }
 
         @Override
         public void clear() {
-            number = 0;
+            mark = Mark.NONE;
         }
     }
 
@@ -67,6 +73,10 @@ public class GuardedRecordsTest {
 
     private static byte[] bytes(String text) {
         return text.getBytes(StandardCharsets.UTF_8);
+    }
+
+    private GuardedRecords.State stateNow() throws StoreException {
+        return guarded.standing().state;
     }
 
     private File onlyFile() {
@@ -98,7 +108,7 @@ public class GuardedRecordsTest {
 
     @Test
     public void nothingStoredIsEmptyAndTrusted() throws Exception {
-        assertEquals(GuardedRecords.State.EMPTY, guarded.state());
+        assertEquals(GuardedRecords.State.EMPTY, stateNow());
         assertNull(guarded.get("rule"));
     }
 
@@ -111,15 +121,15 @@ public class GuardedRecordsTest {
         assertArrayEquals(bytes(""), guarded.get("other"));
         guarded.remove("other");
         assertNull(guarded.get("other"));
-        assertEquals(4, counter.number);
-        assertEquals(GuardedRecords.State.GOOD, guarded.state());
+        assertEquals(4, counter.mark.number);
+        assertEquals(GuardedRecords.State.GOOD, stateNow());
     }
 
     @Test
     public void removingWhatIsNotThereChangesNothing() throws Exception {
         guarded.remove("rule");
-        assertEquals(GuardedRecords.State.EMPTY, guarded.state());
-        assertEquals(0, counter.number);
+        assertEquals(GuardedRecords.State.EMPTY, stateNow());
+        assertEquals(0, counter.mark.number);
     }
 
     @Test
@@ -128,9 +138,9 @@ public class GuardedRecordsTest {
         byte[] old = Files.readAllBytes(onlyFile().toPath());
         guarded.put("rule", bytes("stricter"));
         Files.write(onlyFile().toPath(), old);
-        assertEquals(GuardedRecords.State.OLDER, guarded.state());
+        assertEquals(GuardedRecords.State.OLDER, stateNow());
         assertRefused();
-        assertEquals("looking must not settle it", GuardedRecords.State.OLDER, guarded.state());
+        assertEquals("looking must not settle it", GuardedRecords.State.OLDER, stateNow());
     }
 
     @Test
@@ -140,14 +150,14 @@ public class GuardedRecordsTest {
         guarded.put("rule", bytes("later"));
         byte[] later = Files.readAllBytes(onlyFile().toPath());
         Files.write(onlyFile().toPath(), old);
-        guarded.accept();
-        assertEquals(GuardedRecords.State.GOOD, guarded.state());
+        guarded.accept(guarded.standing());
+        assertEquals(GuardedRecords.State.GOOD, stateNow());
         assertArrayEquals(bytes("backup"), guarded.get("rule"));
         // Both copies from before are old now, also the one that was the latest.
         Files.write(onlyFile().toPath(), later);
-        assertEquals(GuardedRecords.State.OLDER, guarded.state());
+        assertEquals(GuardedRecords.State.OLDER, stateNow());
         Files.write(onlyFile().toPath(), old);
-        assertEquals(GuardedRecords.State.OLDER, guarded.state());
+        assertEquals(GuardedRecords.State.OLDER, stateNow());
     }
 
     @Test
@@ -156,32 +166,32 @@ public class GuardedRecordsTest {
         byte[] old = Files.readAllBytes(onlyFile().toPath());
         guarded.put("rule", bytes("new"));
         Files.write(onlyFile().toPath(), old);
-        guarded.startAgain();
-        assertEquals(GuardedRecords.State.GOOD, guarded.state());
+        guarded.startAgain(guarded.standing());
+        assertEquals(GuardedRecords.State.GOOD, stateNow());
         assertNull(guarded.get("rule"));
         Files.write(onlyFile().toPath(), old);
-        assertEquals(GuardedRecords.State.OLDER, guarded.state());
+        assertEquals(GuardedRecords.State.OLDER, stateNow());
     }
 
     @Test
     public void aRemovedRecordIsNoticed() throws Exception {
         guarded.put("rule", bytes("a"));
         assertTrue(onlyFile().delete());
-        assertEquals(GuardedRecords.State.MISSING, guarded.state());
+        assertEquals(GuardedRecords.State.MISSING, stateNow());
         assertRefused();
-        guarded.accept();
+        guarded.accept(guarded.standing());
         assertNull(guarded.get("rule"));
-        assertEquals(GuardedRecords.State.GOOD, guarded.state());
+        assertEquals(GuardedRecords.State.GOOD, stateNow());
     }
 
     @Test
     public void aDamagedRecordIsNoticed() throws Exception {
         guarded.put("rule", bytes("a"));
         Files.write(onlyFile().toPath(), new byte[] {1, 2, 3});
-        assertEquals(GuardedRecords.State.DAMAGED, guarded.state());
+        assertEquals(GuardedRecords.State.DAMAGED, stateNow());
         assertRefused();
-        guarded.accept();
-        assertEquals(GuardedRecords.State.GOOD, guarded.state());
+        guarded.accept(guarded.standing());
+        assertEquals(GuardedRecords.State.GOOD, stateNow());
     }
 
     @Test
@@ -194,11 +204,11 @@ public class GuardedRecordsTest {
         } catch (StoreException expected) {
             assertEquals("stopped", expected.getMessage());
         }
-        assertEquals(1, counter.number);
+        assertEquals(1, counter.mark.number);
         GuardedRecords restarted = new GuardedRecords(files, counter, NAME);
-        assertEquals(GuardedRecords.State.GOOD, restarted.state());
+        assertEquals(GuardedRecords.State.GOOD, restarted.standing().state);
         assertArrayEquals(bytes("b"), restarted.get("rule"));
-        assertEquals(2, counter.number);
+        assertEquals(2, counter.mark.number);
     }
 
     @Test
@@ -208,10 +218,86 @@ public class GuardedRecordsTest {
             guarded.put("rule", bytes("a"));
             fail();
         } catch (StoreException expected) {
-            assertEquals(0, counter.number);
+            assertEquals(0, counter.mark.number);
         }
         assertArrayEquals(bytes("a"), guarded.get("rule"));
-        assertEquals(1, counter.number);
+        assertEquals(1, counter.mark.number);
+    }
+
+    /** Found by the second review: two versions with the same number, of which one was cut short. */
+    @Test
+    public void aChangeThatWasCutShortCannotComeBackInPlaceOfALaterOne() throws Exception {
+        guarded.put("rule", bytes("normal"));
+        byte[] normal = Files.readAllBytes(onlyFile().toPath());
+        counter.stopBeforeRaising = true;
+        try {
+            guarded.put("rule", bytes("loose"));
+            fail();
+        } catch (StoreException expected) {
+            assertEquals(1, counter.mark.number);
+        }
+        byte[] loose = Files.readAllBytes(onlyFile().toPath());
+        Files.write(onlyFile().toPath(), normal);
+        guarded.put("rule", bytes("strict"));
+        Files.write(onlyFile().toPath(), loose);
+        assertEquals(GuardedRecords.State.OLDER, stateNow());
+        assertRefused();
+    }
+
+    @Test
+    public void aRecordOneAheadThatDoesNotFollowIsNotTrusted() throws Exception {
+        guarded.put("rule", bytes("a"));
+        guarded.put("rule", bytes("b"));
+        counter.mark = new UpCounter.Mark(1, "another tag");
+        assertEquals(GuardedRecords.State.COUNTER_LOST, stateNow());
+    }
+
+    @Test
+    public void onlyWhatTheOwnerWasShownIsAccepted() throws Exception {
+        guarded.put("rule", bytes("a"));
+        byte[] first = Files.readAllBytes(onlyFile().toPath());
+        guarded.put("rule", bytes("b"));
+        byte[] second = Files.readAllBytes(onlyFile().toPath());
+        guarded.put("rule", bytes("c"));
+        Files.write(onlyFile().toPath(), first);
+        GuardedRecords.Standing shown = guarded.standing();
+        Files.write(onlyFile().toPath(), second);
+        assertFalse("another old copy took its place", guarded.accept(shown));
+        assertFalse(guarded.startAgain(shown));
+        assertEquals(GuardedRecords.State.OLDER, stateNow());
+        assertTrue(guarded.accept(guarded.standing()));
+        assertArrayEquals(bytes("b"), guarded.get("rule"));
+        assertFalse("nothing to settle when all is well", guarded.startAgain(guarded.standing()));
+        assertArrayEquals(bytes("b"), guarded.get("rule"));
+    }
+
+    @Test
+    public void twoObjectsOverOneRecordDoNotLoseEachOthersChanges() throws Exception {
+        GuardedRecords other = new GuardedRecords(files, counter, NAME);
+        List<Throwable> failed = Collections.synchronizedList(new ArrayList<>());
+        Thread[] writers = new Thread[2];
+        for (int i = 0; i < 2; i++) {
+            GuardedRecords mine = i == 0 ? guarded : other;
+            String name = "writer" + i + ".";
+            writers[i] = new Thread(() -> {
+                try {
+                    for (int n = 0; n < 40; n++) {
+                        mine.put(name + n, bytes("x"));
+                    }
+                } catch (StoreException | RuntimeException error) {
+                    failed.add(error);
+                }
+            });
+            writers[i].start();
+        }
+        for (Thread each : writers) {
+            each.join();
+        }
+        assertEquals(Collections.emptyList(), failed);
+        for (int n = 0; n < 40; n++) {
+            assertArrayEquals(bytes("x"), guarded.get("writer0." + n));
+            assertArrayEquals(bytes("x"), guarded.get("writer1." + n));
+        }
     }
 
     @Test
@@ -220,26 +306,26 @@ public class GuardedRecordsTest {
             guarded.put("rule", bytes(each));
         }
         counter.clear();
-        assertEquals(GuardedRecords.State.COUNTER_LOST, guarded.state());
+        assertEquals(GuardedRecords.State.COUNTER_LOST, stateNow());
         assertRefused();
-        guarded.accept();
+        guarded.accept(guarded.standing());
         assertArrayEquals(bytes("c"), guarded.get("rule"));
-        assertEquals(4, counter.number);
+        assertEquals(4, counter.mark.number);
     }
 
     @Test
     public void aCounterAtItsVeryEndRefusesAndDoesNotGoRound() throws Exception {
-        counter.number = Long.MAX_VALUE - 1;
-        guarded.accept(); // The record is missing, so this starts again, with the last number there is.
-        assertEquals(Long.MAX_VALUE, counter.number);
-        assertEquals(GuardedRecords.State.GOOD, guarded.state());
+        counter.mark = new UpCounter.Mark(Long.MAX_VALUE - 1, "t");
+        guarded.accept(guarded.standing()); // The record is missing, so this starts again, with the last number there is.
+        assertEquals(Long.MAX_VALUE, counter.mark.number);
+        assertEquals(GuardedRecords.State.GOOD, stateNow());
         try {
             guarded.put("rule", bytes("a"));
             fail("going round to a low number would switch the alarm off");
         } catch (StoreException expected) {
             assertTrue(expected.getMessage().contains("full"));
         }
-        assertEquals(GuardedRecords.State.GOOD, guarded.state());
+        assertEquals(GuardedRecords.State.GOOD, stateNow());
         assertNull(guarded.get("rule"));
     }
 
@@ -256,7 +342,7 @@ public class GuardedRecordsTest {
                 }
             }
             files.put(NAME, junk);
-            guarded.state(); // Must not throw.
+            stateNow(); // Must not throw.
         }
     }
 
@@ -268,43 +354,63 @@ public class GuardedRecordsTest {
             setUpAgain();
             byte[][] copies = new byte[8][];
             String latest = null;
+            // Changes the owner made that were cut short. Until the next change that counts, any one
+            // of them may still turn up as the latest. After that, none of them may.
+            Set<String> cutShort = new HashSet<>();
             for (int step = 0; step < 60; step++) {
                 switch (random.nextInt(6)) {
                     case 0:
                     case 1:
-                        if (guarded.state() == GuardedRecords.State.GOOD
-                                || guarded.state() == GuardedRecords.State.EMPTY) {
-                            latest = phone + "." + step;
-                            guarded.put("rule", bytes(latest));
+                        if (stateNow() == GuardedRecords.State.GOOD
+                                || stateNow() == GuardedRecords.State.EMPTY) {
+                            String next = phone + "." + step;
+                            counter.stopBeforeRaising = random.nextInt(4) == 0;
+                            try {
+                                guarded.put("rule", bytes(next));
+                                latest = next;
+                                cutShort.clear();
+                            } catch (StoreException stopped) {
+                                cutShort.add(next);
+                                byte[] copy = copies[random.nextInt(8)];
+                                copies[random.nextInt(8)] = files.get(NAME);
+                                if (copy != null && random.nextBoolean()) {
+                                    files.put(NAME, copy); // Before anything can look and repair.
+                                }
+                            }
                         }
                         break;
                     case 2:
                         copies[random.nextInt(8)] = files.get(NAME);
                         break;
                     case 3:
-                        byte[] copy = copies[random.nextInt(8)];
-                        if (copy != null) {
-                            files.put(NAME, copy);
+                        byte[] back = copies[random.nextInt(8)];
+                        if (back != null) {
+                            files.put(NAME, back);
                         }
                         break;
                     case 4:
                         files.remove(NAME);
                         break;
                     default:
-                        if (guarded.state() != GuardedRecords.State.GOOD
-                                && guarded.state() != GuardedRecords.State.EMPTY) {
-                            guarded.accept();
+                        if (stateNow() != GuardedRecords.State.GOOD
+                                && stateNow() != GuardedRecords.State.EMPTY) {
+                            guarded.accept(guarded.standing());
                             byte[] accepted = guarded.get("rule");
                             latest = accepted == null ? null
                                     : new String(accepted, StandardCharsets.UTF_8);
+                            cutShort.clear();
                         }
                         break;
                 }
-                GuardedRecords.State state = guarded.state();
+                GuardedRecords.State state = stateNow();
                 if (state == GuardedRecords.State.GOOD || state == GuardedRecords.State.EMPTY) {
                     byte[] given = guarded.get("rule");
-                    assertEquals(latest, given == null ? null
-                            : new String(given, StandardCharsets.UTF_8));
+                    String text = given == null ? null : new String(given, StandardCharsets.UTF_8);
+                    if (cutShort.contains(text)) {
+                        latest = text;
+                        cutShort.clear();
+                    }
+                    assertEquals(latest, text);
                 }
             }
         }
@@ -318,7 +424,7 @@ public class GuardedRecordsTest {
     @Test
     public void theOwnersCheckPassesAndLeavesNothingBehind() throws Exception {
         OldCopyCheck.run(files, counter);
-        assertEquals(0, counter.number);
+        assertEquals(0, counter.mark.number);
         assertEquals(0, files.list().names.size());
     }
 
@@ -326,12 +432,12 @@ public class GuardedRecordsTest {
     public void theOwnersCheckFailsIfTheCounterDoesNotCount() throws Exception {
         UpCounter stuck = new UpCounter() {
             @Override
-            public long read() {
-                return 1;
+            public Mark read() {
+                return new Mark(1, "t");
             }
 
             @Override
-            public void raise(long to) {
+            public void raise(Mark to) {
             }
 
             @Override

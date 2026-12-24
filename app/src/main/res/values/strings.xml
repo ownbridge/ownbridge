@@ -95,6 +95,7 @@
     <string name="guarded_accept_message">If you just put back a backup, this is normal, and you can use these settings.\n\nIf you did not, someone may have put old settings back. Then do not use them, and start again with none.</string>
     <string name="guarded_restart">Start again</string>
     <string name="guarded_restart_message">The safety settings are gone or damaged. You can start again with none, and set them up anew. The rest of locked storage stays as it is.</string>
+    <string name="guarded_changed">Not done: the safety settings changed in the meantime. Look again.</string>
     <string name="guarded_prompt_title">Safety settings</string>
     <string name="guarded_prompt_subtitle">Only you may decide this.</string>
     <string name="old_copy_check_ok">Works: an old copy was noticed, and so was a missing one</string>

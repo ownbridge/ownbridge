@@ -7,6 +7,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.DataInputStream;
 import java.io.DataOutputStream;
 import java.io.IOException;
+import java.security.SecureRandom;
 import java.util.Map;
 import java.util.TreeMap;
 
@@ -25,8 +26,8 @@ import java.util.TreeMap;
  * setting cannot be deleted or turned back on its own. It is meant for a few small settings that
  * change now and then, not for messages: each change makes a new key.
  *
- * Limit: a change that was cut short between the record and the counter can leave a second record
- * with the same number, if the one before it is put back first. Then either passes as the latest.
+ * Limit: if the counter is gone, a record from the very first change passes, and a missing record looks
+ * like none was ever there. Only full control of the phone, or erasing, takes the counter away.
  *
  * Plain Java, so all of it is tested on a computer.
  */
@@ -43,30 +44,49 @@ final class GuardedRecords {
         MISSING,
         /** The record will not open. */
         DAMAGED,
-        /** The counter is behind by more than one change, or gone. The record may well be good. */
+        /** The record does not follow from the counter. That is likely lost, and the record may be good. */
         COUNTER_LOST
     }
 
     private static final int FORMAT = 1;
+    // One at a time in the whole app, as two objects over one record would lose each other's changes.
+    private static final Object LOCK = new Object();
 
     private final Records records;
     private final UpCounter counter;
     private final String recordName;
 
-    /** What was read: whether to trust it, its number, and the settings in it. */
-    private static final class Found {
+    /** How things stand: whether to trust what is stored, and which version it is. */
+    static final class Standing {
         final State state;
-        final long number;
-        final Map<String, byte[]> settings;
+        private final UpCounter.Mark mark;
+        private final Map<String, byte[]> settings;
 
-        Found(State state, long number, Map<String, byte[]> settings) {
+        private Standing(State state, UpCounter.Mark mark, Map<String, byte[]> settings) {
             this.state = state;
-            this.number = number;
+            this.mark = mark;
             this.settings = settings;
         }
 
         boolean trusted() {
             return state == State.EMPTY || state == State.GOOD;
+        }
+
+        private boolean same(Standing other) {
+            return state == other.state && mark.same(other.mark);
+        }
+    }
+
+    /** What a record says: its own mark, the tag of the version before it, and the settings. */
+    private static final class Saved {
+        final UpCounter.Mark mark;
+        final String tagBefore;
+        final Map<String, byte[]> settings;
+
+        Saved(UpCounter.Mark mark, String tagBefore, Map<String, byte[]> settings) {
+            this.mark = mark;
+            this.tagBefore = tagBefore;
+            this.settings = settings;
         }
     }
 
@@ -76,82 +96,112 @@ final class GuardedRecords {
         this.recordName = recordName;
     }
 
-    synchronized State state() throws StoreException {
-        return find().state;
+    Standing standing() throws StoreException {
+        synchronized (LOCK) {
+            return find();
+        }
     }
 
     /** The setting, or null if there is none of that name. Throws if what is stored is not trusted. */
-    synchronized byte[] get(String name) throws StoreException {
-        byte[] value = trusted().settings.get(name);
-        return value == null ? null : value.clone();
-    }
-
-    synchronized void put(String name, byte[] value) throws StoreException {
-        Found found = trusted();
-        found.settings.put(name, value.clone());
-        save(found.settings, found.number);
-    }
-
-    synchronized void remove(String name) throws StoreException {
-        Found found = trusted();
-        if (found.settings.remove(name) != null) {
-            save(found.settings, found.number);
+    byte[] get(String name) throws StoreException {
+        synchronized (LOCK) {
+            byte[] value = trusted().settings.get(name);
+            return value == null ? null : value.clone();
         }
     }
 
     /**
-     * The owner says that what is there now is right, such as after putting a backup back. It becomes
-     * the latest version, with a number above both. If the record is gone or will not open there is
-     * nothing to accept, so it starts again with none. Does nothing if all was well.
+     * Saves a setting. If this throws, the change may still be there the next time: the record can be
+     * saved while the counter could not be raised. So read the setting again and do not assume.
      */
-    synchronized void accept() throws StoreException {
-        Found found = find();
-        if (!found.trusted()) {
-            save(found.settings, Math.max(found.number, counter.read()));
+    void put(String name, byte[] value) throws StoreException {
+        synchronized (LOCK) {
+            Standing now = trusted();
+            now.settings.put(name, value.clone());
+            save(now.settings, now.mark.number);
         }
     }
 
-    /** The owner does not want what is there now, and starts again with no settings. */
-    synchronized void startAgain() throws StoreException {
-        save(new TreeMap<>(), Math.max(find().number, counter.read()));
+    /** Removes a setting. What {@link #put} says about a failure goes for this too. */
+    void remove(String name) throws StoreException {
+        synchronized (LOCK) {
+            Standing now = trusted();
+            if (now.settings.remove(name) != null) {
+                save(now.settings, now.mark.number);
+            }
+        }
+    }
+
+    /**
+     * The owner says that what was shown is right, such as after putting a backup back. It becomes the
+     * latest version, with a number above both. If the record is gone or will not open there is
+     * nothing to accept, so it starts again with none.
+     *
+     * @param shown what the owner was shown. If something else is there by now, nothing happens
+     * @return whether it was done
+     */
+    boolean accept(Standing shown) throws StoreException {
+        return settle(shown, true);
+    }
+
+    /** The owner does not want what was shown, and starts again with no settings. */
+    boolean startAgain(Standing shown) throws StoreException {
+        return settle(shown, false);
     }
 
     // ---- Inside ---------------------------------------------------------------------------
 
-    private Found trusted() throws StoreException {
-        Found found = find();
-        if (!found.trusted()) {
+    private boolean settle(Standing shown, boolean use) throws StoreException {
+        synchronized (LOCK) {
+            Standing now = find();
+            if (now.trusted() || !now.same(shown)) {
+                return false;
+            }
+            save(use ? now.settings : new TreeMap<>(),
+                    Math.max(now.mark.number, counter.read().number));
+            return true;
+        }
+    }
+
+    private Standing trusted() throws StoreException {
+        Standing now = find();
+        if (!now.trusted()) {
             throw new StoreException("The safety settings are not the latest ones. "
                     + "Open Settings, Storage to look at them");
         }
-        return found;
+        return now;
     }
 
-    private Found find() throws StoreException {
-        long count = counter.read();
-        byte[] saved;
+    private Standing find() throws StoreException {
+        UpCounter.Mark count = counter.read();
+        byte[] bytes;
         try {
-            saved = records.get(recordName);
-            if (saved == null) {
-                return new Found(count == 0 ? State.EMPTY : State.MISSING, count, new TreeMap<>());
-            }
+            bytes = records.get(recordName);
         } catch (StoreException damaged) {
-            return new Found(State.DAMAGED, count, new TreeMap<>());
+            return new Standing(State.DAMAGED, count, new TreeMap<>());
         }
-        Found read = parse(saved, count);
-        if (read.state == State.DAMAGED || read.number == count) {
-            return read;
+        if (bytes == null) {
+            return new Standing(count.number == 0 ? State.EMPTY : State.MISSING, count,
+                    new TreeMap<>());
         }
-        if (read.number < count) {
-            return new Found(State.OLDER, read.number, read.settings);
+        Saved saved = parse(bytes);
+        if (saved == null) {
+            return new Standing(State.DAMAGED, count, new TreeMap<>());
         }
-        if (read.number - 1 == count) {
+        State state;
+        if (saved.mark.same(count)) {
+            state = State.GOOD;
+        } else if (saved.mark.number <= count.number) {
+            state = State.OLDER; // The same number with another tag is a change that was cut short.
+        } else if (saved.mark.number - 1 == count.number && saved.tagBefore.equals(count.tag)) {
             // The app stopped between saving the record and raising the counter. Nobody but us can
-            // write a record that opens, so this is our own last change. Finish it.
-            counter.raise(read.number);
-            return read;
+            // write a record that opens, and it follows the last one, so finish what we began.
+            counter.raise(saved.mark);
+            state = State.GOOD;
+        } else {
+            state = State.COUNTER_LOST;
         }
-        return new Found(State.COUNTER_LOST, read.number, read.settings);
+        return new Standing(state, saved.mark, saved.settings);
     }
 
     /**
@@ -163,18 +213,24 @@ final class GuardedRecords {
             // Not reachable by changing settings. Refused, because going round would end the guard.
             throw new StoreException("The counter of the safety settings is full");
         }
-        long number = after + 1;
-        records.put(recordName, format(settings, number));
-        counter.raise(number);
+        UpCounter.Mark mark = new UpCounter.Mark(after + 1, newTag());
+        records.put(recordName, format(new Saved(mark, counter.read().tag, settings)));
+        counter.raise(mark);
     }
 
-    private static byte[] format(Map<String, byte[]> settings, long number) throws StoreException {
+    private static String newTag() {
+        return String.format("%016x", new SecureRandom().nextLong());
+    }
+
+    private static byte[] format(Saved saved) throws StoreException {
         ByteArrayOutputStream bytes = new ByteArrayOutputStream();
         try (DataOutputStream out = new DataOutputStream(bytes)) {
             out.writeByte(FORMAT);
-            out.writeLong(number);
-            out.writeInt(settings.size());
-            for (Map.Entry<String, byte[]> each : settings.entrySet()) {
+            out.writeLong(saved.mark.number);
+            out.writeUTF(saved.mark.tag);
+            out.writeUTF(saved.tagBefore);
+            out.writeInt(saved.settings.size());
+            for (Map.Entry<String, byte[]> each : saved.settings.entrySet()) {
                 out.writeUTF(each.getKey());
                 out.writeInt(each.getValue().length);
                 out.write(each.getValue());
@@ -185,13 +241,15 @@ final class GuardedRecords {
         return bytes.toByteArray();
     }
 
-    /** Reads what {@link #format} wrote. Anything else is damaged, never a crash. */
-    private static Found parse(byte[] saved, long count) {
-        try (DataInputStream in = new DataInputStream(new ByteArrayInputStream(saved))) {
+    /** Reads what {@link #format} wrote. Anything else gives null, never a crash. */
+    private static Saved parse(byte[] bytes) {
+        try (DataInputStream in = new DataInputStream(new ByteArrayInputStream(bytes))) {
             if (in.readByte() != FORMAT) {
                 throw new IOException("From a newer OwnBridge");
             }
             long number = in.readLong();
+            String tag = in.readUTF();
+            String tagBefore = in.readUTF();
             int size = in.readInt();
             if (number < 1 || size < 0) {
                 throw new IOException("Numbers that cannot be");
@@ -207,9 +265,9 @@ final class GuardedRecords {
                 in.readFully(value);
                 settings.put(name, value);
             }
-            return new Found(State.GOOD, number, settings);
+            return new Saved(new UpCounter.Mark(number, tag), tagBefore, settings);
         } catch (IOException damaged) {
-            return new Found(State.DAMAGED, count, new TreeMap<>());
+            return null;
         }
     }
 }

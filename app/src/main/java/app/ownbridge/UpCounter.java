@@ -5,14 +5,34 @@ package app.ownbridge;
 /**
  * A number that only goes up, kept outside the folder of the records it counts for. Whoever puts an
  * old copy of the folder back does not put this back with it.
+ *
+ * With the number goes a random tag. A change that was cut short can leave two versions with the same
+ * number, and the tag says which of the two is meant.
  */
 interface UpCounter {
-    /** The number now, or 0 if there is none. */
-    long read() throws StoreException;
+    /** A number and the tag that belongs to it. */
+    final class Mark {
+        /** What there is before anything was counted. */
+        static final Mark NONE = new Mark(0, "");
+        final long number;
+        final String tag;
 
-    /** Sets the number. Refuses one that is not higher than the number now. */
-    void raise(long to) throws StoreException;
+        Mark(long number, String tag) {
+            this.number = number;
+            this.tag = tag;
+        }
 
-    /** Forgets the number. Only for erasing the records it counts for as well. */
+        boolean same(Mark other) {
+            return number == other.number && tag.equals(other.tag);
+        }
+    }
+
+    /** The mark now, or {@link Mark#NONE}. */
+    Mark read() throws StoreException;
+
+    /** Sets the mark. Refuses a number that is not higher than the one now. */
+    void raise(Mark to) throws StoreException;
+
+    /** Forgets the mark. Only for erasing the records it counts for as well. */
     void clear() throws StoreException;
 }

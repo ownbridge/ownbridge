@@ -13,7 +13,8 @@ import android.widget.Toast;
  * owner agrees to something never seen (tapjacking).
  *
  * Every question whose answer cannot be undone goes through here. Android calls a touch covered only
- * if a window lies over the very spot that was touched, so a chat bubble elsewhere does no harm. An
+ * if a window lies over the very spot that was touched, so a chat bubble elsewhere does no harm. It
+ * also means that a window over the words, with the button left clear, is not caught. An
  * app that dims or tints the whole screen can. So the owner is told why nothing happens.
  */
 final class CoveredTaps {

@@ -9,7 +9,7 @@ The layout follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
 
 ### Added
 
-- Settings, Storage has a new line, Safety settings. The Guardian will keep its rules there. If someone puts an old copy of them back, OwnBridge notices, and does not use it until you say so with your fingerprint or screen lock. Tap the line to test it.
+- Settings, Storage has a new line, Safety settings. The Guardian will keep its rules there. If someone puts an old copy of them back, OwnBridge notices, and does not use it until you say so. If your phone has a screen lock, it asks for that or your fingerprint first. Tap the line to test it.
 - Important questions, such as erasing locked storage or removing a tab, ignore a tap while another app is drawing over them.
 
 ### Changed

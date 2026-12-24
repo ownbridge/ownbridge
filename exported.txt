@@ -1,4 +1,5 @@
-# The parts of the app that other apps can start: kind, name, and the permission it asks of them.
+# The parts of the app that other apps can start: kind, name, and the permission it asks of them
+# (for a provider, read= and write= apart if they differ).
 # The build fails if the finished app has any other (.github/check_rules.py). Say why in the pull request.
 #
 # The home screen itself. Android has to be able to start it.

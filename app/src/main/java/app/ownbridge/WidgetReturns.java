@@ -12,6 +12,9 @@ import java.util.function.IntConsumer;
  * the phone. The other way round, an app that stops in between starts again with a saved layout that
  * points at widgets Android has already deleted.
  *
+ * Stopping after the save and before the last widget is given back leaves Android holding a widget that
+ * nothing uses. That costs a little room and does no harm, so it is not looked for.
+ *
  * If saving fails, the widgets are kept, and given back with the next change that does get saved.
  * Plain Java, so the order is tested on a computer.
  */

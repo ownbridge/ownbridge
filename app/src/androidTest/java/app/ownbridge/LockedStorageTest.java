@@ -150,7 +150,7 @@ public class LockedStorageTest {
     public void guardedSettingsSurviveTheAppStartingAgain() throws Exception {
         store.guarded().put("rule", bytes("a"));
         store.guarded().put("rule", bytes("b"));
-        assertEquals(GuardedRecords.State.GOOD, afterARestart().state());
+        assertEquals(GuardedRecords.State.GOOD, afterARestart().standing().state);
         assertArrayEquals(bytes("b"), afterARestart().get("rule"));
     }
 
@@ -160,9 +160,9 @@ public class LockedStorageTest {
         Map<String, byte[]> backup = copyOfTheFolder();
         store.guarded().put("rule", bytes("new"));
         putBack(backup);
-        assertEquals(GuardedRecords.State.OLDER, afterARestart().state());
-        afterARestart().accept();
-        assertEquals(GuardedRecords.State.GOOD, afterARestart().state());
+        assertEquals(GuardedRecords.State.OLDER, afterARestart().standing().state);
+        afterARestart().accept(afterARestart().standing());
+        assertEquals(GuardedRecords.State.GOOD, afterARestart().standing().state);
         assertArrayEquals(bytes("old"), afterARestart().get("rule"));
     }
 
@@ -170,14 +170,14 @@ public class LockedStorageTest {
     public void theWholeFolderTakenAwayIsNoticed() throws Exception {
         store.guarded().put("rule", bytes("a"));
         putBack(new HashMap<>());
-        assertEquals(GuardedRecords.State.MISSING, afterARestart().state());
+        assertEquals(GuardedRecords.State.MISSING, afterARestart().standing().state);
     }
 
     @Test
     public void eraseAlsoForgetsTheCounter() throws Exception {
         store.guarded().put("rule", bytes("a"));
         store.erase();
-        assertEquals(GuardedRecords.State.EMPTY, afterARestart().state());
+        assertEquals(GuardedRecords.State.EMPTY, afterARestart().standing().state);
     }
 
     @Test
@@ -186,27 +186,27 @@ public class LockedStorageTest {
         KeyStoreCounter counter = new KeyStoreCounter(prefix);
         counter.clear();
         try {
-            assertEquals(0, counter.read());
-            counter.raise(9);
-            counter.raise(10); // As text, 10 comes before 9.
-            assertEquals(10, new KeyStoreCounter(prefix).read());
+            assertEquals(0, counter.read().number);
+            counter.raise(new UpCounter.Mark(9, "a"));
+            counter.raise(new UpCounter.Mark(10, "b")); // As text, 10 comes before 9.
+            assertTrue(new UpCounter.Mark(10, "b").same(new KeyStoreCounter(prefix).read()));
             assertEquals(1, LockedKeys.namesStartingWith(prefix).size());
             try {
-                counter.raise(10);
+                counter.raise(new UpCounter.Mark(10, "c"));
                 fail("the same number is not higher");
             } catch (StoreException expected) {
-                assertEquals(10, counter.read());
+                assertEquals("b", counter.read().tag);
             }
             // Stopped halfway through a raise: both keys are there, and the higher one counts.
-            LockedKeys.makeMarker(prefix + 11);
-            assertEquals(11, counter.read());
-            counter.raise(Long.MAX_VALUE);
-            assertEquals(Long.MAX_VALUE, counter.read());
+            LockedKeys.makeMarker(prefix + "11.d");
+            assertEquals(11, counter.read().number);
+            counter.raise(new UpCounter.Mark(Long.MAX_VALUE, "e"));
+            assertEquals(Long.MAX_VALUE, counter.read().number);
             assertEquals(1, LockedKeys.namesStartingWith(prefix).size());
         } finally {
             counter.clear();
         }
-        assertEquals(0, counter.read());
+        assertEquals(0, counter.read().number);
     }
 
     @Test

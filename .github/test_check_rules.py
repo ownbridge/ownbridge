@@ -52,6 +52,14 @@ class CheckRulesTest(unittest.TestCase):
     def test_the_clipboard_is_found(self):
         self.assertTrue(self.java('getSystemService(ClipboardManager.class)'))
 
+        self.assertTrue(self.java('getSystemService("clipboard")'))
+
+    def test_other_ways_round_are_found(self):
+        self.assertTrue(self.java('import java.util.logging.Logger;'))
+        self.assertTrue(self.java('registerReceiver(r, filter, Context.RECEIVER_EXPORTED);'))
+        self.assertEqual([], self.java('registerReceiver(r, filter, Context.RECEIVER_NOT_EXPORTED);'))
+        self.assertTrue(self.java('SearchView box = new SearchView(home);'))
+
     def test_a_pending_intent_must_be_immutable(self):
         self.assertTrue(self.java('PendingIntent.getActivity(this, 0, intent, 0);'))
         self.assertTrue(self.java('PendingIntent.getService(this, 0, i, PendingIntent.FLAG_MUTABLE);'))
@@ -61,6 +69,17 @@ class CheckRulesTest(unittest.TestCase):
         self.assertTrue(self.java('EditText f = new EditText(home);'))
         self.assertEqual([], self.java('EditText f = new EditText(home);\n'
                                        'f.setImeOptions(f.getImeOptions() | EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING);'))
+
+    def test_one_field_set_twice_does_not_cover_for_another(self):
+        flag = '.setImeOptions(EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING);'
+        self.assertEqual(1, len(self.java('EditText a = new EditText(home); EditText b = new EditText(home);'
+                                          f'a{flag} a{flag}')))
+        self.assertTrue(self.java('add(new EditText(home));'))
+
+    def test_a_provider_guarded_only_for_reading_says_so(self):
+        dump = DUMP.replace(':permission(0x01010006)', ':readPermission(0x01010007)')
+        self.assertIn('service app.ownbridge.Listener read=android.permission.BIND write=no-permission',
+                      rules.exported_parts(dump))
 
     def test_a_text_field_in_a_layout_must_not_teach_the_keyboard(self):
         self.assertTrue(rules.layout_faults('a.xml', '<EditText\n android:hint="x" />'))

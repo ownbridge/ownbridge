@@ -7,7 +7,7 @@ import java.util.List;
 
 /**
  * An {@link UpCounter} in Android's key store. The key store has no place for a number, so the number
- * is in the name of a key ("ownbridge.working.count.17"). The key itself is never used.
+ * and its tag are in the name of a key ("ownbridge.working.count.17.9f3a…"). The key itself is never used.
  *
  * Why there: the key store's files are not among the app's own, so a copy of the app's files put back
  * from a backup leaves this as it was. What it cannot stop is someone with full control of the phone
@@ -21,22 +21,25 @@ final class KeyStoreCounter implements UpCounter {
     }
 
     @Override
-    public synchronized long read() throws StoreException {
-        long highest = 0;
+    public synchronized Mark read() throws StoreException {
+        Mark highest = Mark.NONE;
         for (String alias : LockedKeys.namesStartingWith(prefix)) {
-            highest = Math.max(highest, numberIn(alias));
+            Mark each = markIn(alias);
+            if (each.number > highest.number) {
+                highest = each;
+            }
         }
         return highest;
     }
 
     /** The new key is made before the old one goes, so stopping in between leaves the higher number. */
     @Override
-    public synchronized void raise(long to) throws StoreException {
+    public synchronized void raise(Mark to) throws StoreException {
         List<String> old = new ArrayList<>(LockedKeys.namesStartingWith(prefix));
-        if (to <= read()) {
+        if (to.number <= read().number) {
             throw new StoreException("The counter can only go up");
         }
-        LockedKeys.makeMarker(prefix + to);
+        LockedKeys.makeMarker(prefix + to.number + "." + to.tag);
         for (String alias : old) {
             LockedKeys.delete(alias);
         }
@@ -49,11 +52,12 @@ final class KeyStoreCounter implements UpCounter {
         }
     }
 
-    private long numberIn(String alias) {
+    private Mark markIn(String alias) {
+        String[] parts = alias.substring(prefix.length()).split("\\.", 2);
         try {
-            return Long.parseLong(alias.substring(prefix.length()));
+            return parts.length == 2 ? new Mark(Long.parseLong(parts[0]), parts[1]) : Mark.NONE;
         } catch (NumberFormatException notOurs) {
-            return 0;
+            return Mark.NONE;
         }
     }
 }

@@ -24,10 +24,12 @@ NO_LEARNING_CODE = 'IME_FLAG_NO_PERSONALIZED_LEARNING'
 NO_LEARNING_LAYOUT = 'flagNoPersonalizedLearning'
 PARTS = ('activity', 'activity-alias', 'service', 'receiver', 'provider')
 FORBIDDEN = (
-    (re.compile(r'\bandroid\.util\.Log\b|\bLog\.(?:v|d|i|w|e|wtf|println)\s*\('), 'writes to the log'),
+    (re.compile(r'\bandroid\.util\.Log\b|\bjava\.util\.logging\b|\bLog\.(?:v|d|i|w|e|wtf|println)\s*\('), 'writes to the log'),
     (re.compile(r'\bSystem\.(?:out|err)\b|\.printStackTrace\s*\('), 'writes to the log'),
-    (re.compile(r'\bClipboardManager\b'), 'uses the clipboard'),
+    (re.compile(r'\bClipboardManager\b|\bCLIPBOARD_SERVICE\b|"clipboard"'), 'uses the clipboard'),
     (re.compile(r'\bFLAG_MUTABLE\b'), 'makes a PendingIntent that others can change'),
+    (re.compile(r'\bRECEIVER_EXPORTED\b'), 'listens to other apps in code, where exported.txt does not see it'),
+    (re.compile(r'\bSearchView\b'), 'uses a SearchView, whose text field cannot be checked'),
 )
 
 
@@ -61,9 +63,11 @@ def java_faults(name, text):
     for match in re.finditer(r'\bPendingIntent\s*\.\s*get\w+\s*\(', code):
         if 'FLAG_IMMUTABLE' not in statement_at(code, match.start()):
             fault(match.start(), 'a PendingIntent without FLAG_IMMUTABLE')
-    fields = [match.start() for match in re.finditer(r'\bnew\s+EditText\s*\(', code)]
-    if len(fields) > len(re.findall(rf'setImeOptions\s*\([^;]*{NO_LEARNING_CODE}', code)):
-        fault(fields[0], f'a text field without {NO_LEARNING_CODE}')
+    for match in re.finditer(r'(?:\b(\w+)\s*=\s*)?\bnew\s+EditText\s*\(', code):
+        field = match.group(1)  # A field that is given no name cannot be followed, so it is a fault too.
+        if not field or not re.search(rf'\b{field}\s*\.\s*setImeOptions\s*\([^;]*{NO_LEARNING_CODE}',
+                                      code[match.end():]):
+            fault(match.start(), f'a text field without {NO_LEARNING_CODE}')
     return faults
 
 
@@ -114,9 +118,11 @@ def exported_parts(dump):
         if exported not in ('true', 'false') and not exported.startswith('(type 0x12)'):
             raise ValueError(f'cannot read whether {part} is exported')
         if exported == 'true' or exported.lower().startswith('(type 0x12)0xffffffff'):
-            guard = part.get('permission') or '/'.join(
-                part[key] for key in ('readPermission', 'writePermission') if key in part)
-            found.append(f"{part['kind']} {part['name']} {guard or 'no-permission'}")
+            guard = part.get('permission', 'no-permission')
+            if 'readPermission' in part or 'writePermission' in part:
+                guard = (f"read={part.get('readPermission', guard)} "
+                         f"write={part.get('writePermission', guard)}")
+            found.append(f"{part['kind']} {part['name']} {guard}")
     return sorted(found)
 
 
