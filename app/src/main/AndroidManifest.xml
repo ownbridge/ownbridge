@@ -69,6 +69,24 @@
             android:exported="false"
             android:theme="@style/SettingsTheme" />
 
+        <activity
+            android:name=".GuardianActivity"
+            android:exported="false"
+            android:theme="@style/SettingsTheme" />
+
+        <!-- Sees the phone's notifications, once the owner has switched that on in Android's settings.
+             Only Android itself can connect to it. Such access is not a permission in the list at the
+             top, so it has a list of its own: special-access.txt. -->
+        <service
+            android:name=".GuardianListener"
+            android:exported="false"
+            android:label="@string/guardian"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
+
         <!-- Lets an app ask us to pin a widget it made itself, as Claude does for its custom widgets. -->
         <activity
             android:name=".PinWidgetActivity"

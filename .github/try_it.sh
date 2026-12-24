@@ -180,7 +180,7 @@ pages() {
     adb shell input swipe $(at 50 50) $(at 50 50) 1200; sleep 2
     # The last line of the desktop's menu is settings.
     tap_text "OwnBridge settings"; shot "8-$theme-settings" 3
-    adb shell input swipe $(at 50 80) $(at 50 10) 200; adb shell input swipe $(at 50 80) $(at 50 10) 200; sleep 1
+    adb shell input swipe $(at 50 80) $(at 50 10) 200; adb shell input swipe $(at 50 80) $(at 50 10) 200; adb shell input swipe $(at 50 80) $(at 50 10) 200; sleep 1
     tap_text "Layout file"; shot "8-$theme-layout-file" 2
     adb shell input keyevent KEYCODE_HOME; sleep 2
   done
@@ -195,4 +195,18 @@ XML
   adb shell input keyevent KEYCODE_HOME; shot 8-tile 5
 }
 tile || echo "::warning::The picture of the grey tile could not be made."
+# The Guardian's page: before it has access, awake, and what its place above the pinned apps then says.
+guardian() {
+  listener="$APP/$APP.GuardianListener"
+  adb shell pm clear "$APP" >/dev/null; adb shell cmd package set-home-activity "$APP/.HomeActivity"
+  adb shell input keyevent KEYCODE_HOME; sleep 5
+  tap_id tab_guardian; shot 8-guardian-drawer 2
+  tap_id guardian_page; shot 8-guardian-not-set-up 2
+  adb shell cmd notification allow_listener "$listener"; sleep 5
+  adb shell cmd notification post -t "A title" tag "Some words" >/dev/null; shot 8-guardian-awake 3
+  adb shell input keyevent KEYCODE_HOME; sleep 2; back
+  tap_id app_button; shot 8-guardian-place 3; back
+  adb shell cmd notification disallow_listener "$listener"
+}
+guardian || echo "::warning::Not all pictures of the Guardian could be made."
 pages || echo "::warning::Not all pictures of the pages could be made."

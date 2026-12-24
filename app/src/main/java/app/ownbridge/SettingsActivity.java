@@ -109,6 +109,8 @@ public final class SettingsActivity extends LookedActivity {
         content.addView(rows.comingLater(R.string.privacy, R.string.privacy_summary));
         content.addView(rows.action(R.string.storage, getString(R.string.storage_summary),
                 () -> startActivity(new Intent(this, StorageActivity.class))));
+        content.addView(rows.action(R.string.guardian, getString(R.string.guardian_summary),
+                () -> startActivity(new Intent(this, GuardianActivity.class))));
     }
 
     private void addLook() {

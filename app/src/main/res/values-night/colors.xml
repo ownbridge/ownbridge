@@ -6,4 +6,6 @@
     <color name="art_ground">#FF151A21</color>
     <color name="art_line">#FFEAE5DC</color>
     <color name="faint_line">#40EAE5DC</color>
+    <color name="light_good">#FF9BD3A8</color>
+    <color name="light_attention">#FFF0A24A</color>
 </resources>

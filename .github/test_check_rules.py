@@ -1,6 +1,10 @@
 # Copyright 2026 Benjamin Sanchez and the OwnBridge contributors.
 # SPDX-License-Identifier: Apache-2.0
 """Shows that check_rules.py finds what it should. A check that cannot fail is worth nothing."""
+import contextlib
+import io
+import pathlib
+import tempfile
 import unittest
 
 import check_rules as rules
@@ -106,6 +110,50 @@ class CheckRulesTest(unittest.TestCase):
     def test_a_part_that_lost_its_permission_is_found(self):
         lost = '\n'.join(line for line in DUMP.splitlines() if ':permission(' not in line)
         self.assertEqual(2, len(rules.part_faults(LISTED, lost)))
+
+    def listener(self, exported='false', access='NOTIFICATION_LISTENER_SERVICE'):
+        return (DUMP.replace('"android.permission.BIND"', f'"android.permission.BIND_{access}"')
+                .replace('(type 0x12)0xffffffff', exported))
+
+    def test_special_access_is_found_also_when_the_part_is_not_exported(self):
+        for exported in ('false', 'true', '(type 0x12)0xffffffff'):
+            self.assertEqual(
+                ['special access that is not in the list: service app.ownbridge.Listener '
+                 'android.permission.BIND_NOTIFICATION_LISTENER_SERVICE'],
+                rules.access_faults('# nothing', self.listener(exported)))
+
+    def test_listed_special_access_passes_and_a_stale_line_does_not(self):
+        line = 'service app.ownbridge.Listener android.permission.BIND_NOTIFICATION_LISTENER_SERVICE'
+        self.assertEqual([], rules.access_faults(line, self.listener()))
+        self.assertEqual([f'in the list of special access but not in the app: {line}'],
+                         rules.access_faults(line, DUMP))
+
+    def test_the_never_list_fails_even_when_it_is_listed(self):
+        for access in ('ACCESSIBILITY_SERVICE', 'DEVICE_ADMIN', 'VPN_SERVICE', 'AUTOFILL_SERVICE',
+                       'CREDENTIAL_PROVIDER_SERVICE', 'INCALL_SERVICE', 'SCREENING_SERVICE',
+                       'CALL_REDIRECTION_SERVICE', 'TELECOM_CONNECTION_SERVICE'):
+            line = f'service app.ownbridge.Listener android.permission.BIND_{access}'
+            self.assertEqual([f'on the never list: {line}'], rules.access_faults(line, self.listener(access=access)))
+
+    def test_a_permission_on_the_whole_app_counts_for_its_parts(self):
+        app = '(Raw: "app.ownbridge.App")\n'
+        line = '\n'.join(l for l in DUMP.replace(app, app + '        A: http://schemas.android.com/apk/res/android:'
+                         'permission(0x01010006)="android.permission.BIND_VPN_SERVICE" (Raw: "x")\n').splitlines()
+                         if 'permission.BIND"' not in l)
+        self.assertIn('on the never list: service app.ownbridge.Listener android.permission.BIND_VPN_SERVICE',
+                      rules.access_faults('', line))
+
+    def test_a_permission_that_is_not_written_out_is_an_error(self):
+        with self.assertRaises(ValueError):
+            rules.access_faults('', DUMP.replace('"android.permission.BIND" (Raw: "android.permission.BIND")', '@0x7f0e0001'))
+
+    def test_the_access_command_fails_the_build(self):
+        with tempfile.TemporaryDirectory() as folder:
+            listed, dump = pathlib.Path(folder, 'listed'), pathlib.Path(folder, 'dump')
+            listed.write_text('')
+            dump.write_text(self.listener())
+            with contextlib.redirect_stdout(io.StringIO()), self.assertRaises(SystemExit):
+                rules.main(['access', str(listed), str(dump)])
 
     def test_an_unreadable_dump_is_an_error_and_not_a_pass(self):
         with self.assertRaises(ValueError):

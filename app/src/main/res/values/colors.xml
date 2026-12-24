@@ -16,4 +16,7 @@
     <color name="faint_line">#40151A21</color>
     <!-- Colour is only for status and warnings. Red: something is about to be uninstalled. -->
     <color name="warning">#FFD0402F</color>
+    <!-- The lights of our own services. A word always stands beside them. -->
+    <color name="light_good">#FF6BA57C</color>
+    <color name="light_attention">#FFC9741A</color>
 </resources>

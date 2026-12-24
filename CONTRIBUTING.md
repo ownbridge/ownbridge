@@ -36,14 +36,19 @@ There is nothing else to sign. Contributions are licensed under Apache 2.0, the 
 
 ## Safety rules for the code
 
-`.github/check_rules.py` checks the first four on every pull request. It catches slips, not every way round. The rest is up to you and the reviewer.
+`.github/check_rules.py` checks the first five on every pull request. It catches slips, not every way round. The rest is up to you and the reviewer.
 
 - **No logging** in the app, and no clipboard. Other apps, or a computer on the cable, may read them.
 - **Every text field** asks the keyboard not to learn from it (`IME_FLAG_NO_PERSONALIZED_LEARNING`). No `SearchView`, which hides its field.
 - **Every `PendingIntent` is immutable** (checked), and names the class it is for (not checked).
 - **Exported parts:** what other apps can start is listed in `exported.txt`, with the permission it asks of them.
   A notification listener must ask for Android's own `BIND_NOTIFICATION_LISTENER_SERVICE`.
+- **Special access:** a part that Android can give special access to, such as reading notifications, is listed in
+  `special-access.txt`. Some of it OwnBridge never takes (accessibility, device admin, VPN, autofill, calls), and
+  the build fails on those even if they are listed.
 - **A `FileProvider`**, if one is ever needed, is not exported and shares one folder, never all of the app's files.
+- **The notification listener runs inside the home screen.** Every call from Android goes through
+  `GuardianListener.carefully`, so a fault in it cannot take home down.
 - **A question that cannot be undone** goes through `CoveredTaps.guard`, so it ignores a touch while another app covers it.
 - **Text from an AI or from another person** is shown as plain text. It is never drawn as a button, a link or a
   question of OwnBridge's own.

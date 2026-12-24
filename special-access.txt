@@ -1,0 +1,6 @@
+# The parts of the app that Android can give special access to: kind, name, and the permission that
+# only Android holds. The owner switches such access on in Android's settings, so it is not in permissions.txt.
+# The build fails if the finished app has any other (.github/check_rules.py). Say why in the pull request.
+#
+# The Guardian. It sees the phone's notifications once the owner allows it.
+service app.ownbridge.GuardianListener android.permission.BIND_NOTIFICATION_LISTENER_SERVICE
