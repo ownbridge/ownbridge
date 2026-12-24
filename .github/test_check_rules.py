@@ -75,6 +75,8 @@ class CheckRulesTest(unittest.TestCase):
         self.assertEqual(1, len(self.java('EditText a = new EditText(home); EditText b = new EditText(home);'
                                           f'a{flag} a{flag}')))
         self.assertTrue(self.java('add(new EditText(home));'))
+        self.assertEqual([], self.java('EditText a = new EditText(home); EditText b = new EditText(home);'
+                                       f'a{flag} b{flag}'))
         self.assertTrue(self.java('EditText f = new EditText(home); EditText b = new EditText(home);\n'
                                   f'b{flag}\nEditText f = new EditText(home); f{flag}'))
         self.assertTrue(self.java('EditText f = new android.widget.EditText(home);'))

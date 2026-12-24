@@ -65,10 +65,13 @@ def java_faults(name, text):
             fault(match.start(), 'a PendingIntent without FLAG_IMMUTABLE')
     made = list(re.finditer(r'(?:\b(\w+)\s*=\s*)?\bnew\s+(?:\w+\.)*\w*(?:EditText|AutoCompleteTextView)\s*\(',
                             code))
-    for match, after in zip(made, made[1:] + [None]):
+    for match in made:
         field = match.group(1)  # A field that is given no name cannot be followed, so it is a fault too.
+        # Up to where another field gets the same name, which may be in another method.
+        end = min((m.start() for m in made if m.group(1) == field and m.start() > match.start()),
+                  default=len(code))
         if not field or not re.search(rf'\b{field}\s*\.\s*setImeOptions\s*\([^;]*{NO_LEARNING_CODE}',
-                                      code[match.end():after.start() if after else len(code)]):
+                                      code[match.end():end]):
             fault(match.start(), f'a text field without {NO_LEARNING_CODE}')
     return faults
 
