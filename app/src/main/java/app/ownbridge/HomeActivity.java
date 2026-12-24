@@ -143,6 +143,7 @@ public class HomeActivity extends LookedActivity {
             return;
         }
         scheduleLookChange();
+        Guardian.check(this);
         if (drawnWithApps) {
             settleLayout(); // Only does something if the phone was too full to save that it is done.
         }

@@ -1,0 +1,155 @@
+// Copyright 2026 Benjamin Sanchez and the OwnBridge contributors.
+// SPDX-License-Identifier: Apache-2.0
+package app.ownbridge;
+
+import android.content.Intent;
+import android.graphics.Insets;
+import android.net.Uri;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.provider.Settings;
+import android.view.WindowInsets;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.Toast;
+
+/**
+ * The Guardian's page: what it does, whether it is awake, how to give it the access it needs, and how
+ * to take that away again. Opened from its drawer and from settings.
+ */
+public final class GuardianActivity extends LookedActivity {
+    private static final long LOOK_AGAIN_MS = 1000;
+
+    private final Handler main = new Handler(Looper.getMainLooper());
+    private final Runnable lookAgain = this::follow;
+
+    private SettingsRows rows;
+    private LinearLayout content;
+    /** What the page was last drawn from, so it is drawn again only when something changed. */
+    private String drawn = "";
+
+    @Override
+    protected void onCreate(Bundle state) {
+        super.onCreate(state);
+        rows = new SettingsRows(this);
+        ScrollView scroll = new ScrollView(this);
+        scroll.setClipToPadding(false);
+        scroll.setFillViewport(true);
+        content = new LinearLayout(this);
+        content.setId(R.id.guardian_content);
+        content.setOrientation(LinearLayout.VERTICAL);
+        scroll.addView(content);
+        setContentView(scroll);
+        scroll.setOnApplyWindowInsetsListener((view, insets) -> {
+            Insets bars = insets.getInsets(WindowInsets.Type.systemBars()
+                    | WindowInsets.Type.displayCutout());
+            view.setPadding(bars.left, bars.top, bars.right, bars.bottom);
+            return WindowInsets.CONSUMED;
+        });
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        Guardian.check(this);
+        follow();
+    }
+
+    @Override
+    protected void onPause() {
+        main.removeCallbacks(lookAgain);
+        super.onPause();
+    }
+
+    /** Keeps the page right while it is on the screen. */
+    private void follow() {
+        GuardianState.Status status = Guardian.status(this);
+        String now = status + " " + Guardian.seen() + " " + Guardian.hasGivenUp();
+        if (!now.equals(drawn)) {
+            drawn = now;
+            render(status);
+        }
+        main.removeCallbacks(lookAgain);
+        main.postDelayed(lookAgain, LOOK_AGAIN_MS);
+    }
+
+    private void render(GuardianState.Status status) {
+        content.removeAllViews();
+        content.addView(rows.title(R.string.guardian, this::finish));
+        content.addView(rows.note(getString(R.string.guardian_intro)));
+        content.addView(rows.header(R.string.section_guardian_status));
+        boolean hasAccess = status != GuardianState.Status.NOT_SET_UP
+                && status != GuardianState.Status.SWITCHED_OFF;
+        content.addView(rows.action(words(status), explanation(status), () -> {
+            if (status == GuardianState.Status.ASLEEP) {
+                Guardian.startOver(this);
+                follow();
+            }
+        }));
+        if (hasAccess) {
+            content.addView(rows.note(getString(R.string.guardian_seen, Guardian.seen())));
+            content.addView(rows.header(R.string.section_guardian_off));
+            content.addView(rows.action(R.string.guardian_switch_off,
+                    getString(R.string.guardian_switch_off_summary), this::openSwitch));
+        } else {
+            content.addView(rows.header(R.string.section_guardian_set_up));
+            content.addView(rows.action(R.string.guardian_switch_on,
+                    getString(R.string.guardian_switch_on_summary), this::openSwitch));
+            content.addView(rows.action(R.string.guardian_unblock,
+                    getString(R.string.guardian_unblock_summary), this::openAppInfo));
+        }
+        rows.groupIntoCards(content);
+    }
+
+    /** The word for a status. Used above the pinned apps too. */
+    static int words(GuardianState.Status status) {
+        switch (status) {
+            case AWAKE:
+                return R.string.awake;
+            case ASLEEP:
+                return R.string.asleep;
+            case WAKING:
+                return R.string.waking;
+            case SWITCHED_OFF:
+                return R.string.switched_off;
+            case NOT_SET_UP:
+            default:
+                return R.string.not_set_up;
+        }
+    }
+
+    private String explanation(GuardianState.Status status) {
+        switch (status) {
+            case AWAKE:
+                return getString(R.string.awake_summary);
+            case ASLEEP:
+                return getString(Guardian.hasGivenUp()
+                        ? R.string.asleep_faults_summary : R.string.asleep_summary);
+            case WAKING:
+                return getString(R.string.waking_summary);
+            case SWITCHED_OFF:
+                return getString(R.string.switched_off_summary);
+            case NOT_SET_UP:
+            default:
+                return getString(R.string.not_set_up_summary);
+        }
+    }
+
+    private void openSwitch() {
+        if (!Guardian.openSwitch(this)) {
+            sayItCannotOpen();
+        }
+    }
+
+    private void openAppInfo() {
+        if (!Guardian.open(this, new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                Uri.fromParts("package", getPackageName(), null)))) {
+            sayItCannotOpen();
+        }
+    }
+
+    private void sayItCannotOpen() {
+        Toast.makeText(this, R.string.guardian_no_page, Toast.LENGTH_LONG).show();
+    }
+}

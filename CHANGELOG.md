@@ -9,6 +9,13 @@ The layout follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
 
 ### Added
 
+- The Guardian can listen. Give it access to your notifications on its new page, which you open from its drawer or from settings. For now it only counts them. It keeps nothing, hides nothing and changes nothing. Notifications of a work profile are left out.
+- The Guardian's place above your pinned apps now says how it is: not set up, awake, asleep or switched off. If it is asleep, a line below says so.
+
+## [0.3.75] - 2026-12-24
+
+### Added
+
 - Settings, Layout file: load your layout and settings from a file you saved. You first see what is in it, with every app it renames or hides. It takes the place of the layout you have, and you can undo it until you load another. A widget that is not on this phone leaves a grey tile that you tap to set it up. A damaged file is refused.
 
 ### Changed

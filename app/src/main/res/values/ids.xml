@@ -9,6 +9,8 @@
     <item name="storage_content" type="id" />
     <!-- The list of rows in the layout file page. -->
     <item name="layout_file_content" type="id" />
+    <!-- The list of rows in the Guardian's page. -->
+    <item name="guardian_content" type="id" />
     <!-- The row that loads the file the owner has just looked at. -->
     <item name="layout_load_yes" type="id" />
     <!-- The cross at the top of a page. -->

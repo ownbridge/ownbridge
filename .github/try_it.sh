@@ -195,4 +195,18 @@ XML
   adb shell input keyevent KEYCODE_HOME; shot 8-tile 5
 }
 tile || echo "::warning::The picture of the grey tile could not be made."
+# The Guardian's page: before it has access, awake, and what its place above the pinned apps then says.
+guardian() {
+  listener="$APP/$APP.GuardianListener"
+  adb shell pm clear "$APP" >/dev/null; adb shell cmd package set-home-activity "$APP/.HomeActivity"
+  adb shell input keyevent KEYCODE_HOME; sleep 5
+  tap_id tab_guardian; shot 8-guardian-drawer 2
+  tap_id guardian_page; shot 8-guardian-not-set-up 2
+  adb shell cmd notification allow_listener "$listener"; sleep 5
+  adb shell cmd notification post -t "A title" tag "Some words" >/dev/null; shot 8-guardian-awake 3
+  adb shell input keyevent KEYCODE_HOME; sleep 2; back
+  tap_id app_button; shot 8-guardian-place 3; back
+  adb shell cmd notification disallow_listener "$listener"
+}
+guardian || echo "::warning::Not all pictures of the Guardian could be made."
 pages || echo "::warning::Not all pictures of the pages could be made."

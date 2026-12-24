@@ -14,6 +14,12 @@
       "aapt2 dump xmltree --file AndroidManifest.xml app.apk" prints, so it is the finished app that is
       checked, with whatever a library may have added.
 
+  check_rules.py access <special-access.txt> <manifest dump>
+      Some access is not a permission the app asks for, but a part that Android connects to: reading
+      notifications, the accessibility service, a VPN. Each asks Android for a permission named BIND_...
+      Compares those parts, exported or not, with the list in special-access.txt. What is in
+      NEVER_ACCESS fails even if it is on the list.
+
 It reads text and does not understand Java. It catches slips, not someone who wants to hide something.
 """
 import pathlib
@@ -22,6 +28,10 @@ import sys
 
 NO_LEARNING_CODE = 'IME_FLAG_NO_PERSONALIZED_LEARNING'
 NO_LEARNING_LAYOUT = 'flagNoPersonalizedLearning'
+# The never list, as far as it is this kind of access. Say why in public before taking one off.
+NEVER_ACCESS = {f'android.permission.BIND_{name}' for name in (
+    'ACCESSIBILITY_SERVICE', 'DEVICE_ADMIN', 'VPN_SERVICE', 'AUTOFILL_SERVICE', 'CREDENTIAL_PROVIDER_SERVICE',
+    'INCALL_SERVICE', 'SCREENING_SERVICE', 'CALL_REDIRECTION_SERVICE', 'TELECOM_CONNECTION_SERVICE')}
 PARTS = ('activity', 'activity-alias', 'service', 'receiver', 'provider')
 FORBIDDEN = (
     (re.compile(r'\bandroid\.util\.Log\b|\bjava\.util\.logging\b|\bLog\.(?:v|d|i|w|e|wtf|println)\s*\('), 'writes to the log'),
@@ -97,8 +107,8 @@ def source_faults(root):
     return faults
 
 
-def exported_parts(dump):
-    """Each part that other apps can start, as 'kind name permission'. Raises if the dump makes no sense."""
+def all_parts(dump):
+    """Every part of the app, with what the manifest says of it. Raises if the dump makes no sense."""
     parts = []
     current = None
     for line in dump.splitlines():
@@ -117,8 +127,13 @@ def exported_parts(dump):
             current[attribute.group(1)] = quoted.group(1) if quoted else value
     if not parts:
         raise ValueError('no app parts found in the manifest dump, so nothing was checked')
+    return parts
+
+
+def exported_parts(dump):
+    """Each part that other apps can start, as 'kind name permission'."""
     found = []
-    for part in parts:
+    for part in all_parts(dump):
         exported = part.get('exported', 'false')
         if exported not in ('true', 'false') and not exported.startswith('(type 0x12)'):
             raise ValueError(f'cannot read whether {part} is exported')
@@ -131,8 +146,26 @@ def exported_parts(dump):
     return sorted(found)
 
 
+def special_access(dump):
+    """Each part that asks for a BIND_ permission, so Android can give it special access."""
+    return sorted(f"{part['kind']} {part['name']} {part['permission']}" for part in all_parts(dump)
+                  if '.permission.BIND_' in part.get('permission', ''))
+
+
+def lines_of(listed):
+    return {line.strip() for line in listed.splitlines() if line.strip() and not line.startswith('#')}
+
+
+def access_faults(listed, dump):
+    allowed = lines_of(listed)
+    found = set(special_access(dump))
+    return ([f'on the never list: {part}' for part in sorted(found) if part.split()[-1] in NEVER_ACCESS]
+            + [f'special access that is not in the list: {part}' for part in sorted(found - allowed)]
+            + [f'in the list of special access but not in the app: {part}' for part in sorted(allowed - found)])
+
+
 def part_faults(listed, dump):
-    allowed = {line.strip() for line in listed.splitlines() if line.strip() and not line.startswith('#')}
+    allowed = lines_of(listed)
     found = set(exported_parts(dump))
     return ([f'exported but not in the list: {part}' for part in sorted(found - allowed)]
             + [f'in the list but not exported: {part}' for part in sorted(allowed - found)])
@@ -143,6 +176,8 @@ def main(arguments):
         faults = source_faults(arguments[1])
     elif len(arguments) == 3 and arguments[0] == 'parts':
         faults = part_faults(*(pathlib.Path(file).read_text(encoding='utf-8') for file in arguments[1:]))
+    elif len(arguments) == 3 and arguments[0] == 'access':
+        faults = access_faults(*(pathlib.Path(file).read_text(encoding='utf-8') for file in arguments[1:]))
     else:
         sys.exit(__doc__)
     for fault in faults:

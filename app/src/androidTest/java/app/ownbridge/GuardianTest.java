@@ -1,0 +1,194 @@
+// Copyright 2026 Benjamin Sanchez and the OwnBridge contributors.
+// SPDX-License-Identifier: Apache-2.0
+package app.ownbridge;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
+
+import android.content.Context;
+import android.os.ParcelFileDescriptor;
+import android.os.SystemClock;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.TextView;
+
+import androidx.test.core.app.ActivityScenario;
+import androidx.test.ext.junit.runners.AndroidJUnit4;
+import androidx.test.platform.app.InstrumentationRegistry;
+
+import org.junit.After;
+import org.junit.Before;
+import org.junit.Test;
+import org.junit.runner.RunWith;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.util.function.BooleanSupplier;
+
+/**
+ * Runs on a virtual phone, with real notifications from Android's own shell. The access is given and
+ * taken by a command, as a test cannot tap through Android's settings.
+ */
+@RunWith(AndroidJUnit4.class)
+public class GuardianTest {
+    private final Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
+
+    @Before
+    @After
+    public void withoutAccess() throws IOException {
+        access(false);
+        until("still connected", () -> Guardian.status(context) == GuardianState.Status.NOT_SET_UP
+                || Guardian.status(context) == GuardianState.Status.SWITCHED_OFF);
+        context.getSharedPreferences("guardian", Context.MODE_PRIVATE).edit().clear().commit();
+        Guardian.startOver(context); // Forgets the faults of a test before.
+    }
+
+    @Test
+    public void itWakesWhenGivenAccessAndSaysSoWhenThatIsTakenAway() throws IOException {
+        assertEquals(GuardianState.Status.NOT_SET_UP, Guardian.status(context));
+        awake();
+        access(false);
+        until("not switched off", () ->
+                Guardian.status(context) == GuardianState.Status.SWITCHED_OFF);
+        awake();
+    }
+
+    @Test
+    public void itSeesANewNotification() throws IOException {
+        awake();
+        int before = Guardian.seen();
+        shell("cmd notification post -t Title guardian-test Words");
+        until("the notification was not seen", () -> Guardian.seen() > before);
+    }
+
+    @Test
+    public void itStillAnswersWhenLookedAt() throws IOException {
+        awake();
+        for (int i = 0; i < 3; i++) {
+            Guardian.check(context);
+            SystemClock.sleep(200);
+        }
+        // Longer than an answer may take. A question left open would make it asleep by now.
+        SystemClock.sleep(GuardianState.ANSWER_MS + 500);
+        assertEquals(GuardianState.Status.AWAKE, Guardian.status(context));
+    }
+
+    @Test
+    public void faultsStopItWithoutTakingHomeDownAndTheOwnerCanWakeIt() throws IOException {
+        awake();
+        try (ActivityScenario<HomeActivity> home = ActivityScenario.launch(HomeActivity.class)) {
+            home.onActivity(activity -> {
+                GuardianListener listener = Guardian.connectedNow();
+                for (int i = 0; i < GuardianState.MOST_FAULTS; i++) {
+                    listener.carefully(() -> {
+                        throw new IllegalStateException("a fault made by the test");
+                    });
+                }
+                assertEquals(GuardianState.Status.ASLEEP, Guardian.status(activity));
+                activity.findViewById(R.id.app_button).performClick();
+            });
+            Waits.until(home, "no warning", activity ->
+                    activity.findViewById(R.id.guardian_warning).isShown());
+            assertEquals("Asleep", place(home));
+
+            int before = Guardian.seen();
+            shell("cmd notification post -t Title guardian-asleep Words");
+            SystemClock.sleep(1000);
+            assertEquals("it really stopped", before, Guardian.seen());
+
+            home.onActivity(Guardian::startOver);
+            Waits.until(home, "the warning stays", activity ->
+                    Guardian.status(activity) == GuardianState.Status.AWAKE
+                            && !activity.findViewById(R.id.guardian_warning).isShown());
+            assertEquals("Awake", place(home));
+        }
+    }
+
+    @Test
+    public void onlyTheGuardiansDrawerLeadsToItsPage() {
+        try (ActivityScenario<HomeActivity> home = ActivityScenario.launch(HomeActivity.class)) {
+            home.onActivity(activity -> {
+                activity.findViewById(R.id.tab_guardian).performClick();
+                assertTrue(activity.findViewById(R.id.guardian_page).isShown());
+                activity.findViewById(R.id.drawer_close).performClick();
+                activity.findViewById(R.id.tab_assistant).performClick();
+                assertEquals(View.GONE, activity.findViewById(R.id.guardian_page).getVisibility());
+            });
+        }
+    }
+
+    @Test
+    public void thePageOffersTheStepsOnlyUntilItHasAccess() throws IOException {
+        String step = context.getString(R.string.guardian_switch_on);
+        try (ActivityScenario<GuardianActivity> page = ActivityScenario.launch(GuardianActivity.class)) {
+            page.onActivity(activity -> assertTrue(
+                    says(activity.findViewById(R.id.guardian_content), step)));
+            access(true);
+            until("the page did not follow", () -> {
+                boolean[] right = new boolean[1];
+                page.onActivity(activity -> {
+                    View content = activity.findViewById(R.id.guardian_content);
+                    right[0] = says(content, "Awake") && !says(content, step);
+                });
+                return right[0];
+            });
+        }
+    }
+
+    // ---- Helpers -------------------------------------------------------------------------
+
+    private void awake() throws IOException {
+        access(true);
+        Guardian.check(context);
+        until("it did not wake", () -> Guardian.status(context) == GuardianState.Status.AWAKE);
+    }
+
+    private void access(boolean on) throws IOException {
+        shell("cmd notification " + (on ? "allow_listener " : "disallow_listener ")
+                + Guardian.listenerName(context).flattenToString());
+        until("the access did not change", () -> Guardian.hasAccess(context) == on);
+    }
+
+    private static String place(ActivityScenario<HomeActivity> home) {
+        String[] words = new String[1];
+        home.onActivity(activity -> words[0] = ((TextView) ((ViewGroup) activity.findViewById(
+                R.id.info_services)).getChildAt(0).findViewById(R.id.service_status))
+                .getText().toString());
+        return words[0];
+    }
+
+    private static boolean says(View view, String words) {
+        if (view instanceof TextView) {
+            return ((TextView) view).getText().toString().equals(words);
+        }
+        if (view instanceof ViewGroup) {
+            for (int i = 0; i < ((ViewGroup) view).getChildCount(); i++) {
+                if (says(((ViewGroup) view).getChildAt(i), words)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    private static void until(String message, BooleanSupplier holds) {
+        long end = SystemClock.uptimeMillis() + Waits.LONG_MS;
+        while (!holds.getAsBoolean()) {
+            assertFalse(message, SystemClock.uptimeMillis() >= end);
+            SystemClock.sleep(50);
+        }
+    }
+
+    /** Runs a command as Android's shell and waits for it to end. */
+    private static void shell(String command) throws IOException {
+        try (InputStream out = new ParcelFileDescriptor.AutoCloseInputStream(
+                InstrumentationRegistry.getInstrumentation().getUiAutomation()
+                        .executeShellCommand(command))) {
+            byte[] piece = new byte[1024];
+            while (out.read(piece) >= 0) {
+                // What it prints does not matter.
+            }
+        }
+    }
+}

@@ -112,6 +112,11 @@ jobs:
             "${tool}aapt2" dump xmltree --file AndroidManifest.xml "$file" > "manifest-$file.txt"
             python3 .github/check_rules.py parts exported.txt "manifest-$file.txt"
           done
+      - name: Check that there is no special access outside special-access.txt
+        run: |
+          for file in app.apk release-unsigned.apk; do
+            python3 .github/check_rules.py access special-access.txt "manifest-$file.txt"
+          done
       - name: Check that the release build is not debuggable and the test build is
         run: |
           tool=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)

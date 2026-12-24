@@ -107,6 +107,28 @@ class CheckRulesTest(unittest.TestCase):
         lost = '\n'.join(line for line in DUMP.splitlines() if ':permission(' not in line)
         self.assertEqual(2, len(rules.part_faults(LISTED, lost)))
 
+    def listener(self, exported='false', access='NOTIFICATION_LISTENER_SERVICE'):
+        return (DUMP.replace('"android.permission.BIND"', f'"android.permission.BIND_{access}"')
+                .replace('(type 0x12)0xffffffff', exported))
+
+    def test_special_access_is_found_also_when_the_part_is_not_exported(self):
+        for exported in ('false', 'true', '(type 0x12)0xffffffff'):
+            self.assertEqual(
+                ['special access that is not in the list: service app.ownbridge.Listener '
+                 'android.permission.BIND_NOTIFICATION_LISTENER_SERVICE'],
+                rules.access_faults('# nothing', self.listener(exported)))
+
+    def test_listed_special_access_passes_and_a_stale_line_does_not(self):
+        line = 'service app.ownbridge.Listener android.permission.BIND_NOTIFICATION_LISTENER_SERVICE'
+        self.assertEqual([], rules.access_faults(line, self.listener()))
+        self.assertEqual([f'in the list of special access but not in the app: {line}'],
+                         rules.access_faults(line, DUMP))
+
+    def test_the_never_list_fails_even_when_it_is_listed(self):
+        for access in ('ACCESSIBILITY_SERVICE', 'VPN_SERVICE', 'DEVICE_ADMIN'):
+            line = f'service app.ownbridge.Listener android.permission.BIND_{access}'
+            self.assertEqual([f'on the never list: {line}'], rules.access_faults(line, self.listener(access=access)))
+
     def test_an_unreadable_dump_is_an_error_and_not_a_pass(self):
         with self.assertRaises(ValueError):
             rules.exported_parts('nothing useful')

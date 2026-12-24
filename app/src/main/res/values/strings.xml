@@ -298,4 +298,30 @@
     <!-- The status of OwnBridge's own services, above the pinned apps. -->
     <string name="spare_place">Spare</string>
     <string name="not_set_up">Not set up</string>
+    <string name="switched_off">Switched off</string>
+    <string name="waking">Waking up</string>
+    <string name="awake">Awake</string>
+    <string name="asleep">Asleep</string>
+    <string name="guardian_asleep_warning">The Guardian is asleep and does not see new messages. Tap to look.</string>
+    <!-- The Guardian's page. -->
+    <string name="guardian_page">Set up and status</string>
+    <string name="guardian_summary">Set it up, and see whether it is awake.</string>
+    <string name="guardian_intro">The Guardian needs to see the notifications on this phone, so that it can later tell you which messages need you. For now it only counts them. It keeps nothing, hides nothing, and OwnBridge cannot reach the internet.</string>
+    <string name="section_guardian_status">Status</string>
+    <string name="section_guardian_set_up">Set up</string>
+    <string name="section_guardian_off">Access</string>
+    <string name="awake_summary">It sees new notifications.</string>
+    <string name="asleep_summary">It has access, but Android has not connected it. Tap to try again. If that does not help, restart the phone.</string>
+    <string name="asleep_faults_summary">It ran into faults and stopped, to keep your home screen safe. Tap to try again.</string>
+    <string name="waking_summary">Android is connecting it. This takes a few seconds.</string>
+    <string name="switched_off_summary">It no longer has access to your notifications.</string>
+    <string name="not_set_up_summary">It does nothing until you give it access below.</string>
+    <string name="guardian_seen">Notifications seen since OwnBridge last started: %1$d. Only the number is known. Those of a work profile are left out.</string>
+    <string name="guardian_switch_on">1. Allow notification access</string>
+    <string name="guardian_switch_on_summary">Opens Android\'s own switch. If Android says the setting is restricted, do step 2 and then come back to step 1.</string>
+    <string name="guardian_unblock">2. Only if it was blocked</string>
+    <string name="guardian_unblock_summary">Android blocks this switch for apps from outside the Play Store. This opens App info. Tap the three dots at the top right, then Allow restricted settings. The dots appear only after you tried step 1.</string>
+    <string name="guardian_switch_off">Take the access away</string>
+    <string name="guardian_switch_off_summary">Opens Android\'s own switch. The Guardian then sees nothing.</string>
+    <string name="guardian_no_page">This phone does not open that page from here. Look in the phone\'s settings for notification access.</string>
 </resources>
