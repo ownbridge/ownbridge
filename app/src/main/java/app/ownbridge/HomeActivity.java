@@ -3,7 +3,6 @@
 package app.ownbridge;
 
 import android.app.role.RoleManager;
-import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.graphics.Insets;
@@ -92,7 +91,7 @@ public class HomeActivity extends LookedActivity {
                         bar.leave(app, fromBarPlace);
                     }
                     if (!pinnedDrop.keepsPanelOpen()) {
-                        panel.show(AppPanel.Panel.CLOSED);
+                        panel.close();
                     }
                 });
         desktop.useCarryOrigin(carry::fromBarPlace);
@@ -176,7 +175,7 @@ public class HomeActivity extends LookedActivity {
         super.onNewIntent(intent);
         desk.stopEditing();
         drawers.close();
-        panel.show(AppPanel.Panel.CLOSED);
+        panel.close();
     }
 
     /** Back closes a drawer or the panel. A home screen has nowhere else to go back to. */
@@ -187,7 +186,7 @@ public class HomeActivity extends LookedActivity {
             return;
         }
         drawers.close();
-        panel.show(AppPanel.Panel.CLOSED);
+        panel.close();
     }
 
     /** Android's answers to the questions that adding a widget asks the owner. */
@@ -251,7 +250,7 @@ public class HomeActivity extends LookedActivity {
             @Override
             public void down() {
                 if (panel.isOpen()) {
-                    panel.show(AppPanel.Panel.CLOSED);
+                    panel.close();
                 } else if (!NotificationShade.pullDown(HomeActivity.this)) {
                     Toast.makeText(HomeActivity.this, R.string.shade_failed, Toast.LENGTH_SHORT).show();
                 }
@@ -260,7 +259,7 @@ public class HomeActivity extends LookedActivity {
             @Override
             public void tap() {
                 desk.stopEditing(); // A touch outside the widget being edited is Done.
-                panel.show(AppPanel.Panel.CLOSED);
+                panel.close();
             }
 
             @Override
@@ -324,7 +323,7 @@ public class HomeActivity extends LookedActivity {
             Usage usage = store.usage();
             usage.opened(app.key, System.currentTimeMillis());
             store.saveUsage(usage);
-            panel.show(AppPanel.Panel.CLOSED);
+            panel.close();
         } catch (RuntimeException notStarted) {
             // Removed or switched off since the list was read. A crash here would take home down.
             Toast.makeText(this, R.string.cannot_open, Toast.LENGTH_SHORT).show();

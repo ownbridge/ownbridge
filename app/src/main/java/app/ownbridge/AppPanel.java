@@ -27,7 +27,7 @@ import java.util.List;
  */
 final class AppPanel {
     /** What the app button has opened. Each press moves one step along. */
-    enum Panel { CLOSED, PINNED, ALL }
+    private enum Panel { CLOSED, PINNED, ALL }
 
     /** What the rest of the home screen does for the panel. */
     interface Host {
@@ -213,13 +213,17 @@ final class AppPanel {
         };
     }
 
+    void close() {
+        show(Panel.CLOSED);
+    }
+
     /** One step further open: closed, pinned, all apps. */
     void openFurther() {
         show(panel == Panel.CLOSED ? Panel.PINNED : Panel.ALL);
     }
 
     /** Opens or closes the panel. Closing it puts the keyboard away and empties the search. */
-    void show(Panel wanted) {
+    private void show(Panel wanted) {
         boolean openingAll = wanted == Panel.ALL && panel != Panel.ALL;
         panel = wanted;
         if (panel == Panel.CLOSED) {
