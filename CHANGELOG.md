@@ -13,7 +13,7 @@ The layout follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
 
 ### Changed
 
-- A pinned app, or one in the bottom bar, keeps its place when it is not on the phone, until you need the room.
+- A pinned app, or one in the bottom bar, is no longer forgotten when it is not on the phone. It comes back when you install it again, unless you needed the room.
 
 ## [0.3.70] - 2026-12-24
 

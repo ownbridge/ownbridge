@@ -266,10 +266,10 @@
     <string name="layout_refused_damaged">That file is damaged, or was changed after it was saved. Nothing has changed.</string>
     <string name="layout_file_saved">Read. The file says it was saved on %1$s.</string>
     <string name="layout_file_tiles">Widgets to set up again: %1$d. A grey tile keeps the place of each. Tap it when you are ready.</string>
-    <string name="layout_file_missing">Apps that are not on this phone: %1$d. Their places are kept for when you install them.</string>
+    <string name="layout_file_missing">Apps that are not on this phone: %1$d. They come back when you install them.</string>
     <string name="layout_file_left_out">Left out: %1$d. They belong to a work profile that this phone does not have, or could not be understood.</string>
     <string name="layout_file_renames">Apps that get another name:</string>
-    <string name="layout_file_rename">“%1$s” is %2$s</string>
+    <string name="layout_file_rename">%1$s gets the name “%2$s”</string>
     <string name="layout_file_hides">Apps that will be hidden from the list:</string>
     <string name="layout_file_not_here">not on this phone: %1$s</string>
     <string name="layout_load_warning">Only load a file you saved yourself. OwnBridge cannot tell who made it. Check the names above.</string>

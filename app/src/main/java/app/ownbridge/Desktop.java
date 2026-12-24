@@ -194,6 +194,7 @@ final class Desktop implements WidgetDesk.DesktopSide, PanelCarry.Target {
         if (!grid.isMeasured()) {
             return;
         }
+        desk.forgetProviders();
         List<DesktopPlan.Slot> slots = slots();
         String looks = looksOf(slots);
         if (!force && looks.equals(drawn)) {

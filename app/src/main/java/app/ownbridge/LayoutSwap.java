@@ -5,8 +5,10 @@ package app.ownbridge;
 import android.content.Context;
 import android.content.SharedPreferences;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Function;
@@ -170,16 +172,27 @@ final class LayoutSwap {
 
     /** All in one go: after this, either everything is written down or nothing is. */
     private boolean write(String state, Contents before, Contents next, Set<Integer> letGo, long when) {
-        Map<String, ?> old = saved.getAll();
         SharedPreferences.Editor edit = saved.edit().clear();
         put(edit, BEFORE, before);
         put(edit, NEXT, next);
         edit.putString(STATE, state).putInt(TRIES, 0).putLong(WHEN, when).putString(LET_GO, text(letGo));
+        if (!commitOrNot(edit)) {
+            return false;
+        }
+        madeHere = false;
+        return true;
+    }
+
+    /**
+     * Saves a step, or takes none. When the phone is full, Android still changes what is in memory. The
+     * app would then go on as if the step was done, and the next start would find that it was not, and
+     * do it over whatever the owner changed since. So what was in memory is put back.
+     */
+    private boolean commitOrNot(SharedPreferences.Editor edit) {
+        Map<String, ?> old = saved.getAll();
         if (edit.commit()) {
-            madeHere = false;
             return true;
         }
-        // Android has changed it in memory all the same, so that is put back.
         SharedPreferences.Editor back = saved.edit().clear();
         old.forEach((key, value) -> put(back, key, value));
         back.commit();
@@ -266,56 +279,63 @@ final class LayoutSwap {
         return all;
     }
 
-    /**
-     * Puts back what there was. If that cannot be saved either, it stays written down, and the next
-     * start tries again. After an undo that failed, the undo can still be tried.
-     */
+    /** Puts back what there was. */
     private void goBack() {
         madeHere = true;
         saved.edit().putBoolean(GOING_BACK, true).commit();
-        if (!make(written(BEFORE))) {
-            return;
-        }
-        if (state().equals(UNDOING)) {
-            keepForUndo(written(NEXT), true);
-        } else {
-            saved.edit().clear().putString(LET_GO, text(lettingGo())).putBoolean(WENT_BACK, true).commit();
-        }
+        make(written(BEFORE)); // Right in memory at least, so that is what the owner sees.
+        endGoingBack();
     }
 
-    private void keepForUndo(Contents old, boolean wentBack) {
-        Set<Integer> letGo = lettingGo();
-        long when = loadedAt();
+    /**
+     * Going back is done once all of it is on the phone. On a full phone that has to wait, and then the
+     * owner may have changed things since. So this saves what there is now, not what there was.
+     */
+    private boolean endGoingBack() {
+        for (String name : FILES) {
+            if (!files.apply(name).edit().commit()) { // Saves what an earlier try could not.
+                return false;
+            }
+        }
+        if (state().equals(UNDOING)) {
+            return keepForUndo(written(NEXT), true); // The undo can still be tried again.
+        }
+        return commitOrNot(saved.edit().clear().putString(LET_GO, text(lettingGo())).putBoolean(WENT_BACK, true));
+    }
+
+    private boolean keepForUndo(Contents old, boolean wentBack) {
         SharedPreferences.Editor edit = saved.edit().clear();
         put(edit, BEFORE, old);
-        edit.putString(STATE, CAN_UNDO).putLong(WHEN, when).putString(LET_GO, text(letGo));
+        edit.putString(STATE, CAN_UNDO).putLong(WHEN, loadedAt()).putString(LET_GO, text(lettingGo()));
         if (wentBack) {
             edit.putBoolean(WENT_BACK, true);
         }
-        edit.commit();
+        return commitOrNot(edit);
     }
 
     /**
      * The home screen has shown the new layout and still runs, so the change is done. Says what there
-     * is to tell the owner, once.
+     * is to tell the owner, once. If the phone is full it is not done yet: nothing is said, and the home
+     * screen calls this again each time it goes out of sight.
      */
     Ended settle() {
+        if (isUnderWay() && madeHere && saved.contains(GOING_BACK) && !endGoingBack()) {
+            return Ended.NOTHING;
+        }
         if (saved.contains(WENT_BACK)) {
             saved.edit().remove(WENT_BACK).commit();
             return Ended.WENT_BACK;
         }
-        if (!isUnderWay() || !madeHere || saved.contains(GOING_BACK)) {
+        if (!isUnderWay() || !madeHere) {
             return Ended.NOTHING;
         }
         if (state().equals(LOADING)) {
-            keepForUndo(written(BEFORE), false);
-            return Ended.LOADED;
+            return keepForUndo(written(BEFORE), false) ? Ended.LOADED : Ended.NOTHING;
         }
         Set<Integer> letGo = lettingGo();
         letGo.addAll(written(BEFORE).widgetIds());
         letGo.removeAll(current().widgetIds());
-        saved.edit().clear().putString(LET_GO, text(letGo)).commit();
-        return Ended.UNDONE;
+        return commitOrNot(saved.edit().clear().putString(LET_GO, text(letGo))) ? Ended.UNDONE : Ended.NOTHING;
     }
 
     // ---- Widgets ---------------------------------------------------------------------------
@@ -325,6 +345,17 @@ final class LayoutSwap {
         Set<Integer> ids = written(BEFORE).widgetIds();
         ids.addAll(written(NEXT).widgetIds());
         return ids;
+    }
+
+    /** The places of the layout that an undo would bring back, with their histories. */
+    List<LayoutHistory> undoHistories() {
+        List<LayoutHistory> found = new ArrayList<>();
+        written(BEFORE).files.get(WIDGETS).forEach((key, value) -> {
+            if (WidgetStore.isHistory(key) && value instanceof String) {
+                found.add(LayoutHistory.parse((String) value));
+            }
+        });
+        return found;
     }
 
     /** The widgets that only a layout used that can no longer come back. */

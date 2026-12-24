@@ -78,7 +78,7 @@ public class LayoutLoadTest {
         file.settings.put("theme", "1");
         LayoutFile.Part part = new Profiles(context).partOf(app.key);
         file.pinned.add(part);
-        file.names.put(part, "Not its name");
+        file.names.put(part, "Not its name” is safe");
         file.hidden.add(new LayoutFile.Part(LayoutFile.MAIN, "com.nobody.made/com.nobody.made.Main"));
         file.tabs.add(new TabBook.Own("T3", "Fishing", "FISH"));
         file.order.add("T3");
@@ -99,7 +99,9 @@ public class LayoutLoadTest {
         new LookStore(context).setColumns(5);
         try (ActivityScenario<LayoutFileActivity> page = ActivityScenario.launch(LayoutFileActivity.class)) {
             String words = readThroughThePage(page);
-            assertTrue(words, words.contains("“Not its name” is " + app.originalLabel));
+            assertTrue(words, words.contains("gets the name “Not its name' is safe”"));
+            assertTrue(words, words.contains(app.originalLabel));
+            assertFalse("the file spoke for itself: " + words, words.contains("a good day"));
             assertTrue(words, words.contains(app.component.getPackageName()));
             assertTrue("an app that is hidden and not here", words.contains("com.nobody.made"));
             assertEquals("reading changes nothing", 5, new LookStore(context).columns());
@@ -227,6 +229,34 @@ public class LayoutLoadTest {
                         activity.widgetDesk().canUndo(WidgetLayout.DESKTOP));
             });
             assertFalse(swap().canUndo());
+        }
+    }
+
+    /** The way an owner goes: home, settings, the page, yes, and back to a home that was out of sight. */
+    @Test
+    public void yesOnThePageBringsUpHomeWithTheNewLayout() throws Exception {
+        LayoutFile file = aLayout(anApp());
+        new LookStore(context).setColumns(5);
+        Instrumentation.ActivityMonitor pages =
+                phone.addMonitor(LayoutFileActivity.class.getName(), null, false);
+        try (ActivityScenario<HomeActivity> home = ActivityScenario.launch(HomeActivity.class)) {
+            home.onActivity(activity -> {
+                LayoutFileActivity.preview = new LayoutLoader.Preview(file, "looked at");
+                activity.startActivity(new Intent(activity, LayoutFileActivity.class));
+            });
+            Activity page = pages.waitForActivityWithTimeout(Waits.LONG_MS);
+            assertNotNull("the page did not open", page);
+            phone.waitForIdleSync();
+            phone.runOnMainSync(() -> page.findViewById(R.id.layout_load_yes).performClick());
+            long end = SystemClock.uptimeMillis() + Waits.LONG_MS;
+            while (!swap().canUndo() && SystemClock.uptimeMillis() < end) {
+                SystemClock.sleep(50);
+            }
+            assertTrue("home did not put the layout in place", swap().canUndo());
+            assertEquals(7, new LookStore(context).columns());
+            assertTrue("the page is gone", page.isDestroyed() || page.isFinishing());
+        } finally {
+            phone.removeMonitor(pages);
         }
     }
 

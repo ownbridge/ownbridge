@@ -72,30 +72,40 @@ final class LayoutLoader {
                 profiles::numberOf, onPhone, lowest - 1);
     }
 
-    /** The widgets in the layout and in its older versions, but only those that Android still knows. */
+    /**
+     * The widgets in the layout, in its older versions, and in the layout from before the last load, but
+     * only those that Android still knows. The last are for an owner who loads the wrong file first.
+     */
     private List<LayoutNext.OnPhone> widgetsOnPhone() {
         WidgetStore store = new WidgetStore(context);
-        AppWidgetManager manager = AppWidgetManager.getInstance(context);
         Map<Integer, LayoutFile.Part> providers = new HashMap<>();
         List<LayoutNext.OnPhone> found = new ArrayList<>();
         for (String place : store.placesWithHistory()) {
-            LayoutHistory history = store.history(place);
-            for (int version = 0; version < history.labels().size(); version++) {
-                for (WidgetLayout.Placement each : history.at(version).in(place)) {
-                    if (each.isApp() || WidgetStore.isTile(each.id)) {
-                        continue;
-                    }
-                    if (!providers.containsKey(each.id)) {
-                        providers.put(each.id, providerOf(manager.getAppWidgetInfo(each.id)));
-                    }
-                    if (providers.get(each.id) != null) {
-                        found.add(new LayoutNext.OnPhone(each, providers.get(each.id),
-                                version == history.position()));
-                    }
+            addWidgets(found, store.history(place), true, providers);
+        }
+        for (LayoutHistory each : swap.undoHistories()) {
+            addWidgets(found, each, false, providers);
+        }
+        return found;
+    }
+
+    private void addWidgets(List<LayoutNext.OnPhone> found, LayoutHistory history, boolean isNow,
+            Map<Integer, LayoutFile.Part> providers) {
+        AppWidgetManager manager = AppWidgetManager.getInstance(context);
+        for (int version = 0; version < history.labels().size(); version++) {
+            for (WidgetLayout.Placement each : history.at(version).all()) {
+                if (each.isApp() || WidgetStore.isTile(each.id)) {
+                    continue;
+                }
+                if (!providers.containsKey(each.id)) {
+                    providers.put(each.id, providerOf(manager.getAppWidgetInfo(each.id)));
+                }
+                if (providers.get(each.id) != null) {
+                    found.add(new LayoutNext.OnPhone(each, providers.get(each.id),
+                            isNow && version == history.position()));
                 }
             }
         }
-        return found;
     }
 
     private LayoutFile.Part providerOf(AppWidgetProviderInfo info) {
@@ -119,7 +129,8 @@ final class LayoutLoader {
         }
         LayoutNext next = nextFor(file);
         List<String> parts = new ArrayList<>();
-        if (!file.saved.isEmpty()) {
+        if (file.saved.matches("[0-9]{4}-[0-9]{2}-[0-9]{2}, OwnBridge [0-9.]{1,20}")) {
+            // Only in the form that OwnBridge writes. Anything else could be a message to the owner.
             parts.add(context.getString(R.string.layout_file_saved, file.saved));
         }
         parts.add(context.getString(R.string.layout_saved_holds, file.widgets.size(), file.icons.size(),
@@ -137,7 +148,7 @@ final class LayoutLoader {
         if (!file.names.isEmpty()) {
             StringBuilder names = new StringBuilder(context.getString(R.string.layout_file_renames));
             file.names.forEach((app, name) -> names.append('\n').append(
-                    context.getString(R.string.layout_file_rename, name, nameOf(app, installed))));
+                    context.getString(R.string.layout_file_rename, nameOf(app, installed), inQuotes(name))));
             parts.add(names.toString());
         }
         if (!file.hidden.isEmpty()) {
@@ -148,6 +159,11 @@ final class LayoutLoader {
             parts.add(hidden.toString());
         }
         return String.join("\n\n", parts);
+    }
+
+    /** A name from a file, fit to stand between quotes: it cannot end them and go on in our words. */
+    static String inQuotes(String name) {
+        return name.replaceAll("[\"\\u201C-\\u201F\\u00AB\\u00BB\\uFF02\\u2033\\u2036\\u301D-\\u301F]", "'");
     }
 
     private String nameOf(LayoutFile.Part app, Map<LayoutFile.Part, String> installed) {

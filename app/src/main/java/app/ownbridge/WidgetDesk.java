@@ -80,6 +80,8 @@ final class WidgetDesk {
     private final LayoutSwap swap;
     /** The widgets of a layout from before a load, which can still come back by undoing that. */
     private Set<Integer> heldForUndo;
+    /** Every widget the phone offers, by profile. Only filled for grey tiles, see {@link #forgetProviders}. */
+    private final Map<Long, Map<String, AppWidgetProviderInfo>> providers = new HashMap<>();
     private DesktopSide desktopSide;
     /** The bins shown while a widget is carried. Given later, like the desktop's. */
     private DropBins bins;
@@ -259,6 +261,7 @@ final class WidgetDesk {
     /** Puts the widgets of one place into a column, in the order they were added. */
     void fill(LinearLayout column, String place) {
         column.removeAllViews();
+        forgetProviders();
         for (WidgetLayout.Placement each : historyOf(place).current().in(place)) {
             column.addView(frameFor(each, column));
         }
@@ -454,7 +457,7 @@ final class WidgetDesk {
             return home.getString(R.string.tile_set_up, info.loadLabel(home.getPackageManager()));
         }
         return home.getString(R.string.tile_no_app, tile == null || tile.label.isEmpty()
-                ? home.getString(R.string.a_widget) : tile.label);
+                ? home.getString(R.string.a_widget) : LayoutLoader.inQuotes(tile.label));
     }
 
     /** The widget that belongs on a tile, or null if its app is not on this phone. */
@@ -464,12 +467,18 @@ final class WidgetDesk {
         if (user == null) {
             return null;
         }
-        for (AppWidgetProviderInfo each : manager.getInstalledProvidersForProfile(user)) {
-            if (each.provider.flattenToString().equals(tile.component)) {
-                return each;
+        return providers.computeIfAbsent(tile.profile, number -> {
+            Map<String, AppWidgetProviderInfo> byName = new HashMap<>();
+            for (AppWidgetProviderInfo each : manager.getInstalledProvidersForProfile(user)) {
+                byName.put(each.provider.flattenToString(), each);
             }
-        }
-        return null;
+            return byName;
+        }).get(tile.component);
+    }
+
+    /** The widgets on the phone are listed once for each time a screen is drawn, not for every tile. */
+    void forgetProviders() {
+        providers.clear();
     }
 
     /** A tap on a tile: Android asks its questions, and the widget then takes the tile's place. */
@@ -477,6 +486,7 @@ final class WidgetDesk {
         if (editor.editingId() == placed.id) {
             return; // The tap was on its border or its buttons.
         }
+        forgetProviders(); // Its app may have been installed a moment ago.
         AppWidgetProviderInfo info = providerOf(store.tile(placed.id));
         if (info == null) {
             Toast.makeText(home, R.string.tile_app_first, Toast.LENGTH_LONG).show();

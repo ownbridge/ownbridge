@@ -18,6 +18,7 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeMap;
 
 /** Putting another layout in place, broken off at every step there is, and with a phone that is full. */
@@ -32,6 +33,10 @@ public class LayoutSwapTest {
     private int stopAt;
     private int saves;
     private boolean full;
+    /** Full from this save on, counted from 1. */
+    private int fullAt;
+    /** Only this one save fails, counted from 1. */
+    private int refused;
 
     @Before
     public void anOldLayout() {
@@ -121,12 +126,16 @@ public class LayoutSwapTest {
                 });
     }
 
+    /** As Android does: a commit with nothing new to save says yes, also when the phone is full. */
     private boolean save(String name, Map<String, Object> now) {
+        if (now.equals(onPhone.getOrDefault(name, Collections.emptyMap()))) {
+            return true;
+        }
         saves++;
         if (saves * 2 - 1 == stopAt) {
             throw new Stopped();
         }
-        if (full) {
+        if (full || saves == refused || fullAt > 0 && saves >= fullAt) {
             return false;
         }
         onPhone.put(name, new TreeMap<>(now));
@@ -184,22 +193,19 @@ public class LayoutSwapTest {
         assertFalse(swap().undo());
     }
 
-    @Test
-    public void whereverThePhoneStopsTheLayoutIsWholeInTheEnd() {
-        String old = sortedLayout();
-        String fresh = text(next());
+    /** What is done before the stops start, and what they break off. */
+    private void stopEverywhere(Runnable before, Runnable brokenOff, int fewest, String... mayBe) {
         int stops = 0;
         for (int at = 1; ; at++) {
             onPhone.clear();
-            saves = 0;
             stopAt = 0;
             anOldLayout();
+            before.run();
             saves = 0;
             stopAt = at;
             boolean stopped = false;
             try {
-                swap().load(next(), 5);
-                homeWorks();
+                brokenOff.run();
             } catch (Stopped now) {
                 stopped = true;
             }
@@ -211,15 +217,46 @@ public class LayoutSwapTest {
             startAgain();
             homeWorks();
             String after = sortedLayout();
-            assertTrue("stopped at " + at + ": " + after, after.equals(old) || after.equals(fresh));
-            assertEquals("only a layout that is in place can be undone", after.equals(fresh), swap().canUndo());
-            if (swap().canUndo()) {
-                assertTrue(swap().undo());
-                assertEquals(LayoutSwap.Ended.UNDONE, homeWorks());
-                assertEquals("undone after a stop at " + at, old, sortedLayout());
-            }
+            assertTrue("stopped at " + at + ": " + after, Arrays.asList(mayBe).contains(after));
+            assertFalse(swap().isUnderWay());
+            file("look").edit().putInt("columns", 3).commit();
+            startAgain();
+            homeWorks();
+            assertEquals("it is over, so later changes stay", 3, file("look").getInt("columns", 0));
         }
-        assertTrue("too few stops were tried: " + stops, stops >= 10);
+        assertTrue("too few stops were tried: " + stops, stops >= fewest);
+    }
+
+    private void crashTwice() {
+        for (int i = 0; i < 2; i++) {
+            swap().finish();
+            startAgain();
+        }
+    }
+
+    @Test
+    public void whereverThePhoneStopsTheLayoutIsWholeInTheEnd() {
+        String old = sortedLayout();
+        String fresh = text(next());
+        Runnable load = () -> swap().load(next(), 5);
+        Runnable loaded = () -> {
+            swap().load(next(), 5);
+            homeWorks();
+        };
+        stopEverywhere(() -> { }, loaded, 10, old, fresh);
+        stopEverywhere(loaded, () -> {
+            swap().undo();
+            homeWorks();
+        }, 10, old, fresh);
+        stopEverywhere(() -> {
+            load.run();
+            crashTwice();
+        }, this::homeWorks, 8, old);
+        stopEverywhere(() -> {
+            loaded.run();
+            swap().undo();
+            crashTwice();
+        }, this::homeWorks, 8, fresh);
     }
 
     @Test
@@ -273,18 +310,83 @@ public class LayoutSwapTest {
         assertEquals(old, sortedLayout());
     }
 
+    /**
+     * The phone is full from this save on, for as long as home is on the screen. Then there is room, the
+     * owner changes something, and home goes out of sight once. Later the phone starts again.
+     */
+    private void fullFromSave(int from, boolean undo) {
+        onPhone.clear();
+        full = false;
+        anOldLayout();
+        swap().load(next(), 5);
+        if (undo) {
+            homeWorks();
+            swap().undo();
+        }
+        fullAt = from;
+        saves = 0;
+        swap().finish();
+        LayoutSwap.Ended first = swap().settle();
+        fullAt = 0;
+        full = false;
+        file("look").edit().putInt("columns", 3).commit();
+        LayoutSwap.Ended second = swap().settle();
+        String told = from + ": " + first + ", " + second;
+        assertTrue("told once, " + told,
+                (first == LayoutSwap.Ended.NOTHING) != (second == LayoutSwap.Ended.NOTHING));
+        assertFalse(told, swap().isUnderWay());
+        String shown = sortedLayout();
+        startAgain();
+        assertEquals(told, LayoutSwap.Ended.NOTHING, homeWorks());
+        assertEquals("the change made since is lost, " + told, shown, sortedLayout());
+        assertEquals(told, 3, file("look").getInt("columns", 0));
+    }
+
     @Test
-    public void aPhoneThatFillsUpHalfwayGoesBack() {
+    public void aPhoneThatIsFullForAWhileNeverDoesAChangeOverLater() {
+        for (int from = 1; from <= 8; from++) {
+            fullFromSave(from, false);
+            fullFromSave(from, true);
+        }
+    }
+
+    /** A try that is not counted could crash for ever, so it is not made. */
+    @Test
+    public void aTryThatCannotBeCountedIsNotMade() {
+        String old = sortedLayout();
+        swap().load(next(), 5);
+        saves = 0;
+        refused = 1;
+        swap().finish();
+        assertEquals(old, sortedLayout());
+        assertEquals(LayoutSwap.Ended.WENT_BACK, swap().settle());
+    }
+
+    @Test
+    public void onceItGoesBackAStopDoesNotTurnItRoundAgain() {
+        String old = sortedLayout();
+        swap().load(next(), 5);
+        saves = 0;
+        refused = 2; // The first of the three files.
+        stopAt = 6; // Just after "going back" is written down.
+        try {
+            swap().finish();
+            throw new AssertionError("it did not stop");
+        } catch (Stopped asPlanned) {
+            stopAt = 0;
+        }
+        startAgain();
+        assertEquals(LayoutSwap.Ended.WENT_BACK, homeWorks());
+        assertEquals(old, sortedLayout());
+    }
+
+    @Test
+    public void whatIsShownOnAFullPhoneIsTheOldLayout() {
         String old = sortedLayout();
         swap().load(next(), 5);
         full = true;
         assertEquals("not said to be loaded", LayoutSwap.Ended.NOTHING, homeWorks());
-        assertEquals("what is shown is the old layout", old, sortedLayout());
-        full = false;
-        startAgain();
-        homeWorks();
-        String after = sortedLayout();
-        assertTrue(after, after.equals(old) || after.equals(text(next())));
+        assertEquals(old, sortedLayout());
     }
 
     @Test
@@ -316,6 +418,38 @@ public class LayoutSwapTest {
         assertTrue("in use in both", swap().heldIds().contains(12));
         swap().letGoIsDone();
         assertTrue(swap().lettingGo().isEmpty());
+    }
+
+    @Test
+    public void aWidgetGoesOnlyWhenNeitherTheLayoutNorTheNextNorTheUndoHasIt() {
+        swap().load(next(), 5);
+        homeWorks(); // To undo: 11, 12, 13. Now: 12.
+        file("widgets").edit().putString("history.desktop", widgets(12, 13)).commit();
+        LayoutSwap.Contents after = next();
+        Map<String, Object> widgets = new HashMap<>();
+        widgets.put("history.desktop", widgets(11, 60));
+        swap().load(new LayoutSwap.Contents(after.files.get("look"), after.files.get("pins"), widgets), 6);
+        assertTrue("11 comes and 13 is there now, nothing goes", swap().lettingGo().isEmpty());
+        assertTrue("what comes is held as well", swap().heldIds().contains(60));
+        assertTrue(swap().heldIds().contains(13));
+    }
+
+    @Test
+    public void widgetsThatWereNotGivenBackYetAreRememberedThroughTheNextChange() {
+        swap().load(next(), 5);
+        homeWorks();
+        swap().load(next(), 6);
+        homeWorks(); // 11 and 13 may go, but the app stopped before Android had them.
+        Set<Integer> waiting = new HashSet<>(Arrays.asList(11, 13));
+        swap().undo();
+        assertEquals(waiting, swap().lettingGo());
+        homeWorks();
+        assertTrue(swap().lettingGo().containsAll(waiting));
+        swap().load(next(), 7);
+        assertTrue(swap().lettingGo().containsAll(waiting));
+        crashTwice();
+        homeWorks();
+        assertTrue("also when it goes back", swap().lettingGo().containsAll(waiting));
     }
 
     @Test

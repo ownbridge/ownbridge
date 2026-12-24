@@ -143,7 +143,9 @@ public class HomeActivity extends LookedActivity {
             return;
         }
         scheduleLookChange();
-        desk.adoptArrived();
+        if (!swap.isUnderWay()) {
+            desk.adoptArrived(); // Otherwise once the new layout is there to stay.
+        }
         redraw(); // Settings may have changed the icons, the rows or the menus.
         drawers.refreshBar(); // Or the bar.
         RoleManager roles = getSystemService(RoleManager.class);
@@ -265,6 +267,7 @@ public class HomeActivity extends LookedActivity {
             return;
         }
         desk.layoutSettled();
+        desk.adoptArrived();
         int words = ended == LayoutSwap.Ended.LOADED ? R.string.layout_loaded
                 : ended == LayoutSwap.Ended.UNDONE ? R.string.layout_undone : R.string.layout_went_back;
         Toast.makeText(this, words, Toast.LENGTH_LONG).show();
