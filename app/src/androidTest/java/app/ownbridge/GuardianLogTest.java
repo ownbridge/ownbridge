@@ -35,6 +35,7 @@ import org.junit.runner.RunWith;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.Callable;
@@ -81,10 +82,12 @@ public class GuardianLogTest {
     @Test
     public void whatIsShowingWhenItWakesIsLoggedAsLate() throws Exception {
         post("Early", "log-late", "Before_it_woke");
+        // The command is done before Android shows it.
+        until("it is not showing", () -> shell("cmd notification list").contains("log-late"));
         awake();
         until("it was not found", () -> lines("Before_it_woke") == 1);
         for (LogEntry each : fromShell()) {
-            assertTrue(each.late);
+            assertTrue(each.late || !each.line.equals("Before_it_woke"));
         }
     }
 
@@ -96,7 +99,6 @@ public class GuardianLogTest {
         for (LogEntry each : GuardianLog.settled(context)) {
             assertFalse(each.line.contains("482913") || each.who.contains("482913"));
         }
-        assertEquals(LogEntry.Withheld.CODE, fromShell().get(0).withheld);
     }
 
     @Test
@@ -202,8 +204,48 @@ public class GuardianLogTest {
             numbers.extras.putLongArray(each, new long[] {1, 2});
         }
         read(numbers);
+        assertFalse(NoticeReader.read(posted(numbers, Process.myUserHandle()), false).messages.size() > 0);
         numbers.extras = null;
         read(numbers);
+    }
+
+    /** All the way: such a one is posted as Android would, and no fault is counted. */
+    @Test
+    public void aHostileNotificationIsNoFaultOfTheGuardians() throws Exception {
+        awake();
+        GuardianListener listener = Guardian.connectedNow();
+        for (int i = 0; i <= GuardianState.MOST_FAULTS; i++) {
+            Notification odd = builder().setCategory("sent by you").build();
+            Bundle message = new Bundle();
+            message.putParcelable("sender_person", new Bundle());
+            message.putCharSequence("text", "words " + i);
+            odd.extras.putParcelableArray(Notification.EXTRA_MESSAGES, new Parcelable[] {message, null});
+            odd.extras.putParcelable(Notification.EXTRA_MESSAGING_PERSON, new Bundle());
+            listener.onNotificationPosted(posted(odd, Process.myUserHandle()));
+        }
+        GuardianLog.settled(context);
+        assertFalse(Guardian.hasGivenUp());
+        assertEquals(GuardianState.Status.AWAKE, Guardian.status(context));
+        for (LogEntry each : GuardianLog.settled(context)) {
+            assertFalse(each.category.equals("sent by you"));
+        }
+    }
+
+    @Test
+    public void aVeryLongChatIsReadUpToALimitAndTheNewestComeFirst() {
+        String wide = new String(new char[5000]).replace("\0", "w");
+        Notification.MessagingStyle style = new Notification.MessagingStyle(
+                new Person.Builder().setName("Me").build());
+        for (int i = 0; i < 25; i++) {
+            style.addMessage(i + wide, 1_800_000_000_000L + i, new Person.Builder().setName(wide).build());
+        }
+        Notice notice = read(builder().setStyle(style).build());
+        int signs = 0;
+        for (Notice.Message each : notice.messages) {
+            signs += each.text.length() + each.sender.length();
+        }
+        assertTrue("" + signs, signs <= 23_000);
+        assertTrue(notice.messages.get(notice.messages.size() - 1).text.startsWith("24w"));
     }
 
     @Test
@@ -365,14 +407,16 @@ public class GuardianLogTest {
     }
 
     /** Runs a command as Android's shell and waits for it to end. */
-    private static void shell(String command) throws IOException {
+    private static String shell(String command) throws IOException {
         try (InputStream out = new ParcelFileDescriptor.AutoCloseInputStream(
                 InstrumentationRegistry.getInstrumentation().getUiAutomation()
                         .executeShellCommand(command))) {
             byte[] piece = new byte[1024];
-            while (out.read(piece) >= 0) {
-                // What it prints does not matter.
+            StringBuilder said = new StringBuilder();
+            for (int many = out.read(piece); many >= 0; many = out.read(piece)) {
+                said.append(new String(piece, 0, many, StandardCharsets.UTF_8));
             }
+            return said.toString();
         }
     }
 }

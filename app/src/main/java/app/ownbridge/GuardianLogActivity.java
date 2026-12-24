@@ -171,7 +171,7 @@ public final class GuardianLogActivity extends LookedActivity {
     /** Offers to leave an app out of the log, with or without what is in it already. */
     static void askToLeaveOut(LookedActivity page, String app, String name, Runnable after) {
         CoveredTaps.guard(new AlertDialog.Builder(page)
-                .setTitle(page.getString(R.string.leave_out_title, name))
+                .setTitle(page.getString(R.string.leave_out_title, OneLine.inQuotes(name)))
                 .setMessage(R.string.leave_out_message)
                 .setNegativeButton(android.R.string.cancel, (dialog, which) -> after.run())
                 .setOnCancelListener(dialog -> after.run())
@@ -226,7 +226,7 @@ public final class GuardianLogActivity extends LookedActivity {
                     apps.getApplicationLabel(apps.getApplicationInfo(app, 0)).toString(),
                     LogEntry.LONGEST_NAME);
             return name.isEmpty() ? app : name;
-        } catch (PackageManager.NameNotFoundException notHere) {
+        } catch (PackageManager.NameNotFoundException | RuntimeException noAnswer) {
             return app;
         }
     }
@@ -265,7 +265,7 @@ public final class GuardianLogActivity extends LookedActivity {
         public View getView(int position, View reused, ViewGroup parent) {
             LinearLayout row = reused != null ? (LinearLayout) reused : makeRow();
             LogEntry entry = shown.get(position);
-            words(row, 0).setText(getString(R.string.log_line, nameOf(entry.app),
+            words(row, 0).setText(getString(R.string.log_line, quoted(nameOf(entry.app)),
                     getString(wordFor(entry.level))));
             words(row, 1).setText(about(entry));
             show(words(row, 2), entry.sender.isEmpty() ? quoted(entry.who)
@@ -289,7 +289,7 @@ public final class GuardianLogActivity extends LookedActivity {
                     entry.sent, DateUtils.FORMAT_SHOW_DATE | DateUtils.FORMAT_SHOW_TIME
                             | DateUtils.FORMAT_SHOW_WEEKDAY | DateUtils.FORMAT_ABBREV_ALL));
             if (!entry.category.isEmpty()) {
-                about.append(" · ").append(OneLine.inQuotes(entry.category));
+                about.append(" · ").append(entry.category);
             }
             if (entry.own) {
                 about.append(" · ").append(getString(R.string.log_sent_by_you));

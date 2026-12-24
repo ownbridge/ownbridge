@@ -326,7 +326,7 @@
     <!-- The Guardian's log. -->
     <string name="guardian_log">Log</string>
     <string name="guardian_log_summary">What came in, and what the Guardian would have done with it.</string>
-    <string name="guardian_log_intro">What the Guardian would have done with each message. It did none of it. Only the first line is kept, for 7 days, on this phone. Work profile messages are left out. The words of calls, alarms and secret notifications are never kept. It also leaves out login codes, but it can miss one.\n\nThe words between quotes are from other people and apps. Tap a line to stop logging its app.</string>
+    <string name="guardian_log_intro">What the Guardian would have done with each message. It did none of it. It keeps the name, the time and the first line, for 7 days, on this phone. Work profile messages are left out. No words are kept of what an app marks as a call, an alarm or secret, or of what looks like a login code. It can miss one, such as a call that its app does not mark.\n\nThe words between quotes are from other people and apps. Tap a line to stop logging its app.</string>
     <string name="guardian_log_trouble">The log could not be read or written: %1$s. Newer messages may be missing.</string>
     <string name="guardian_log_damaged">Parts of the log that will not open: %1$d.</string>
     <string name="guardian_log_over">Not in the log, because there were too many: %1$d.</string>
@@ -346,7 +346,7 @@
     <string name="guardian_log_choices_lost_summary">The list of apps you switched off cannot be read. Until you start it again on the log page, the Guardian keeps no words of any app.</string>
     <string name="guardian_log_choices_message">Every app is then logged again. Switch off the ones you do not want straight after.</string>
     <string name="guardian_log_choices_yes">Start again</string>
-    <string name="leave_out_title">Stop logging %1$s?</string>
+    <string name="leave_out_title">Stop logging “%1$s”?</string>
     <string name="leave_out_message">Nothing new of it goes into the log. You can also erase what is in there already.</string>
     <string name="leave_out_keep">Stop</string>
     <string name="leave_out_erase">Stop and erase</string>

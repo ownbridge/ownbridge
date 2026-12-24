@@ -77,7 +77,8 @@ public class ShadowLogTest {
 
     private static LogEntry entry(String app, String line, long at) {
         return new LogEntry(app, "Anna", "", line, "msg", LogEntry.Level.SHOW,
-                LogEntry.Withheld.NOTHING, false, false, at, at);
+                LogEntry.Withheld.NOTHING, false, false, at, at,
+                LogEntry.markOf(app, line, "" + at), 0);
     }
 
     private static List<String> lines(ShadowLog log, long now) {
@@ -94,7 +95,7 @@ public class ShadowLogTest {
     public void whatIsSavedComesBackNewestFirst() throws Exception {
         log.add(entry("a", "one", NOW));
         log.add(new LogEntry("b", "Dads", "Bob", "two 😀", "msg", LogEntry.Level.DIGEST,
-                LogEntry.Withheld.NOTHING, true, true, NOW + 1, NOW - 7));
+                LogEntry.Withheld.NOTHING, true, true, NOW + 1, NOW - 7, 3, 4));
         log.save();
         restart();
         assertEquals(Arrays.asList("two 😀", "one"), lines(log, NOW));
@@ -104,6 +105,8 @@ public class ShadowLogTest {
         assertEquals(LogEntry.Level.DIGEST, back.level);
         assertTrue(back.own && back.late);
         assertEquals(NOW - 7, back.sent);
+        assertEquals(3, back.mark);
+        assertEquals(4, back.markWithoutTime);
     }
 
     @Test
@@ -226,17 +229,156 @@ public class ShadowLogTest {
         assertEquals(800, log.newestFirst(NOW).size());
     }
 
+    private boolean may(long sent) {
+        return log.mayLog(entry("a", "one", sent), 0, NOW + 20);
+    }
+
+    /** What a chat looks like that posts all its messages again with each new one. */
+    private void post(long posted, boolean late, long erasedAt, Notice.Message... messages)
+            throws StoreException {
+        Notice notice = new Notice("chat", "key", posted);
+        notice.late = late;
+        notice.title = "Anna";
+        for (Notice.Message each : messages) {
+            notice.messages.add(each);
+        }
+        for (LogEntry each : NoticeRules.entries(notice, true, posted + 1)) {
+            if (log.mayLog(each, erasedAt, posted + 1)) {
+                log.add(each);
+            } else {
+                log.skip(each);
+            }
+        }
+    }
+
+    @Test
+    public void messagesWithoutATimeAreLoggedOnceAndDoNotComeBack() throws Exception {
+        Notice.Message one = NoticeRulesTest.from("Anna", "one", 0);
+        Notice.Message two = NoticeRulesTest.from("Anna", "two", 0);
+        Notice.Message three = NoticeRulesTest.from("Anna", "three", 0);
+        post(NOW, false, 0, one);
+        post(NOW + 1000, false, 0, one, two);
+        assertEquals(Arrays.asList("two", "one"), lines(log, NOW));
+        log.save();
+        restart();
+        post(NOW + 2000, true, 0, one, two);
+        assertEquals(2, log.newestFirst(NOW).size());
+
+        log.erase();
+        post(NOW + 4000, false, NOW + 3000, one, two, three);
+        assertEquals(Collections.singletonList("three"), lines(log, NOW));
+
+        // After a restart nobody remembers them. What was showing then stays out.
+        log.erase();
+        log.save();
+        restart();
+        post(NOW + 6000, true, NOW + 5000, one, two, three);
+        post(NOW + 7000, false, NOW + 5000, one, two, three);
+        assertTrue(lines(log, NOW).isEmpty());
+    }
+
+    /** Android's own words in place of hidden ones: the time is new at each change, and a little late. */
+    @Test
+    public void aPlaceholderWithANewTimeAtEachChangeIsLoggedOnce() throws Exception {
+        for (int i = 0; i < 5; i++) {
+            long posted = NOW + i * 1000;
+            post(posted, false, 0, NoticeRulesTest.from("Anna", "Hidden", posted + 3));
+        }
+        assertEquals(1, log.newestFirst(NOW).size());
+    }
+
+    @Test
+    public void aMessageFromAClockThatIsAheadIsLoggedOnce() throws Exception {
+        Notice.Message ahead = NoticeRulesTest.from("Anna", "one", NOW + 500);
+        post(NOW, false, 0, ahead);
+        post(NOW + 10_000, false, 0, ahead, NoticeRulesTest.from("Anna", "two", NOW + 9000));
+        assertEquals(Arrays.asList("two", "one"), lines(log, NOW));
+    }
+
+    @Test
+    public void whatCameWithoutATimeWhileAnAppWasLeftOutStaysOut() throws Exception {
+        Notice.Message work = NoticeRulesTest.from("Boss", "for work", 0);
+        log.leaveOut("chat", true, NOW);
+        post(NOW + 1, false, 0, work);
+        log.leaveOut("chat", false, NOW + 2);
+        post(NOW + 1000, false, 0, work, NoticeRulesTest.from("Boss", "later", 0));
+        assertEquals(Collections.singletonList("later"), lines(log, NOW));
+    }
+
+    @Test
+    public void aClockThatWasAheadDoesNotStopAnAppForAYear() throws Exception {
+        log.leaveOut("a", false, NOW + 365 * DAY);
+        assertTrue(may(NOW));
+    }
+
+    @Test
+    public void theMarksGoOnInTheNextStore() throws Exception {
+        post(NOW, false, 0, NoticeRulesTest.from("Anna", "one", 0));
+        ShadowLog next = new ShadowLog(new Memory());
+        next.rememberFrom(log);
+        log = next;
+        post(NOW + 1000, false, 0, NoticeRulesTest.from("Anna", "one", 0));
+        assertTrue(lines(log, NOW).isEmpty());
+    }
+
+    @Test
+    public void aLostListOfAppsStaysLostUntilTheOwnerSettlesIt() throws Exception {
+        log.leaveOut("work", true, NOW);
+        log.add(entry("a", "one", NOW));
+        log.save();
+        memory.all.remove(ShadowLog.CHOICES);
+        restart();
+        log.erase();
+        restart();
+        assertFalse(log.choicesAreKnown());
+        log.startChoicesAgain();
+        restart();
+        assertTrue(log.choicesAreKnown());
+    }
+
+    @Test
+    public void erasingAnAppSaysSoIfAPartDoesNotOpen() throws Exception {
+        for (int i = 0; i < 450; i++) {
+            log.add(entry("app" + i % 3, "line " + i, NOW));
+        }
+        log.save();
+        memory.all.put("log.page.0", new byte[] {1});
+        try {
+            log.eraseApp("app1");
+            fail("it may still be in there");
+        } catch (StoreException right) {
+            assertTrue(log.newestFirst(NOW).stream().noneMatch(each -> each.app.equals("app1")));
+        }
+    }
+
+    @Test
+    public void whatWasNotLookedAtIsCountedAndErasingStartsAtNothing() throws Exception {
+        log.countOver(7);
+        for (int i = 0; i < ShadowLog.MOST_A_DAY + 1; i++) {
+            log.add(entry("a", "line " + i, NOW));
+        }
+        assertEquals(8, log.over());
+        log.save();
+        restart();
+        assertEquals(8, log.over());
+        log.erase();
+        assertEquals(0, log.over());
+        assertFalse(log.hasUnsaved());
+        log.add(entry("a", "the day starts anew", NOW));
+        assertEquals(1, log.newestFirst(NOW).size());
+    }
+
     @Test
     public void whatCameWhileAnAppWasLeftOutStaysOut() throws Exception {
-        assertTrue(log.mayLog("a", NOW));
+        assertTrue(may(NOW));
         log.leaveOut("a", true, NOW);
-        assertFalse(log.mayLog("a", NOW + 5));
+        assertFalse(may(NOW + 5));
         restart();
-        assertFalse(log.mayLog("a", NOW + 5));
+        assertFalse(may(NOW + 5));
         log.leaveOut("a", false, NOW + 10);
         restart();
-        assertFalse(log.mayLog("a", NOW + 5));
-        assertTrue(log.mayLog("a", NOW + 11));
+        assertFalse(may(NOW + 5));
+        assertTrue(may(NOW + 11));
         assertTrue(log.leftOutApps().isEmpty());
     }
 
@@ -314,6 +456,9 @@ public class ShadowLogTest {
             log.add(entry("other" + i % 500, "line " + i, NOW));
         }
         assertEquals(0, log.damagedPages());
+        log.save();
+        restart();
+        assertEquals("it is gone from the store too", 0, log.damagedPages());
     }
 
     /** Whatever is in the saved form, it is read or refused. It never throws anything else. */

@@ -46,9 +46,14 @@ final class LogEntry {
     final long at;
     /** When it was sent, as its app says. */
     final long sent;
+    /** By this number the same message is known when its app posts it again. */
+    final long mark;
+    /** A second number, without the time. Only for a message whose time cannot be trusted, else 0. */
+    final long markWithoutTime;
 
     LogEntry(String app, String who, String sender, String line, String category, Level level,
-            Withheld withheld, boolean own, boolean late, long at, long sent) {
+            Withheld withheld, boolean own, boolean late, long at, long sent,
+            long mark, long markWithoutTime) {
         boolean keep = withheld == Withheld.NOTHING;
         this.app = OneLine.fromFile(app, LONGEST_APP);
         this.who = keep ? OneLine.fromFile(who, LONGEST_NAME) : "";
@@ -61,11 +66,14 @@ final class LogEntry {
         this.late = late;
         this.at = at;
         this.sent = sent;
+        this.mark = mark;
+        this.markWithoutTime = markWithoutTime;
     }
 
     /** The same entry, logged at another time. */
     LogEntry loggedAt(long time) {
-        return new LogEntry(app, who, sender, line, category, level, withheld, own, late, time, sent);
+        return new LogEntry(app, who, sender, line, category, level, withheld, own, late, time, sent,
+                mark, markWithoutTime);
     }
 
     boolean hasWords() {
@@ -73,15 +81,16 @@ final class LogEntry {
     }
 
     /**
-     * The same number for the same message, however often its app posts it again. The names are left
-     * out, because some apps put a count of new messages in them. Only of what is kept anyway, so
-     * nothing about words that are not kept can be worked out from it.
+     * One number for a message, made of the parts given. The same parts give the same number, however
+     * often an app posts the message again. Give it only what is kept anyway, so nothing about words
+     * that are not kept can be worked out from it.
      */
-    long mark() {
+    static long markOf(String... parts) {
         try {
             MessageDigest digest = MessageDigest.getInstance("SHA-256");
-            for (String part : new String[] {app, line, own ? "own" : "", "" + sent}) {
+            for (String part : parts) {
                 byte[] bytes = part.getBytes(StandardCharsets.UTF_8);
+                digest.update((byte) (bytes.length >> 16));
                 digest.update((byte) (bytes.length >> 8));
                 digest.update((byte) bytes.length);
                 digest.update(bytes);
@@ -90,15 +99,20 @@ final class LogEntry {
             for (byte each : Arrays.copyOf(digest.digest(), 8)) {
                 mark = mark << 8 | each & 0xFF;
             }
-            return mark;
+            return mark == 0 ? 1 : mark; // 0 stands for no mark.
         } catch (GeneralSecurityException missing) {
             throw new IllegalStateException("Every Android has SHA-256", missing);
         }
     }
 
+    /** Whether its app gave a time that can be trusted. If not, {@link #sent} is when it was posted. */
+    boolean hasTime() {
+        return markWithoutTime == 0;
+    }
+
     /** About how many bytes it takes when saved, and never fewer. */
     int size() {
-        return 40 + 3 * (app.length() + who.length() + sender.length() + line.length()
+        return 56 + 3 * (app.length() + who.length() + sender.length() + line.length()
                 + category.length());
     }
 
@@ -114,6 +128,8 @@ final class LogEntry {
         out.writeBoolean(late);
         out.writeLong(at);
         out.writeLong(sent);
+        out.writeLong(mark);
+        out.writeLong(markWithoutTime);
     }
 
     /** Cuts and cleans what it reads as if it were new, and refuses what makes no sense. */
@@ -121,7 +137,8 @@ final class LogEntry {
         return new LogEntry(in.readUTF(), in.readUTF(), in.readUTF(), in.readUTF(), in.readUTF(),
                 oneOf(Level.values(), in.readUnsignedByte()),
                 oneOf(Withheld.values(), in.readUnsignedByte()),
-                in.readBoolean(), in.readBoolean(), in.readLong(), in.readLong());
+                in.readBoolean(), in.readBoolean(), in.readLong(), in.readLong(),
+                in.readLong(), in.readLong());
     }
 
     private static <T> T oneOf(T[] all, int place) throws IOException {

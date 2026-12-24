@@ -9,8 +9,8 @@ The layout follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
 
 ### Added
 
-- The Guardian keeps a log of what it would have done with each notification: ring, show, digest or left alone. It still hides nothing and changes nothing. Open the log from the Guardian's drawer or its page. **New: if you gave the Guardian access, it now keeps the first line of your messages for 7 days, in locked storage on this phone.** Take the access away, or switch off an app, if you do not want that.
-- The log leaves out work profiles, and keeps no words of calls, alarms, login codes and notifications that their app marks as secret. It can miss a login code.
+- The Guardian keeps a log of what it would have done with each notification: ring, show, digest or left alone. It still hides nothing and changes nothing. Open the log from the Guardian's drawer or its page. **New: if you gave the Guardian access, it now keeps the name, the time and the first line of your messages for 7 days, in locked storage on this phone.** Take the access away, or switch off an app, if you do not want that.
+- The log leaves out work profiles, and keeps no words of what an app marks as a call, an alarm or secret, or of what looks like a login code. It can miss one.
 - You can switch off any app that the Guardian must not log, and erase the log. Nobody can take a screenshot of the log.
 
 ### Changed

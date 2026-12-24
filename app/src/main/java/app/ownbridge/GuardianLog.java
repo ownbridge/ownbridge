@@ -10,7 +10,11 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
@@ -26,8 +30,11 @@ import java.util.function.Consumer;
 final class GuardianLog {
     /** More than this at once is counted and not looked at, so a flood cannot fill the memory. */
     private static final int MOST_WAITING = 200;
+    /** For one app, so that a flood of one does not keep out the others. */
+    private static final int MOST_WAITING_OF_ONE = 50;
     /** Messages come in bunches, and the page is written once for the bunch. */
     private static final long SAVE_AFTER_MS = 2_000;
+    private static final long TRY_AGAIN_AFTER_MS = 60_000;
     /** A summary can come before what it sums up. */
     private static final long SUMMARY_WAITS_MS = 3_000;
     private static final long TIDY_EVERY_MS = 60 * 60 * 1000L;
@@ -36,17 +43,25 @@ final class GuardianLog {
     private static final String ERASED_AT = "log.erased.at";
 
     private static final ScheduledExecutorService WORK = Executors.newSingleThreadScheduledExecutor();
-    private static final AtomicInteger WAITING = new AtomicInteger();
+    /** How many notifications of each app are waiting to be looked at. */
+    private static final Map<String, Integer> WAITING = new HashMap<>();
     private static final AtomicInteger TURNED_AWAY = new AtomicInteger();
 
     // Only the thread above touches these.
     private static NoticeSorter sorter = new NoticeSorter();
     private static ShadowLog log;
     private static Records store;
+    /** The log of a store that was erased. Only the marks of the messages it saw are still used. */
+    private static ShadowLog before;
     private static long tidiedAt;
     private static boolean saveIsPlanned;
+    /** Summaries that went away while they waited, and how many wait. */
+    private static final Set<String> GONE = new HashSet<>();
+    private static int summariesWaiting;
     /** What went wrong with the store the last time, or empty. */
     private static String trouble = "";
+    /** What went wrong with saving, until saving works again. */
+    private static String saveTrouble = "";
 
     /** What the page shows. */
     static final class Look {
@@ -75,20 +90,47 @@ final class GuardianLog {
 
     /** Only for notifications of the owner's own profile. */
     static void posted(GuardianListener listener, StatusBarNotification posted) {
-        if (WAITING.get() >= MOST_WAITING) {
+        String app = posted.getPackageName();
+        if (!mayWait(app)) {
             TURNED_AWAY.incrementAndGet();
             return;
         }
         Notice notice = NoticeReader.read(posted, false);
-        WAITING.incrementAndGet();
         WORK.execute(() -> {
-            WAITING.decrementAndGet();
+            noLongerWaits(app);
             listener.carefully(() -> handle(listener, notice));
         });
     }
 
     static void removed(GuardianListener listener, String key) {
-        WORK.execute(() -> listener.carefully(() -> sorter.gone(key)));
+        String brief = NoticeReader.brief(key);
+        WORK.execute(() -> listener.carefully(() -> {
+            sorter.gone(brief);
+            if (summariesWaiting > 0) {
+                GONE.add(brief);
+            }
+        }));
+    }
+
+    private static boolean mayWait(String app) {
+        synchronized (WAITING) {
+            int all = 0;
+            for (int each : WAITING.values()) {
+                all += each;
+            }
+            int own = WAITING.getOrDefault(app, 0);
+            if (all >= MOST_WAITING || own >= MOST_WAITING_OF_ONE) {
+                return false;
+            }
+            WAITING.put(app, own + 1);
+            return true;
+        }
+    }
+
+    private static void noLongerWaits(String app) {
+        synchronized (WAITING) {
+            WAITING.computeIfPresent(app, (name, many) -> many > 1 ? many - 1 : null);
+        }
     }
 
     /** The Guardian woke. What is showing already was not seen by it, so it is logged as late. */
@@ -103,6 +145,11 @@ final class GuardianLog {
             if (showing == null) {
                 return;
             }
+            Set<String> keys = new HashSet<>();
+            for (StatusBarNotification each : showing) {
+                keys.add(NoticeReader.brief(each.getKey()));
+            }
+            sorter.keepOnly(keys);
             Arrays.sort(showing, Comparator.comparingLong(StatusBarNotification::getPostTime));
             for (StatusBarNotification each : showing) {
                 if (listener.isForTheOwner(each)) {
@@ -113,15 +160,30 @@ final class GuardianLog {
     }
 
     private static void handle(GuardianListener listener, Notice notice) {
-        if (notice.summary) {
-            WAITING.incrementAndGet();
-            WORK.schedule(() -> {
-                WAITING.decrementAndGet();
-                listener.carefully(() -> log(listener, notice));
-            }, SUMMARY_WAITS_MS, TimeUnit.MILLISECONDS);
-        } else {
+        if (!notice.summary) {
             log(listener, notice);
+            return;
         }
+        if (!mayWait(notice.app)) {
+            TURNED_AWAY.incrementAndGet();
+            return;
+        }
+        summariesWaiting++;
+        GONE.remove(notice.key);
+        WORK.schedule(() -> {
+            noLongerWaits(notice.app);
+            summariesWaiting--;
+            boolean gone = GONE.contains(notice.key);
+            if (summariesWaiting == 0) {
+                GONE.clear();
+            }
+            listener.carefully(() -> {
+                log(listener, notice);
+                if (gone) {
+                    sorter.gone(notice.key);
+                }
+            });
+        }, SUMMARY_WAITS_MS, TimeUnit.MILLISECONDS);
     }
 
     private static void log(Context context, Notice notice) {
@@ -130,26 +192,40 @@ final class GuardianLog {
             log.countOver(TURNED_AWAY.getAndSet(0));
             long erasedAt = erasedAt(context, now);
             for (LogEntry each : sorter.sort(notice, log.choicesAreKnown(), now)) {
-                if (each.sent > erasedAt && log.mayLog(each.app, each.sent)) {
+                if (log.mayLog(each, erasedAt, now)) {
                     log.add(each);
+                } else {
+                    log.skip(each);
                 }
             }
-            if (log.hasUnsaved()) {
-                planSave(context.getApplicationContext());
-            }
         });
+        if (!trouble.isEmpty()) {
+            saveTrouble = trouble;
+        }
+        if (log != null && log.hasUnsaved()) {
+            planSave(context.getApplicationContext(), SAVE_AFTER_MS);
+        }
         tidyNow(context);
     }
 
-    private static void planSave(Context app) {
+    private static void planSave(Context app, long after) {
         if (saveIsPlanned) {
             return;
         }
         saveIsPlanned = true;
         WORK.schedule(() -> {
             saveIsPlanned = false;
-            withCare(app, ShadowLog::save);
-        }, SAVE_AFTER_MS, TimeUnit.MILLISECONDS);
+            save(app);
+            if (log != null && log.hasUnsaved()) {
+                planSave(app, TRY_AGAIN_AFTER_MS); // The phone may be full. The lines wait in memory.
+            }
+        }, after, TimeUnit.MILLISECONDS);
+    }
+
+    /** Reading the log from memory works also on a full phone, so this trouble is kept apart. */
+    private static void save(Context app) {
+        withCare(app, ShadowLog::save);
+        saveTrouble = trouble;
     }
 
     // ---- What the owner does --------------------------------------------------------------
@@ -161,6 +237,9 @@ final class GuardianLog {
             Look look = new Look();
             tidyNow(app);
             if (wasStarted(app)) {
+                if (log != null && log.hasUnsaved() || !saveTrouble.isEmpty()) {
+                    save(app);
+                }
                 withCare(app, log -> {
                     look.entries = log.newestFirst(System.currentTimeMillis());
                     look.leftOutApps = log.leftOutApps();
@@ -169,7 +248,7 @@ final class GuardianLog {
                     look.damagedPages = log.damagedPages();
                 });
             }
-            look.trouble = trouble;
+            look.trouble = saveTrouble.isEmpty() ? trouble : saveTrouble;
             shown.accept(look);
         });
     }
@@ -193,10 +272,20 @@ final class GuardianLog {
     }
 
     static void erase(Context context, Consumer<String> done) {
-        change(context, log -> {
-            rememberErased(context);
-            log.erase();
-        }, done);
+        Context app = context.getApplicationContext();
+        WORK.execute(() -> {
+            trouble = "";
+            if (wasStarted(app)) { // Otherwise there is nothing to erase, and no store need be made.
+                withCare(app, log -> {
+                    log.erase();
+                    rememberErased(app);
+                });
+            }
+            if (trouble.isEmpty()) {
+                saveTrouble = "";
+            }
+            done.accept(trouble);
+        });
     }
 
     private static void change(Context context, Work work, Consumer<String> done) {
@@ -215,10 +304,13 @@ final class GuardianLog {
         Context app = context.getApplicationContext();
         try {
             WORK.submit(() -> {
+                before = log == null ? before : log;
                 log = null;
                 store = null;
+                saveTrouble = "";
+                erasing.run(); // First of all, also if the phone is too full to write anything down.
                 rememberErased(app);
-                erasing.run();
+                saved(app).edit().putBoolean(STARTED, false).commit();
                 return null;
             }).get();
         } catch (ExecutionException failed) {
@@ -257,9 +349,14 @@ final class GuardianLog {
             // Asked for anew each time, because after erasing there is another store.
             Records now = LockedStorage.working(context).records();
             if (log == null || store != now) {
-                log = new ShadowLog(now);
+                ShadowLog opened = new ShadowLog(now);
+                if (before != null) {
+                    opened.rememberFrom(before);
+                    before = null;
+                }
+                log = opened;
                 store = now;
-                saved(context).edit().putBoolean(STARTED, true).apply();
+                saved(context).edit().putBoolean(STARTED, true).commit();
             }
             work.on(log);
             trouble = "";
@@ -285,8 +382,10 @@ final class GuardianLog {
         return saved(context).getBoolean(STARTED, false);
     }
 
-    private static void rememberErased(Context context) {
-        saved(context).edit().putLong(ERASED_AT, System.currentTimeMillis()).apply();
+    private static void rememberErased(Context context) throws StoreException {
+        if (!saved(context).edit().putLong(ERASED_AT, System.currentTimeMillis()).commit()) {
+            throw new StoreException("It is erased, but what still shows on the phone may come back into the log");
+        }
     }
 
     /** Nothing sent before this goes into the log. A time that is still to come is from a wrong clock. */

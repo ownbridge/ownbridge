@@ -3,6 +3,7 @@
 package app.ownbridge;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -59,6 +60,11 @@ final class NoticeSorter {
     /** It is no longer showing. If it comes back, it is a new one. */
     void gone(String key) {
         showing.remove(key);
+    }
+
+    /** After a time of not listening: whatever is no longer showing went away meanwhile. */
+    void keepOnly(Collection<String> keys) {
+        showing.keySet().retainAll(keys);
     }
 
     private boolean othersInPack(Notice notice) {

@@ -2,27 +2,35 @@
 // SPDX-License-Identifier: Apache-2.0
 package app.ownbridge;
 
+import android.content.pm.LauncherActivityInfo;
+import android.content.pm.LauncherApps;
 import android.graphics.Insets;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.Process;
 import android.view.WindowInsets;
 import android.view.WindowManager;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 
+import java.text.Collator;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 /**
  * A switch for each app: whether the Guardian may log it. For Android, a work account inside a
  * personal app looks the same as a private one, so only the owner can say.
  */
 public final class GuardianAppsActivity extends LookedActivity {
+    private static final ExecutorService NAMES = Executors.newSingleThreadExecutor();
+
     private final Handler main = new Handler(Looper.getMainLooper());
     private SettingsRows rows;
     private LinearLayout content;
@@ -57,25 +65,32 @@ public final class GuardianAppsActivity extends LookedActivity {
 
     /** The apps with an icon, and any other that is in the log or was left out. */
     private void refresh() {
-        GuardianLog.look(this, look -> {
+        // Finding the names takes a while, and must hold up neither the log nor the screen.
+        GuardianLog.look(this, look -> NAMES.execute(() -> {
             Set<String> apps = new HashSet<>(look.leftOutApps);
             look.entries.forEach(each -> apps.add(each.app));
-            for (AppEntry each : new AppList(this).load()) {
-                if (each.user.equals(android.os.Process.myUserHandle())) {
-                    apps.add(each.component.getPackageName());
+            try {
+                for (LauncherActivityInfo each : getSystemService(LauncherApps.class)
+                        .getActivityList(null, Process.myUserHandle())) {
+                    apps.add(each.getComponentName().getPackageName());
                 }
+            } catch (RuntimeException noAnswer) {
+                // Then only those that the log knows of are shown.
             }
+            apps.remove(getPackageName());
             Map<String, String> names = new HashMap<>();
-            apps.forEach(app -> names.put(app, GuardianLogActivity.nameOf(getPackageManager(), app)));
+            for (String app : apps) {
+                names.put(app, GuardianLogActivity.nameOf(getPackageManager(), app));
+            }
             List<String> sorted = new ArrayList<>(apps);
-            java.text.Collator byName = java.text.Collator.getInstance();
+            Collator byName = Collator.getInstance();
             sorted.sort((a, b) -> byName.compare(names.get(a), names.get(b)));
             main.post(() -> {
                 if (!isDestroyed()) {
                     render(sorted, names, new HashSet<>(look.leftOutApps), look);
                 }
             });
-        });
+        }));
     }
 
     private void render(List<String> apps, Map<String, String> names, Set<String> leftOut,

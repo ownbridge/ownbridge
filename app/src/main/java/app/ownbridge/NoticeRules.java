@@ -3,6 +3,7 @@
 package app.ownbridge;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -14,6 +15,12 @@ import java.util.Set;
 final class NoticeRules {
     static final long DAY_MS = 24 * 60 * 60 * 1000L;
     static final long KEEP_MS = 7 * DAY_MS;
+    /** A time before this, in 2001, is no time in milliseconds. */
+    private static final long EARLIEST = 1_000_000_000_000L;
+    private static final Set<String> KNOWN = new HashSet<>(Arrays.asList("alarm", "call", "email",
+            "err", "event", "location_sharing", "missed_call", "msg", "navigation", "progress", "promo",
+            "recommendation", "reminder", "service", "social", "status", "stopwatch", "sys", "transport",
+            "workout"));
 
     private NoticeRules() {
     }
@@ -30,10 +37,12 @@ final class NoticeRules {
         if (notice.messages.isEmpty() || all == LogEntry.Withheld.CALL
                 || all == LogEntry.Withheld.ALARM) {
             LogEntry.Withheld why = all != LogEntry.Withheld.NOTHING ? all
-                    : LoginCodes.mayHold(notice.title, notice.text)
+                    : LoginCodes.mayHold(notice.text, notice.title)
                             ? LogEntry.Withheld.CODE : LogEntry.Withheld.NOTHING;
-            LogEntry entry = new LogEntry(notice.app, notice.title, "", firstLine(notice.text),
-                    notice.category, level(notice), why, false, notice.late, now, notice.posted);
+            String line = why == LogEntry.Withheld.NOTHING ? firstLine(notice.text) : "";
+            LogEntry entry = new LogEntry(notice.app, notice.title, "", line, category(notice),
+                    level(notice), why, false, notice.late, now, notice.posted,
+                    LogEntry.markOf(notice.app, "whole", line, "" + notice.posted), 0);
             if (why != LogEntry.Withheld.NOTHING || entry.hasWords()) {
                 entries.add(entry);
             }
@@ -41,24 +50,48 @@ final class NoticeRules {
         }
         boolean group = isGroup(notice);
         for (Notice.Message each : notice.messages) {
-            long sent = each.sent > 0 && each.sent <= now + DAY_MS ? each.sent : notice.posted;
-            if (sent < now - KEEP_MS) {
+            if (each.sent >= EARLIEST && each.sent < now - KEEP_MS) {
                 continue; // It would be too old for the log.
             }
-            String chat = !notice.chat.isEmpty() ? notice.chat
-                    : !notice.title.isEmpty() ? notice.title : each.sender;
-            LogEntry.Withheld why = all != LogEntry.Withheld.NOTHING ? all
-                    : LoginCodes.mayHold(chat, each.sender, each.text)
-                            ? LogEntry.Withheld.CODE : LogEntry.Withheld.NOTHING;
-            LogEntry.Level level = each.own ? LogEntry.Level.LEFT_ALONE
-                    : group ? LogEntry.Level.DIGEST : LogEntry.Level.SHOW;
-            LogEntry entry = new LogEntry(notice.app, chat, group && !each.own ? each.sender : "",
-                    firstLine(each.text), notice.category, level, why, each.own, notice.late, now, sent);
-            if (why != LogEntry.Withheld.NOTHING || entry.hasWords()) {
+            LogEntry entry = entryOf(notice, each, group, all, now);
+            if (entry.withheld != LogEntry.Withheld.NOTHING || entry.hasWords()) {
                 entries.add(entry);
             }
         }
         return entries;
+    }
+
+    private static LogEntry entryOf(Notice notice, Notice.Message message, boolean group,
+            LogEntry.Withheld all, long now) {
+        String chat = !notice.chat.isEmpty() ? notice.chat
+                : !notice.title.isEmpty() ? notice.title : message.sender;
+        LogEntry.Withheld why = all != LogEntry.Withheld.NOTHING ? all
+                : LoginCodes.mayHold(message.text, chat, message.sender)
+                        ? LogEntry.Withheld.CODE : LogEntry.Withheld.NOTHING;
+        boolean keep = why == LogEntry.Withheld.NOTHING;
+        String line = keep ? firstLine(message.text) : "";
+        String sender = keep ? message.sender : "";
+        String own = message.own ? "own" : "other";
+
+        // Not the name of the chat, because some apps put a count of new messages in it. A message
+        // from after its own notification has no true time: Android itself puts such a one in place of
+        // words it hides from us, with a new time at every change. One a little ahead can also be a
+        // fast clock, so it is known by its time as well.
+        boolean usable = message.sent >= EARLIEST && message.sent <= now + DAY_MS;
+        long withoutTime = LogEntry.markOf(notice.app, "no time", notice.key, sender, line, own);
+        long mark = usable ? LogEntry.markOf(notice.app, "message", sender, line, own, "" + message.sent)
+                : withoutTime;
+        boolean trusted = usable && message.sent <= notice.posted;
+        LogEntry.Level level = message.own ? LogEntry.Level.LEFT_ALONE
+                : group ? LogEntry.Level.DIGEST : LogEntry.Level.SHOW;
+        return new LogEntry(notice.app, chat, group && !message.own ? sender : "", line,
+                category(notice), level, why, message.own, notice.late, now,
+                trusted ? message.sent : notice.posted, mark, trusted ? 0 : withoutTime);
+    }
+
+    /** Only Android's own words, because the page shows it among ours and an app can write anything. */
+    private static String category(Notice notice) {
+        return KNOWN.contains(notice.category) ? notice.category : "";
     }
 
     /** Why none of its words may be kept, whatever they are. */

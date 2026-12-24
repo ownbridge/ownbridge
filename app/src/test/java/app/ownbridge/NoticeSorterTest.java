@@ -48,6 +48,15 @@ public class NoticeSorterTest {
     }
 
     @Test
+    public void whatWentAwayWhileNobodyListenedIsNewWhenItComesBack() {
+        assertEquals(1, lines(NoticeRulesTest.notice("", "Mail", "One new")));
+        sorter.keepOnly(java.util.Collections.singleton("key"));
+        assertEquals(0, lines(NoticeRulesTest.notice("", "Mail", "One new")));
+        sorter.keepOnly(java.util.Collections.emptySet());
+        assertEquals(1, lines(NoticeRulesTest.notice("", "Mail", "One new")));
+    }
+
+    @Test
     public void aSummaryIsLeftOutOnlyIfTheOthersAreThere() {
         Notice summary = NoticeRulesTest.notice("msg", "WhatsApp", "3 messages");
         summary.pack = "pack";

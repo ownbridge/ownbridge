@@ -9,6 +9,7 @@ import android.os.Parcelable;
 import android.service.notification.StatusBarNotification;
 
 import java.util.Arrays;
+import java.util.List;
 
 /**
  * Copies out of one notification what the Guardian needs, and no more than so many signs of it. An app
@@ -18,20 +19,23 @@ import java.util.Arrays;
 final class NoticeReader {
     /** The log keeps far less. What is behind the line that is kept may still give away a login code. */
     private static final int LONGEST = 2000;
+    private static final int LONGEST_NAME = 200;
     private static final int MOST_MESSAGES = 50;
+    /** For all the messages in one notification together. The newest come first. */
+    private static final int MOST_SIGNS = 20_000;
 
     private NoticeReader() {
     }
 
     /** Only for one of the owner's own profile. */
     static Notice read(StatusBarNotification posted, boolean late) {
-        Notice notice = new Notice(posted.getPackageName(), posted.getKey(), posted.getPostTime());
+        Notice notice = new Notice(posted.getPackageName(), brief(posted.getKey()),
+                posted.getPostTime());
         notice.late = late;
         try {
             Notification inside = posted.getNotification();
             readKind(notice, inside);
-            String pack = posted.getGroupKey();
-            notice.pack = pack == null ? "" : pack;
+            notice.pack = brief(posted.getGroupKey());
             notice.summary = (inside.flags & Notification.FLAG_GROUP_SUMMARY) != 0;
             notice.secret = inside.visibility == Notification.VISIBILITY_SECRET;
             if (inside.extras != null) {
@@ -45,7 +49,7 @@ final class NoticeReader {
     }
 
     private static void readKind(Notice notice, Notification inside) {
-        notice.category = inside.category == null ? "" : inside.category;
+        notice.category = cut(inside.category, LONGEST_NAME);
         switch (notice.category) {
             case Notification.CATEGORY_CALL:
                 notice.kind = Notice.Kind.CALL;
@@ -81,16 +85,16 @@ final class NoticeReader {
         if (notice.kind != Notice.Kind.OTHER) {
             return; // Its words are not kept, so they are not read either.
         }
-        notice.title = text(extras, Notification.EXTRA_TITLE);
+        notice.title = cut(extras.getCharSequence(Notification.EXTRA_TITLE), LONGEST_NAME);
         notice.text = text(extras, Notification.EXTRA_TEXT);
         if (notice.text.trim().isEmpty()) {
             notice.text = text(extras, Notification.EXTRA_BIG_TEXT);
         }
         if (notice.text.trim().isEmpty()) {
             CharSequence[] lines = extras.getCharSequenceArray(Notification.EXTRA_TEXT_LINES);
-            notice.text = lines == null || lines.length == 0 ? "" : cut(lines[0]);
+            notice.text = lines == null || lines.length == 0 ? "" : cut(lines[0], LONGEST);
         }
-        notice.chat = text(extras, Notification.EXTRA_CONVERSATION_TITLE);
+        notice.chat = cut(extras.getCharSequence(Notification.EXTRA_CONVERSATION_TITLE), LONGEST_NAME);
         notice.group = extras.getBoolean(Notification.EXTRA_IS_GROUP_CONVERSATION);
         readMessages(notice, extras);
     }
@@ -103,11 +107,17 @@ final class NoticeReader {
         Person owner = extras.getParcelable(Notification.EXTRA_MESSAGING_PERSON);
         Parcelable[] newest = Arrays.copyOfRange(packed,
                 Math.max(0, packed.length - MOST_MESSAGES), packed.length);
-        for (Notification.MessagingStyle.Message each
-                : Notification.MessagingStyle.Message.getMessagesFromBundleArray(newest)) {
+        List<Notification.MessagingStyle.Message> found =
+                Notification.MessagingStyle.Message.getMessagesFromBundleArray(newest);
+        int signs = 0;
+        for (int i = found.size() - 1; i >= 0 && signs < MOST_SIGNS; i--) {
+            Notification.MessagingStyle.Message each = found.get(i);
             Person sender = each.getSenderPerson();
-            notice.messages.add(new Notice.Message(sender == null ? "" : cut(sender.getName()),
-                    cut(each.getText()), each.getTimestamp(), isOwner(sender, owner)));
+            Notice.Message message = new Notice.Message(
+                    sender == null ? "" : cut(sender.getName(), LONGEST_NAME),
+                    cut(each.getText(), LONGEST), each.getTimestamp(), isOwner(sender, owner));
+            signs += message.sender.length() + message.text.length();
+            notice.messages.add(0, message);
         }
     }
 
@@ -121,13 +131,19 @@ final class NoticeReader {
     }
 
     private static String text(Bundle extras, String name) {
-        return cut(extras.getCharSequence(name));
+        return cut(extras.getCharSequence(name), LONGEST);
     }
 
-    private static String cut(CharSequence words) {
+    private static String cut(CharSequence words, int longest) {
         if (words == null) {
             return "";
         }
-        return words.length() <= LONGEST ? words.toString() : words.subSequence(0, LONGEST).toString();
+        return words.length() <= longest ? words.toString() : words.subSequence(0, longest).toString();
+    }
+
+    /** Android's name for a notification. The app chooses a part of it, so it can be very long. */
+    static String brief(String name) {
+        return name == null ? "" : name.length() <= LONGEST_NAME ? name
+                : cut(name, LONGEST_NAME) + LogEntry.markOf(name);
     }
 }

@@ -12,20 +12,21 @@ import java.util.regex.Pattern;
  * nobody thought of. Plain Java.
  */
 final class LoginCodes {
-    /** Four to ten signs with at least one figure, or figures in two or three groups. */
-    private static final String CODE = "(?:[0-9]{2,4}(?:[ .\\-][0-9]{2,4}){1,3}"
+    /** Four to ten signs with at least one figure, or figures in groups or one by one. */
+    private static final String CODE = "(?:[0-9]{2,4}(?: ?[ .\\-] ?[0-9]{2,4}){1,3}"
+            + "|[0-9](?:[ .\\-][0-9]){3,7}"
             + "|(?=[a-z]{0,9}[0-9])[a-z0-9]{4,10})";
     private static final Pattern HAS_CODE =
             Pattern.compile("(?<![a-z0-9])(?:[a-z]{1,3}-)?" + CODE + "(?![a-z0-9])");
     /** Nothing but a code, as when the words around it came in another message. */
     private static final Pattern ONLY_CODE =
-            Pattern.compile("[^a-z0-9]*(?:[a-z]{1,3}-)?(?:[0-9]{4,10}|[0-9]{2,4}[ .\\-][0-9]{2,4})[^a-z0-9]*");
+            Pattern.compile("[^a-z0-9]*(?:[a-z]{1,3}-)?(?:[0-9]{4,10}|[0-9]{2,4} ?[ .\\-] ?[0-9]{2,4})[^a-z0-9]*");
     private static final Pattern LINK = Pattern.compile("https?://|www\\.|[a-z0-9]\\.[a-z]{2,}/");
 
     /** The start or the whole of words for a code or for signing in, without accents. */
     private static final Pattern SIGN_IN = Pattern.compile("(?<![a-z])(?:"
             // English
-            + "code|otp|2fa|mfa|tan(?![a-z])|pin(?![a-z])|pincode|passcode|passwor|password|verif|"
+            + "code|otp|2fa|mfa|m?tan(?![a-z])|pin(?![a-z])|pincode|passcode|passwor|password|verif|"
             + "authenti|one[ -]?time|log[ -]?in|log[ -]?on|sign[ -]?in|security|confirm|"
             // Dutch and German
             + "inlog|aanmeld|wachtwoord|eenmalig|bevestig|beveilig|toegang|anmeld|einmal|bestatig|"
@@ -44,27 +45,34 @@ final class LoginCodes {
     private LoginCodes() {
     }
 
-    /** True if any of these, or all of them together, may hold a code or a link that signs in. */
-    static boolean mayHold(String... parts) {
-        StringBuilder all = new StringBuilder();
-        for (String part : parts) {
-            String plain = plain(part);
-            if (ONLY_CODE.matcher(plain).matches()) {
-                return true;
-            }
-            all.append(plain).append('\n');
+    /**
+     * True if these words may hold a code or a link that signs in, alone or together with the names
+     * beside them. A name that is only figures is no code: it is mostly a phone number.
+     */
+    static boolean mayHold(String words, String... names) {
+        String plain = plain(words);
+        if (ONLY_CODE.matcher(plain).matches()) {
+            return true;
+        }
+        StringBuilder all = new StringBuilder(plain).append('\n');
+        for (String name : names) {
+            all.append(plain(name)).append('\n');
         }
         return SIGN_IN.matcher(all).find()
                 && (HAS_CODE.matcher(all).find() || LINK.matcher(all).find());
     }
 
-    /** Small letters without accents, plain figures, and none of the signs that nobody can see. */
+    /** Small letters without accents, plain figures, dashes and spaces, and none of the signs that nobody can see. */
     private static String plain(String words) {
         StringBuilder plain = new StringBuilder();
         Normalizer.normalize(words, Normalizer.Form.NFKD).codePoints().forEach(each -> {
             int kind = Character.getType(each);
             if (kind == Character.DECIMAL_DIGIT_NUMBER) {
                 plain.append(Character.digit(each, 10));
+            } else if (kind == Character.DASH_PUNCTUATION || each == 0x2212) { // And the minus sign.
+                plain.append('-');
+            } else if (kind == Character.SPACE_SEPARATOR) {
+                plain.append(' ');
             } else if (kind != Character.NON_SPACING_MARK && kind != Character.FORMAT) {
                 plain.appendCodePoint(Character.toLowerCase(each));
             }

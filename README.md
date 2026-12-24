@@ -18,7 +18,7 @@ We intend the core of official OwnBridge to stay open source. If that ever chang
 - One floating bar of tabs, on the left, right or bottom edge. Each tab opens a full-screen drawer of widgets with its own undo history. You can add, rename and remove tabs of your own.
 - Settings for look, sizes, and dark, light, follow the phone or by time of day. A Send feedback row opens a ready-filled GitHub issue in your browser (it holds the app and Android version, nothing else, and nothing is sent until you submit it there).
 - Save the layout and settings to a readable file, on the phone or in cloud storage. Load one back after a look at what is in it, and undo that.
-- The Guardian can listen to your notifications, if you allow it in Android's settings. For now it hides nothing and changes nothing. It keeps a log of what it would have done with each one, with the first line of the message, for 7 days, in locked storage on the phone. You can switch off any app and erase the log.
+- The Guardian can listen to your notifications, if you allow it in Android's settings. For now it hides nothing and changes nothing. It keeps a log of what it would have done with each one, with the name, the time and the first line, for 7 days, in locked storage on the phone. You can switch off any app and erase the log.
 - Locked storage (below). The Guardian's log is in it.
 
 ## Coming next

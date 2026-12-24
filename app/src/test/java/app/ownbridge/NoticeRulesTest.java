@@ -4,6 +4,7 @@ package app.ownbridge;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
@@ -46,12 +47,12 @@ public class NoticeRulesTest {
 
     @Test
     public void aMessageFromAPersonIsShown() {
-        LogEntry entry = only(chat(false, from("Anna", "Are you home?\nSecond line", NOW - 5)));
+        LogEntry entry = only(chat(false, from("Anna", "Are you home?\nSecond line", NOW - 15)));
         assertEquals(LogEntry.Level.SHOW, entry.level);
         assertEquals("Anna", entry.who);
         assertEquals("", entry.sender);
         assertEquals("Are you home?", entry.line);
-        assertEquals(NOW - 5, entry.sent);
+        assertEquals(NOW - 15, entry.sent);
         assertFalse(entry.own);
     }
 
@@ -140,6 +141,50 @@ public class NoticeRulesTest {
         assertEquals(NOW - 10, only(chat(false, from("Anna", "one", 0))).sent);
         assertEquals(NOW - 10, only(chat(false, from("Anna", "one", Long.MAX_VALUE))).sent);
         assertEquals(NOW - 10, only(chat(false, from("Anna", "one", Long.MIN_VALUE))).sent);
+    }
+
+    /** What decides whether a message is logged again is its two marks. */
+    @Test
+    public void aMessageIsKnownAgainWhateverItsAppChangesAroundIt() {
+        LogEntry first = only(chat(false, from("Anna", "one", NOW - 5000)));
+        Notice again = new Notice("com.chat", "another key", NOW - 1);
+        again.title = "Anna (2 new)";
+        again.messages.add(from("Anna", "one", NOW - 5000));
+        assertEquals(first.mark, only(again).mark);
+        assertTrue(first.hasTime());
+
+        assertNotEquals(first.mark, only(chat(false, from("Anna", "one", NOW - 5001))).mark);
+        assertNotEquals(first.mark, only(chat(false, from("Bob", "one", NOW - 5000))).mark);
+        assertNotEquals(first.mark, only(chat(false, from("Anna", "two", NOW - 5000))).mark);
+        assertNotEquals(first.mark, only(chat(false,
+                new Notice.Message("Anna", "one", NOW - 5000, true))).mark);
+    }
+
+    @Test
+    public void aMessageWithoutATrueTimeIsKnownWithoutIt() {
+        for (long time : new long[] {0, -1, NOW / 1000, NOW + 2 * NoticeRules.DAY_MS, NOW, NOW - 9}) {
+            LogEntry entry = only(chat(false, from("Anna", "one", time)));
+            assertFalse("" + time, entry.hasTime());
+            assertEquals("when it was posted", NOW - 10, entry.sent);
+            Notice later = new Notice("com.chat", "key", NOW);
+            later.messages.add(from("Anna", "one", time));
+            later.title = "Anna";
+            LogEntry again = only(later);
+            assertTrue("" + time, again.hasTime() ? again.mark == entry.mark
+                    : again.markWithoutTime == entry.markWithoutTime);
+        }
+    }
+
+    @Test
+    public void anAppCannotWriteAmongOurOwnWords() {
+        assertEquals("", only(notice("sent by you", "Title", "Text")).category);
+        assertEquals("email", only(notice("email", "Title", "Text")).category);
+    }
+
+    @Test
+    public void aCodeBehindTheLineThatIsKeptCountsToo() {
+        assertEquals(LogEntry.Withheld.CODE,
+                only(notice("", "Bank", "Sign in\nYour code is 482913")).withheld);
     }
 
     @Test

@@ -116,6 +116,10 @@ final class ShadowLog {
                 choicesSaved = true;
             } else if (pages.isEmpty() && damaged.isEmpty()) {
                 choices = new TreeMap<>();
+            } else {
+                // Leaves a mark that will not read as a list. Otherwise it would look as if there
+                // never was one, once the pages are gone too.
+                records.put(CHOICES, new byte[0]);
             }
         } catch (StoreException | IOException broken) {
             choices = null;
@@ -130,7 +134,7 @@ final class ShadowLog {
         }
         pages.put(page.number, page);
         for (LogEntry each : found) {
-            known.put(each.mark(), true);
+            remember(each);
             today.merge(dayOf(each), 1, Integer::sum);
         }
         if (newest == null || page.number > newest.number) {
@@ -146,10 +150,39 @@ final class ShadowLog {
         return choices != null;
     }
 
-    /** Whether something of this app that was sent then may be logged. */
-    boolean mayLog(String app, long sent) {
-        Long since = choices == null ? null : choices.get(app);
-        return since == null || since != LEFT_OUT && sent > since;
+    /**
+     * Whether the owner lets it into the log.
+     *
+     * @param erasedAt when the log was last erased, or 0
+     */
+    boolean mayLog(LogEntry entry, long erasedAt, long now) {
+        long after = erasedAt;
+        Long since = choices == null ? null : choices.get(entry.app);
+        if (since != null) {
+            if (since == LEFT_OUT) {
+                return false;
+            }
+            after = Math.max(after, since <= now ? since : 0); // From a clock that was ahead.
+        }
+        // Without a true time nobody can tell whether one that was already showing is from before.
+        return after <= 0 || (entry.hasTime() || !entry.late) && entry.sent > after;
+    }
+
+    /** It is not logged, and not later either when its app posts it again. */
+    void skip(LogEntry entry) {
+        remember(entry);
+    }
+
+    /** Takes over which messages were seen before, when another store takes the place of the old one. */
+    void rememberFrom(ShadowLog before) {
+        known.putAll(before.known);
+    }
+
+    private void remember(LogEntry entry) {
+        known.put(entry.mark, true);
+        if (!entry.hasTime()) {
+            known.put(entry.markWithoutTime, true);
+        }
     }
 
     List<String> leftOutApps() {
@@ -189,12 +222,22 @@ final class ShadowLog {
      * saved at the next {@link #save}.
      */
     void add(LogEntry entry) throws StoreException {
-        if (known.put(entry.mark(), true) != null) {
+        boolean seen = known.containsKey(entry.mark)
+                || !entry.hasTime() && known.containsKey(entry.markWithoutTime);
+        remember(entry);
+        if (seen) {
             return;
         }
         if (newest == null || lines.size() >= LINES_A_PAGE || bytes >= BYTES_A_PAGE) {
-            save(); // If that fails, the full page stays, and this line is lost.
-            begin();
+            try {
+                save();
+                begin();
+            } catch (StoreException full) { // The full page stays, and this line is lost.
+                if (newest != null) {
+                    newest.over = plus(newest.over, 1);
+                }
+                throw full;
+            }
         }
         unsaved = true;
         if (today.getOrDefault(dayOf(entry), 0) >= MOST_A_DAY) {
@@ -286,9 +329,14 @@ final class ShadowLog {
         }
     }
 
+    /** Throws if a part would not open, because nobody can tell whether the app is in that. */
     void eraseApp(String app) throws StoreException {
         for (Page page : new ArrayList<>(pages.values())) {
             change(page, entry -> !entry.app.equals(app), Long.MAX_VALUE);
+        }
+        if (!damaged.isEmpty()) {
+            throw new StoreException("Parts of the log will not open and may still hold this app. "
+                    + "Erase the whole log to be sure");
         }
     }
 
