@@ -7,6 +7,12 @@ The layout follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
 
 ## [Unreleased]
 
+### Changed
+
+- Nothing you can see. The code of the home screen is split into smaller files, to make room for the Guardian.
+
+## [0.3.56] - 2026-12-24
+
 ### Added
 
 - Your own tabs. The menu of the tab bar (tap its grip) can add a tab, and give a tab another name or one of 20 icons. Assistant, Librarian and Guardian stay as they are.
@@ -124,7 +130,8 @@ The first public version. It was not put on the Releases page.
 - Locked storage: two encrypted stores on the phone. One opens by itself, the other only with your fingerprint, face or screen lock. Nothing is stored in them yet.
 - No internet permission. The app asks for three permissions, listed in `permissions.txt`.
 
-[Unreleased]: https://github.com/ownbridge/ownbridge/compare/v0.3.52...HEAD
+[Unreleased]: https://github.com/ownbridge/ownbridge/compare/v0.3.56...HEAD
+[0.3.56]: https://github.com/ownbridge/ownbridge/releases/tag/v0.3.56
 [0.3.52]: https://github.com/ownbridge/ownbridge/releases/tag/v0.3.52
 [0.3.39]: https://github.com/ownbridge/ownbridge/releases/tag/v0.3.39
 [0.3.37]: https://github.com/ownbridge/ownbridge/commit/bf94bf2
