@@ -63,11 +63,14 @@ public final class GuardianListener extends NotificationListenerService {
         return Process.myUserHandle().equals(posted.getUser());
     }
 
-    /** Runs one call from Android. A fault in it is counted, and does not take the home screen down. */
+    /**
+     * Runs one call from Android. A fault in it is counted, and does not take the home screen down. Not
+     * for running out of memory: that is the whole app's trouble, and hiding it would make it worse.
+     */
     void carefully(Runnable work) {
         try {
             work.run();
-        } catch (RuntimeException fault) {
+        } catch (RuntimeException | StackOverflowError | LinkageError fault) {
             Guardian.failed(this);
         }
     }

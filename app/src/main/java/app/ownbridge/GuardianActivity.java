@@ -12,6 +12,7 @@ import android.provider.Settings;
 import android.view.WindowInsets;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
+import android.widget.TextView;
 import android.widget.Toast;
 
 /**
@@ -28,6 +29,8 @@ public final class GuardianActivity extends LookedActivity {
     private LinearLayout content;
     /** What the page was last drawn from, so it is drawn again only when something changed. */
     private String drawn = "";
+    /** Says how many it saw. Only its words change while the number goes up, so no press is lost. */
+    private TextView seen;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -65,10 +68,16 @@ public final class GuardianActivity extends LookedActivity {
     /** Keeps the page right while it is on the screen. */
     private void follow() {
         GuardianState.Status status = Guardian.status(this);
-        String now = status + " " + Guardian.seen() + " " + Guardian.hasGivenUp();
+        String now = status + " " + Guardian.hasGivenUp();
         if (!now.equals(drawn)) {
             drawn = now;
             render(status);
+        }
+        if (seen != null) {
+            String words = getString(R.string.guardian_seen, Guardian.seen());
+            if (!words.contentEquals(seen.getText())) {
+                seen.setText(words);
+            }
         }
         main.removeCallbacks(lookAgain);
         main.postDelayed(lookAgain, LOOK_AGAIN_MS);
@@ -76,6 +85,7 @@ public final class GuardianActivity extends LookedActivity {
 
     private void render(GuardianState.Status status) {
         content.removeAllViews();
+        seen = null;
         content.addView(rows.title(R.string.guardian, this::finish));
         content.addView(rows.note(getString(R.string.guardian_intro)));
         content.addView(rows.header(R.string.section_guardian_status));
@@ -88,7 +98,8 @@ public final class GuardianActivity extends LookedActivity {
             }
         }));
         if (hasAccess) {
-            content.addView(rows.note(getString(R.string.guardian_seen, Guardian.seen())));
+            seen = (TextView) rows.note("");
+            content.addView(seen);
             content.addView(rows.header(R.string.section_guardian_off));
             content.addView(rows.action(R.string.guardian_switch_off,
                     getString(R.string.guardian_switch_off_summary), this::openSwitch));

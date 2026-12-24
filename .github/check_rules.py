@@ -111,6 +111,7 @@ def all_parts(dump):
     """Every part of the app, with what the manifest says of it. Raises if the dump makes no sense."""
     parts = []
     current = None
+    application = {}
     for line in dump.splitlines():
         element = re.match(r'\s*E: (\S+)', line)
         if element:
@@ -118,15 +119,23 @@ def all_parts(dump):
             if element.group(1) in PARTS:
                 current = {'kind': element.group(1)}
                 parts.append(current)
+            elif element.group(1) == 'application':
+                current = application
             continue
         attribute = re.match(r'\s*A: (?:\S*:)?(name|exported|permission|readPermission|writePermission)'
                              r'\(0x[0-9a-f]+\)=(.*)', line)
         if current is not None and attribute:
             value = attribute.group(2).strip()
             quoted = re.match(r'"([^"]*)"', value)
+            if not quoted and attribute.group(1).lower().endswith('permission'):
+                # A text from the resources can differ per phone, so it says nothing sure.
+                raise ValueError(f'a permission that is not written out: {value}')
             current[attribute.group(1)] = quoted.group(1) if quoted else value
     if not parts:
         raise ValueError('no app parts found in the manifest dump, so nothing was checked')
+    if 'permission' in application:  # Android gives it to every part that names none of its own.
+        for part in parts:
+            part.setdefault('permission', application['permission'])
     return parts
 
 

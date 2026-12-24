@@ -6,6 +6,7 @@ import android.app.NotificationManager;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
+import android.os.Build;
 import android.os.SystemClock;
 import android.provider.Settings;
 import android.service.notification.NotificationListenerService;
@@ -27,8 +28,8 @@ final class Guardian {
     private static final String SAVED = "guardian";
     private static final String HAD_ACCESS = "had.access";
 
-    /** The one Android has connected, or null. */
-    private static GuardianListener listening;
+    /** What Android last said about the access, for when it cannot be asked. */
+    private static volatile boolean lastAccess;
 
     private Guardian() {
     }
@@ -37,9 +38,15 @@ final class Guardian {
         return new ComponentName(context, GuardianListener.class);
     }
 
+    /** Never throws, because the home screen asks this every time it opens. */
     static boolean hasAccess(Context context) {
-        return context.getSystemService(NotificationManager.class)
-                .isNotificationListenerAccessGranted(listenerName(context));
+        try {
+            lastAccess = context.getSystemService(NotificationManager.class)
+                    .isNotificationListenerAccessGranted(listenerName(context));
+        } catch (RuntimeException noAnswer) {
+            // Android itself is in trouble. What it said before is the best there is.
+        }
+        return lastAccess;
     }
 
     static GuardianState.Status status(Context context) {
@@ -62,26 +69,36 @@ final class Guardian {
         if (!hasAccess(context)) {
             return;
         }
-        GuardianListener now = listening();
+        GuardianListener now = connectedNow();
         if (now == null) {
             if (STATE.wake(now())) {
                 askToConnect(context);
             }
         } else if (STATE.ask(now())) {
             Context app = context.getApplicationContext();
-            ASKING.execute(() -> {
+            ASKING.execute(() -> now.carefully(() -> {
                 if (now.answers()) {
                     STATE.answered();
                 } else if (letGo(app, now)) {
+                    now.stop(); // Android connects it again only after it was told to stop.
                     askToConnect(app);
                 }
-            });
+            }));
         }
     }
 
     /** The owner tapped to wake it, also after it gave up. */
     static void startOver(Context context) {
         STATE.startOver(now());
+        if (connectedNow() == null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            try {
+                // Asking to connect does nothing unless it was told to stop first. Older versions of
+                // Android cannot be told so from here. There, only a restart of the phone helps.
+                NotificationListenerService.requestUnbind(listenerName(context));
+            } catch (RuntimeException refused) {
+                // Then the page goes on saying that it is asleep, and what else to try.
+            }
+        }
         check(context);
     }
 
@@ -103,18 +120,15 @@ final class Guardian {
         }
     }
 
-    /** For the tests on the virtual phone. */
+    /** The one Android has connected, or null. */
     static GuardianListener connectedNow() {
-        return listening();
+        return (GuardianListener) STATE.listener();
     }
 
     // ---- What the listener tells -----------------------------------------------------------
 
     static void connected(GuardianListener listener) {
-        synchronized (Guardian.class) {
-            listening = listener;
-        }
-        STATE.connected();
+        STATE.connected(listener);
         saved(listener).edit().putBoolean(HAD_ACCESS, true).apply();
     }
 
@@ -135,27 +149,17 @@ final class Guardian {
     static void failed(GuardianListener listener) {
         STATE.fault();
         if (STATE.hasGivenUp()) {
-            letGo(listener, listener);
+            letGo(listener, listener); // Neither of these can throw, or the fault would still get out.
             listener.stop();
         }
     }
 
     // ---- Inside ----------------------------------------------------------------------------
 
-    private static synchronized GuardianListener listening() {
-        return listening;
-    }
-
     /** False if another one took its place, or it was let go before. */
     private static boolean letGo(Context context, GuardianListener listener) {
-        synchronized (Guardian.class) {
-            if (listening != listener) {
-                return false;
-            }
-            listening = null;
-        }
-        STATE.disconnected(hasAccess(context), now());
-        return true;
+        boolean access = hasAccess(context); // First, because asking Android takes time.
+        return STATE.disconnected(listener, access, now());
     }
 
     private static void askToConnect(Context context) {

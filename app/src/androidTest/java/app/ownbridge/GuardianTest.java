@@ -38,8 +38,7 @@ public class GuardianTest {
     @After
     public void withoutAccess() throws IOException {
         access(false);
-        until("still connected", () -> Guardian.status(context) == GuardianState.Status.NOT_SET_UP
-                || Guardian.status(context) == GuardianState.Status.SWITCHED_OFF);
+        until("still connected", () -> Guardian.connectedNow() == null);
         context.getSharedPreferences("guardian", Context.MODE_PRIVATE).edit().clear().commit();
         Guardian.startOver(context); // Forgets the faults of a test before.
     }
@@ -49,8 +48,8 @@ public class GuardianTest {
         assertEquals(GuardianState.Status.NOT_SET_UP, Guardian.status(context));
         awake();
         access(false);
-        until("not switched off", () ->
-                Guardian.status(context) == GuardianState.Status.SWITCHED_OFF);
+        until("not switched off", () -> Guardian.connectedNow() == null
+                && Guardian.status(context) == GuardianState.Status.SWITCHED_OFF);
         awake();
     }
 
@@ -72,6 +71,30 @@ public class GuardianTest {
         // Longer than an answer may take. A question left open would make it asleep by now.
         SystemClock.sleep(GuardianState.ANSWER_MS + 500);
         assertEquals(GuardianState.Status.AWAKE, Guardian.status(context));
+    }
+
+    /** After it was told to stop, Android connects it again when asked. */
+    @Test
+    public void itConnectsAgainAfterItWasStopped() throws IOException {
+        awake();
+        GuardianListener before = Guardian.connectedNow();
+        before.stop();
+        until("still connected", () -> Guardian.connectedNow() != before);
+        Guardian.startOver(context);
+        until("it did not come back", () -> Guardian.connectedNow() != null
+                && Guardian.status(context) == GuardianState.Status.AWAKE);
+    }
+
+    /** This one has no phone behind it, so even handling its fault goes wrong. */
+    @Test
+    public void aFaultWhileHandlingAFaultDoesNotGetOut() {
+        GuardianListener broken = new GuardianListener();
+        for (int i = 0; i <= GuardianState.MOST_FAULTS; i++) {
+            broken.carefully(() -> {
+                throw new StackOverflowError("made by the test");
+            });
+        }
+        assertTrue(Guardian.hasGivenUp());
     }
 
     @Test

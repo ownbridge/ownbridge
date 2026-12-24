@@ -31,7 +31,8 @@ final class GuardianState {
     static final int MOST_FAULTS = 5;
     private static final long NOT_NOW = -1;
 
-    private boolean connected;
+    /** The one Android has connected, or null. Kept here, so it cannot disagree with the rest. */
+    private Object listener;
     private long waitingSince = NOT_NOW;
     private long askedAt = NOT_NOW;
     private int faults;
@@ -45,24 +46,36 @@ final class GuardianState {
         if (hasGivenUp()) {
             return Status.ASLEEP;
         }
-        if (connected) {
+        if (listener != null) {
             return askedAt != NOT_NOW && now - askedAt >= ANSWER_MS ? Status.ASLEEP : Status.AWAKE;
         }
         return waitingSince != NOT_NOW && now - waitingSince >= PATIENCE_MS
                 ? Status.ASLEEP : Status.WAKING;
     }
 
-    synchronized void connected() {
-        connected = true;
+    synchronized void connected(Object who) {
+        listener = who;
         waitingSince = NOT_NOW;
         askedAt = NOT_NOW;
     }
 
-    /** Android let go of it. Not a reason to wait for it if the owner took the access away. */
-    synchronized void disconnected(boolean hasAccess, long now) {
-        connected = false;
+    /**
+     * Android let go of this one. Not a reason to wait for it if the owner took the access away.
+     *
+     * @return false if another one took its place or it was let go before. Then nothing changes
+     */
+    synchronized boolean disconnected(Object who, boolean hasAccess, long now) {
+        if (listener == null || listener != who) {
+            return false;
+        }
+        listener = null;
         askedAt = NOT_NOW;
         waitingSince = hasAccess ? now : NOT_NOW;
+        return true;
+    }
+
+    synchronized Object listener() {
+        return listener;
     }
 
     /**
@@ -72,7 +85,7 @@ final class GuardianState {
      * @return whether to ask Android
      */
     synchronized boolean wake(long now) {
-        if (connected || hasGivenUp()) {
+        if (listener != null || hasGivenUp()) {
             return false;
         }
         if (waitingSince == NOT_NOW) {
@@ -87,7 +100,7 @@ final class GuardianState {
      * @return whether to ask. Not while the last question is still open
      */
     synchronized boolean ask(long now) {
-        if (!connected || hasGivenUp() || askedAt != NOT_NOW) {
+        if (listener == null || hasGivenUp() || askedAt != NOT_NOW) {
             return false;
         }
         askedAt = now;
@@ -108,11 +121,10 @@ final class GuardianState {
         return faults >= MOST_FAULTS;
     }
 
-    /** The owner wants it to try again. */
+    /** The owner wants it to try again. A question that is still open stays open, or it would look awake. */
     synchronized void startOver(long now) {
         faults = 0;
-        askedAt = NOT_NOW;
-        waitingSince = connected ? NOT_NOW : now;
+        waitingSince = listener != null ? NOT_NOW : now;
     }
 
     synchronized void saw() {
