@@ -282,7 +282,7 @@ public class ShadowLogTest {
     public void aPlaceholderWithANewTimeAtEachChangeIsLoggedOnce() throws Exception {
         for (int i = 0; i < 5; i++) {
             long posted = NOW + i * 1000;
-            post(posted, false, 0, NoticeRulesTest.from("", "Hidden", posted + 3));
+            post(posted, false, 0, NoticeRulesTest.from("", "Hidden", posted + i % 2));
         }
         assertEquals(1, log.newestFirst(NOW).size());
     }
@@ -304,7 +304,7 @@ public class ShadowLogTest {
         post(NOW + 10_000, false, 0, ok, when);
         post(NOW + 20_000, false, 0, ok, when, again);
         assertEquals(Arrays.asList("ok", "what time?", "ok"), lines(log, NOW));
-        // Sent before the erase by our clock, so it stays out, however far ahead theirs is.
+        // Posted before the erase by our clock, so it stays out.
         log.erase();
         restart();
         post(NOW + 20_000, true, NOW + 20_001, ok, when, again);
@@ -315,6 +315,8 @@ public class ShadowLogTest {
     public void anEraseOfLongAgoNoLongerKeepsMessagesOut() throws Exception {
         post(NOW, true, NOW - 8 * DAY, NoticeRulesTest.from("Anna", "one", 0));
         assertEquals(1, log.newestFirst(NOW).size());
+        assertFalse("its time is known, so it stays out",
+                log.mayLog(entry("a", "one", NOW - 9 * DAY), NOW - 8 * DAY, NOW));
     }
 
     @Test

@@ -83,7 +83,7 @@ final class NoticeRules {
         long withoutTime = LogEntry.markOf(notice.app, "no time", notice.key, sender, line, own);
         long mark = usable ? LogEntry.markOf(notice.app, "message", sender, line, own, "" + message.sent)
                 : withoutTime;
-        boolean hidden = message.sent > notice.posted && !message.own
+        boolean hidden = message.sent >= notice.posted && !message.own
                 && message.sender.trim().isEmpty() && notice.messages.size() == 1;
         boolean trusted = usable && !hidden && message.sent <= notice.posted + CLOCKS_DIFFER_MS;
         LogEntry.Level level = message.own ? LogEntry.Level.LEFT_ALONE

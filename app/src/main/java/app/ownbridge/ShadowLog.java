@@ -164,11 +164,12 @@ final class ShadowLog {
             }
             after = Math.max(after, since <= now ? since : 0); // From a clock that was ahead.
         }
-        if (after < now - NoticeRules.KEEP_MS) {
-            return true; // So long ago that it no longer matters.
+        if (entry.hasTime()) {
+            return entry.sent > after;
         }
-        // Without a true time nobody can tell whether one that was already showing is from before.
-        return (entry.hasTime() || !entry.late) && entry.sent > after;
+        // Without a true time nobody can tell whether one that was already showing is from before. It
+        // stays out, but not for ever.
+        return after < now - NoticeRules.KEEP_MS || !entry.late && entry.sent > after;
     }
 
     /** It is not logged, and not later either when its app posts it again. */

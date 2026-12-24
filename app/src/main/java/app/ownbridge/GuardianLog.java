@@ -295,6 +295,7 @@ final class GuardianLog {
             }
             if (trouble.isEmpty()) {
                 saveTrouble = "";
+                tidyTrouble = "";
             }
             done.accept(trouble);
         });
