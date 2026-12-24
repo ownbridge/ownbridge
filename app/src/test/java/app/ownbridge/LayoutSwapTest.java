@@ -368,7 +368,7 @@ public class LayoutSwapTest {
         swap().load(next(), 5);
         saves = 0;
         refused = 2; // The first of the three files.
-        stopAt = 6; // Just after "going back" is written down.
+        stopAt = 10; // The fifth save, just after "going back" is written down.
         try {
             swap().finish();
             throw new AssertionError("it did not stop");
