@@ -4,11 +4,12 @@ package app.ownbridge;
 
 import static org.junit.Assert.assertEquals;
 
-import android.content.Context;
 import android.os.SystemClock;
 import android.view.MotionEvent;
+import android.view.ViewGroup;
 import android.widget.Button;
 
+import androidx.test.core.app.ActivityScenario;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
 
@@ -21,8 +22,7 @@ import org.junit.runner.RunWith;
  */
 @RunWith(AndroidJUnit4.class)
 public class CoveredTapsTest {
-    private final Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
-    private int pressed;
+    private volatile int pressed;
 
     /** Taps the middle of the button, with these marks on the finger going down and coming up. */
     private void tap(Button button, int down, int up) {
@@ -43,25 +43,34 @@ public class CoveredTapsTest {
         }
     }
 
-    private int pressesAfter(int down, int up) {
+    /** The button is on a real screen, because Android only hands out a click there. */
+    private int pressesAfter(ActivityScenario<StorageActivity> page, int down, int up) {
         pressed = 0;
-        InstrumentationRegistry.getInstrumentation().runOnMainSync(() -> {
-            Button button = new Button(context);
-            button.layout(0, 0, 100, 100);
-            button.setOnClickListener(view -> pressed++);
-            CoveredTaps.guard(button);
-            tap(button, down, up);
+        Button[] button = new Button[1];
+        page.onActivity(activity -> {
+            button[0] = new Button(activity);
+            button[0].setOnClickListener(view -> pressed++);
+            CoveredTaps.guard(button[0]);
+            activity.addContentView(button[0], new ViewGroup.LayoutParams(300, 300));
         });
-        InstrumentationRegistry.getInstrumentation().waitForIdleSync(); // A click is posted.
+        InstrumentationRegistry.getInstrumentation().waitForIdleSync(); // It is laid out now.
+        page.onActivity(activity -> tap(button[0], down, up));
+        // A click is posted, and a press in a scrolling page is shown a moment later. Wait for both.
+        SystemClock.sleep(300);
+        InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+        page.onActivity(activity -> ((ViewGroup) button[0].getParent()).removeView(button[0]));
         return pressed;
     }
 
     @Test
     public void anOpenTouchPressesAndACoveredOneDoesNot() {
         int covered = MotionEvent.FLAG_WINDOW_IS_OBSCURED;
-        assertEquals("a normal tap", 1, pressesAfter(0, 0));
-        assertEquals("covered all along", 0, pressesAfter(covered, covered));
-        assertEquals("covered as the finger lands", 0, pressesAfter(covered, 0));
-        assertEquals("covered as the finger lifts", 0, pressesAfter(0, covered));
+        try (ActivityScenario<StorageActivity> page =
+                ActivityScenario.launch(StorageActivity.class)) {
+            assertEquals("a normal tap", 1, pressesAfter(page, 0, 0));
+            assertEquals("covered all along", 0, pressesAfter(page, covered, covered));
+            assertEquals("covered as the finger lands", 0, pressesAfter(page, covered, 0));
+            assertEquals("covered as the finger lifts", 0, pressesAfter(page, 0, covered));
+        }
     }
 }

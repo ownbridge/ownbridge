@@ -95,14 +95,15 @@ public class WidgetReturnTest {
                     savingFails = true;
                     // More changes than are kept, so no version holds the first widget any more.
                     for (int i = 1; i <= LayoutHistory.MAX_VERSIONS + 1; i++) {
-                        desk.commitDesktop("change", one.withHeight(staying, 100 + i));
+                        desk.commitDesktop("change", one.withHeight(staying,
+                                100 + i * WidgetLayout.SNAP_DP));
                     }
                     assertFalse("the test must have pushed it out of the history",
                             store.history(WidgetLayout.DESKTOP).allIds().contains(leaving));
                     assertTrue("not saved, so not given back", knows(host, leaving));
 
                     savingFails = false;
-                    desk.commitDesktop("saved", one.withHeight(staying, 300));
+                    desk.commitDesktop("saved", one.withHeight(staying, 400));
                     assertFalse("saved, so given back", knows(host, leaving));
                     assertTrue("still in use", knows(host, staying));
                 } finally {

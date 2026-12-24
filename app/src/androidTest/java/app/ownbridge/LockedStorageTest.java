@@ -211,10 +211,7 @@ public class LockedStorageTest {
 
     @Test
     public void theOwnersOldCopyCheckPassesOnThisPhone() throws Exception {
-        long start = SystemClock.elapsedRealtime();
         OldCopyCheck.run(store.records(), new KeyStoreCounter("ownbridge.check-test."));
-        System.out.println("The old copy check took " + (SystemClock.elapsedRealtime() - start)
-                + " ms, with three changes in it");
         assertEquals(0, store.records().list().names.size());
     }
 
