@@ -9,3 +9,4 @@ local.properties
 *.pem
 *.key
 .env
+__pycache__/
