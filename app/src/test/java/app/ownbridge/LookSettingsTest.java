@@ -43,9 +43,16 @@ public class LookSettingsTest {
         assertEquals("120", LookSettings.ALL.get("iconPercent").write(120));
     }
 
+    /** As the phone itself shows it. */
+    @Test
+    public void aSavedNumberPastItsLimitsIsWrittenAsTheNearestOne() {
+        assertEquals("8", LookSettings.ALL.get("columns").write(99));
+        assertEquals("3", LookSettings.ALL.get("columns").write(-1));
+    }
+
     @Test
     public void aSavedValueThatIsDamagedOrOfAnotherKindIsNotWritten() {
-        assertNull(LookSettings.ALL.get("columns").write(99));
+        assertNull(LookSettings.ALL.get("theme").write(99));
         assertNull(LookSettings.ALL.get("columns").write(true));
         assertNull(LookSettings.ALL.get("bar.along").write(Float.NaN));
         assertNull(LookSettings.ALL.get("bar.edge").write("TOP"));

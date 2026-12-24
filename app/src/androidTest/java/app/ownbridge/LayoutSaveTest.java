@@ -60,6 +60,7 @@ public class LayoutSaveTest {
             context.getSharedPreferences(each, Context.MODE_PRIVATE).edit().clear().commit();
         }
         target.delete();
+        LayoutFileActivity.outcome = "";
     }
 
     private LayoutFile gathered() throws LayoutFile.Refused {
@@ -215,8 +216,9 @@ public class LayoutSaveTest {
                 save.performClick();
             });
             String before = row[0];
+            String saving = context.getString(R.string.layout_saving);
             long end = SystemClock.uptimeMillis() + Waits.LONG_MS;
-            while (row[0].equals(before) && SystemClock.uptimeMillis() < end) {
+            while ((row[0].equals(before) || row[0].contains(saving)) && SystemClock.uptimeMillis() < end) {
                 SystemClock.sleep(50);
                 page.onActivity(activity -> row[0] = wordsIn(saveRow(activity)));
             }

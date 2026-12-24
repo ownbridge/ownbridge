@@ -28,4 +28,21 @@ final class OneLine {
         }
         return name.substring(0, name.offsetByCodePoints(0, longest)).trim();
     }
+
+    /**
+     * The same, for a name that came in a file: also without signs that nobody can see or that turn
+     * the reading direction round, which can make one name look like another. The two joiners stay,
+     * because emoji and some languages need them, but a name of nothing else is empty.
+     */
+    static String fromFile(String text, int longest) {
+        StringBuilder seen = new StringBuilder();
+        text.codePoints().filter(each -> Character.getType(each) != Character.FORMAT || isJoiner(each))
+                .forEach(seen::appendCodePoint);
+        String name = of(seen.toString(), longest);
+        return name.codePoints().allMatch(each -> isJoiner(each) || each == ' ') ? "" : name;
+    }
+
+    private static boolean isJoiner(int sign) {
+        return sign == 0x200C || sign == 0x200D;
+    }
 }

@@ -7,6 +7,7 @@ import android.appwidget.AppWidgetProviderInfo;
 import android.content.ContentResolver;
 import android.content.Context;
 import android.net.Uri;
+import android.os.SystemClock;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -29,6 +30,9 @@ final class LayoutSaver {
         /** Of an app or a profile that is no longer on the phone, so nothing says what they were. */
         int leftOut;
     }
+
+    private static final int READ_TRIES = 5;
+    private static final int READ_AGAIN_MS = 1000;
 
     private final Context context;
     private final Profiles profiles;
@@ -106,20 +110,35 @@ final class LayoutSaver {
     // ---- Writing -------------------------------------------------------------------------
 
     /**
-     * Writes the bytes to where the owner chose, reads them back and compares. The place belongs to
-     * another app (Android's files, a cloud drive), so whatever it throws is a failure to save.
+     * Writes the bytes to where the owner chose. The place belongs to another app (Android's files, a
+     * cloud drive), so whatever it throws is a failure to save.
      */
     void write(Uri where, byte[] bytes) throws IOException {
-        try {
-            try (OutputStream out = open(where)) {
-                out.write(bytes);
-            }
-            if (!Arrays.equals(bytes, read(where))) {
-                throw new IOException("What was read back is not what was written");
-            }
+        try (OutputStream out = open(where)) {
+            out.write(bytes);
         } catch (RuntimeException broken) {
             throw new IOException(broken);
         }
+    }
+
+    /**
+     * Reads back what was written and compares. A cloud drive may need a moment after the file is
+     * closed, so it is asked a few times.
+     */
+    boolean isThere(Uri where, byte[] bytes) {
+        for (int tries = 0; tries < READ_TRIES; tries++) {
+            if (tries > 0) {
+                SystemClock.sleep(READ_AGAIN_MS);
+            }
+            try {
+                if (Arrays.equals(bytes, read(where))) {
+                    return true;
+                }
+            } catch (IOException | RuntimeException notYet) {
+                // Asked again, or given up below.
+            }
+        }
+        return false;
     }
 
     /** "wt" also cuts off what is left of a longer file under the same name. Not every place knows it. */

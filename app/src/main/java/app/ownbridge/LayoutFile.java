@@ -41,6 +41,11 @@ final class LayoutFile {
     private static final int LONGEST_ID = 40;
     private static final int LONGEST_LABEL = 80;
     private static final int MOST_CELLS = 100;
+    // Many times what a real phone has. A file made to be slow or to fill the phone stops here.
+    private static final int MOST_APPS = 1000;
+    private static final int MOST_ICONS = 200;
+    private static final int MOST_WIDGETS = 100;
+    private static final int LONGEST_ORDER = 1000;
 
     /** Why a file is refused as a whole. */
     enum Fault { NOT_OURS, NEWER, DAMAGED, TOO_BIG }
@@ -249,7 +254,7 @@ final class LayoutFile {
                 if (parts.length != 2 || !saved.isEmpty()) {
                     return false;
                 }
-                saved = OneLine.of(parts[1], LONGEST_LABEL);
+                saved = OneLine.fromFile(parts[1], LONGEST_LABEL);
                 return true;
             case "set":
                 LookSettings.Rule rule = parts.length == 3 ? LookSettings.ALL.get(parts[1]) : null;
@@ -258,7 +263,7 @@ final class LayoutFile {
             case "tab":
                 return parts.length == 4 && takeTab(parts[1], parts[2], parts[3]);
             case "order":
-                if (parts.length != 2 || !order.isEmpty()) {
+                if (parts.length != 2 || !order.isEmpty() || parts[1].length() > LONGEST_ORDER) {
                     return false;
                 }
                 order.addAll(TabBook.readIds(parts[1]));
@@ -273,15 +278,15 @@ final class LayoutFile {
                         && bar.putIfAbsent(Integer.parseInt(parts[1]) - 1, inBar) == null;
             case "hidden":
                 Part hide = parts.length == 3 ? part(parts[1], parts[2]) : null;
-                return hide != null && addOnce(hidden, hide);
+                return hide != null && hidden.size() < MOST_APPS && addOnce(hidden, hide);
             case "name":
                 Part named = parts.length == 4 ? part(parts[1], parts[2]) : null;
-                String name = named == null ? "" : OneLine.of(parts[3], AppNames.MAX_LENGTH);
-                return !name.isEmpty() && names.putIfAbsent(named, name) == null;
+                String name = named == null ? "" : OneLine.fromFile(parts[3], AppNames.MAX_LENGTH);
+                return !name.isEmpty() && names.size() < MOST_APPS && names.putIfAbsent(named, name) == null;
             case "icon":
                 Cells at = parts.length == 4 ? readCells(parts[1]) : null;
                 Part app = at == null ? null : part(parts[2], parts[3]);
-                return app != null && icons.stream().noneMatch(each -> each.app.equals(app))
+                return app != null && icons.size() < MOST_ICONS && icons.stream().noneMatch(each -> each.app.equals(app))
                         && icons.add(new Icon(app, at));
             case "widget":
                 return parts.length == 7 && takeWidget(parts);
@@ -298,7 +303,7 @@ final class LayoutFile {
             return false;
         }
         // An icon from a later build is no reason to lose the tab: it gets the usual one.
-        return tabs.add(new TabBook.Own(id, TabBook.cleanName(name),
+        return tabs.add(new TabBook.Own(id, OneLine.fromFile(name, TabBook.LONGEST_NAME),
                 TabIcon.named(icon) == null ? "" : icon));
     }
 
@@ -313,12 +318,12 @@ final class LayoutFile {
     private boolean takeWidget(String[] parts) {
         Cells cells = readCells(parts[3]);
         Part provider = part(parts[4], parts[5]);
-        if (cells == null || provider == null || !parts[2].matches("[0-9]{1,4}")
+        if (cells == null || provider == null || widgets.size() >= MOST_WIDGETS || !parts[2].matches("[0-9]{1,4}")
                 || !parts[1].equals(WidgetLayout.DESKTOP) && !isTabId(parts[1])) {
             return false;
         }
         return widgets.add(new Widget(parts[1], WidgetLayout.clampHeight(Integer.parseInt(parts[2])),
-                cells, provider, parts[6]));
+                cells, provider, OneLine.fromFile(parts[6], LONGEST_LABEL)));
     }
 
     /** A tab may come after the widgets in it, so this can only be told at the end. */
@@ -364,7 +369,9 @@ final class LayoutFile {
     }
 
     private static Part part(String profile, String component) {
-        return isProfile(profile) && isComponent(component) ? new Part(profile, component) : null;
+        // "com.a/.B" is short for "com.a/com.a.B". Both must count as the same app.
+        String whole = component.replaceFirst("^([^/]*)/\\.", "$1/$1.");
+        return isProfile(profile) && isComponent(whole) ? new Part(profile, whole) : null;
     }
 
     private static boolean isProfile(String text) {

@@ -177,7 +177,7 @@ public class LayoutFileTest {
                 "tab\tT1\ta\tFISH", "tab\tT1\tb\tFOOD"));
         assertEquals(5, back.skipped);
         assertEquals("4", back.settings.get("columns"));
-        assertEquals("com.a/.B", back.bar.get(0).component);
+        assertEquals("com.a/com.a.B", back.bar.get(0).component);
         assertEquals("a", back.tabs.get(0).name);
     }
 
@@ -190,6 +190,42 @@ public class LayoutFileTest {
         LayoutFile back = LayoutFile.parse(made(many.toString()));
         assertEquals(5, back.tabs.size());
         assertEquals(PinStore.PINNED_LIMIT, back.pinned.size());
+    }
+
+    @Test
+    public void theShortAndTheLongWayToWriteAnAppAreTheSameApp() throws Exception {
+        LayoutFile back = LayoutFile.parse(made("hidden\tmain\tcom.a/.B", "hidden\tmain\tcom.a/com.a.B"));
+        assertEquals(1, back.hidden.size());
+        assertEquals("com.a/com.a.B", back.hidden.get(0).component);
+    }
+
+    @Test
+    public void aNameCannotHideWhatItIs() throws Exception {
+        LayoutFile back = LayoutFile.parse(made("name\tmain\tcom.a/.A\t\u200B\u200D", "name\tmain\tcom.a/.B\t\u202Eknab",
+                "name\tmain\tcom.a/.C\t\uD83D\uDC68\u200D\uD83D\uDE80"));
+        assertEquals("a name nobody can see", 1, back.skipped);
+        assertEquals(Arrays.asList("knab", "\uD83D\uDC68\u200D\uD83D\uDE80"), new java.util.ArrayList<>(back.names.values()));
+    }
+
+    /** The biggest files there can be, each full of one kind of line. None may keep the owner waiting. */
+    @Test(timeout = 20_000)
+    public void aFileMadeToBeSlowIsNot() throws Exception {
+        String[] kinds = {"hidden\tmain\tcom.a/.B%d", "name\tmain\tcom.a/.B%d\tx", "icon\t0,0,1,1\tmain\tcom.a/.B%d",
+                "widget\tdesktop\t99\t0,0,1,1\tmain\tcom.a/.B%d\tx", "pinned\tmain\tcom.a/.B%d", "tab\tT%d\tx\tFISH"};
+        for (String kind : kinds) {
+            StringBuilder text = new StringBuilder("OwnBridge layout\t1\n");
+            for (int i = 0; text.length() < LayoutFile.MOST_BYTES - 200; i++) {
+                text.append(kind.replace("%d", String.valueOf(i))).append('\n');
+            }
+            LayoutFile back = LayoutFile.parse(signed(text.toString()));
+            assertTrue(kind, back.hidden.size() + back.names.size() + back.icons.size() + back.widgets.size() <= 1000);
+            assertTrue(kind, back.skipped > 1000);
+        }
+        StringBuilder order = new StringBuilder("order\tT0");
+        for (int i = 1; order.length() < LayoutFile.MOST_BYTES - 200; i++) {
+            order.append(",T").append(i);
+        }
+        assertEquals(1, LayoutFile.parse(made(order.toString())).skipped);
     }
 
     @Test

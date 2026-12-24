@@ -11,6 +11,7 @@ import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.text.format.DateFormat;
 import android.view.WindowInsets;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
@@ -19,8 +20,7 @@ import android.widget.Toast;
 import java.io.IOException;
 import java.lang.ref.WeakReference;
 import java.time.LocalDate;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
+import java.util.Date;
 
 /**
  * The Layout file page, opened from settings: saves the layout and settings to a file. Android's own
@@ -29,14 +29,17 @@ import java.util.concurrent.Executors;
 public final class LayoutFileActivity extends LookedActivity {
     static final int SAVE_REQUEST = 4201;
 
-    // One for the app, and never shut down, so a save is finished also if the page is closed or turned.
-    private static final ExecutorService BACKGROUND = Executors.newSingleThreadExecutor();
+    /** A cloud drive that has not answered by now may never do so. */
+    private static final long WAITS_MS = 60_000;
+
+    /** The save that is under way, or null. One at a time. */
+    private static Object saving;
     /** The page the owner sees now. It may be a newer one than the page that asked, if it was turned. */
     private static WeakReference<LayoutFileActivity> showing = new WeakReference<>(null);
     /** What came of the last save since the app started, or empty. */
-    private static String outcome = "";
+    static String outcome = "";
 
-    private final Handler main = new Handler(Looper.getMainLooper());
+    private static final Handler MAIN = new Handler(Looper.getMainLooper());
     private SettingsRows rows;
     private LinearLayout content;
 
@@ -67,8 +70,9 @@ public final class LayoutFileActivity extends LookedActivity {
         content.addView(rows.title(R.string.layout_file, this::finish));
         content.addView(rows.note(getString(R.string.layout_file_intro)));
         content.addView(rows.header(R.string.section_layout_save));
-        content.addView(rows.action(R.string.layout_save, outcome.isEmpty()
-                ? getString(R.string.layout_save_summary) : outcome, this::askWhere));
+        String now = saving != null ? getString(R.string.layout_saving)
+                : outcome.isEmpty() ? getString(R.string.layout_save_summary) : outcome;
+        content.addView(rows.action(R.string.layout_save, now, this::askWhere));
         content.addView(rows.note(getString(R.string.layout_file_warning)));
         content.addView(rows.header(R.string.section_layout_load));
         content.addView(rows.comingLater(R.string.layout_load, R.string.layout_load_summary));
@@ -78,6 +82,9 @@ public final class LayoutFileActivity extends LookedActivity {
     /** Android's own screen lets the owner choose the place and the name. */
     @SuppressWarnings("deprecation")
     private void askWhere() {
+        if (saving != null) {
+            return; // The row says so.
+        }
         Intent ask = new Intent(Intent.ACTION_CREATE_DOCUMENT)
                 .addCategory(Intent.CATEGORY_OPENABLE)
                 .setType("text/plain")
@@ -99,10 +106,17 @@ public final class LayoutFileActivity extends LookedActivity {
         }
     }
 
+    /**
+     * Saves on a thread of its own. The place may belong to a cloud drive that never answers, and that
+     * must not hold up the next save, or the page.
+     */
     private void save(Uri where) {
         Context app = getApplicationContext();
         String saved = LocalDate.now() + ", OwnBridge " + versionName();
-        BACKGROUND.execute(() -> {
+        Object mine = new Object();
+        saving = mine;
+        render();
+        new Thread(() -> {
             String words;
             try {
                 words = saveTo(app, where, saved);
@@ -110,8 +124,9 @@ public final class LayoutFileActivity extends LookedActivity {
                 words = app.getString(R.string.layout_save_failed);
             }
             String told = words;
-            main.post(() -> tell(told));
-        });
+            MAIN.post(() -> tell(app, mine, told));
+        }, "save layout file").start();
+        MAIN.postDelayed(() -> tell(app, mine, app.getString(R.string.layout_save_no_answer)), WAITS_MS);
     }
 
     /** Saves, and says in words what is in the file. */
@@ -123,21 +138,26 @@ public final class LayoutFileActivity extends LookedActivity {
         // Read as a stranger's file would be, so that what a load would leave out is known now.
         LayoutFile file = LayoutFile.parse(bytes);
         saver.write(where, bytes);
+        String words = context.getString(saver.isThere(where, bytes) ? R.string.layout_saved
+                : R.string.layout_saved_unchecked) + " " + context.getString(R.string.layout_saved_holds,
+                file.widgets.size(), file.icons.size(), file.pinned.size(), file.tabs.size());
         int leftOut = all.leftOut + file.skipped;
-        String words = context.getString(R.string.layout_saved, file.widgets.size(), file.icons.size(),
-                file.pinned.size(), file.tabs.size());
         return leftOut == 0 ? words
                 : words + " " + context.getString(R.string.layout_saved_left_out, leftOut);
     }
 
-    /** On the page now showing, which may not be this one. */
-    private static void tell(String words) {
-        outcome = words;
+    /** The first word on a save counts. It is said also when the page is closed or was turned. */
+    private static void tell(Context app, Object save, String words) {
+        if (saving != save) {
+            return;
+        }
+        saving = null;
+        outcome = DateFormat.getTimeFormat(app).format(new Date()) + ": " + words;
         LayoutFileActivity page = showing.get();
         if (page != null && !page.isDestroyed()) {
             page.render();
-            Toast.makeText(page, words, Toast.LENGTH_LONG).show();
         }
+        Toast.makeText(app, words, Toast.LENGTH_LONG).show();
     }
 
     private String versionName() {

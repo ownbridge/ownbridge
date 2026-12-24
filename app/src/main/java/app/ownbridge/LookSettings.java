@@ -19,8 +19,11 @@ final class LookSettings {
         private final Class<?> type;
         private final float least;
         private final float most;
+        /** Whether the phone shows a saved number past the limits as the nearest one inside them. */
+        private final boolean clamps;
 
-        private Rule(Class<?> type, float least, float most) {
+        private Rule(Class<?> type, float least, float most, boolean clamps) {
+            this.clamps = clamps;
             this.type = type;
             this.least = least;
             this.most = most;
@@ -56,6 +59,8 @@ final class LookSettings {
                 text = (Boolean) saved ? "on" : "off";
             } else if (saved instanceof Float) {
                 text = String.format(java.util.Locale.ROOT, "%.4f", (Float) saved);
+            } else if (saved instanceof Integer && clamps) {
+                text = String.valueOf((int) Math.max(least, Math.min(most, (Integer) saved)));
             } else {
                 text = String.valueOf(saved);
             }
@@ -70,9 +75,10 @@ final class LookSettings {
 
     private static Map<String, Rule> all() {
         Map<String, Rule> all = new LinkedHashMap<>();
-        number(all, "theme", LookStore.DARK, LookStore.BY_TIME);
-        number(all, "dayStarts", 0, DayNight.MINUTES_IN_DAY - 1);
-        number(all, "nightStarts", 0, DayNight.MINUTES_IN_DAY - 1);
+        // Past their limits these three show as the standard, so then they are left out.
+        all.put("theme", new Rule(Integer.class, LookStore.DARK, LookStore.BY_TIME, false));
+        all.put("dayStarts", new Rule(Integer.class, 0, DayNight.MINUTES_IN_DAY - 1, false));
+        all.put("nightStarts", new Rule(Integer.class, 0, DayNight.MINUTES_IN_DAY - 1, false));
         number(all, LookStore.ICON_PERCENT, IconSize.MIN_PERCENT, IconSize.MAX_PERCENT);
         number(all, "drawerIconPercent", IconSize.MIN_PERCENT, IconSize.MAX_PERCENT);
         number(all, "barIconPercent", IconSize.MIN_PERCENT, IconSize.MAX_PERCENT);
@@ -83,18 +89,18 @@ final class LookSettings {
         number(all, "panelSeeThrough", SeeThrough.MIN_PERCENT, SeeThrough.MAX_PERCENT);
         number(all, "tabDrawerSeeThrough", SeeThrough.MIN_PERCENT, SeeThrough.MAX_PERCENT);
         number(all, "bar.seeThrough", SeeThrough.MIN_PERCENT, SeeThrough.MAX_PERCENT);
-        all.put("bar.along", new Rule(Float.class, 0, 1));
-        all.put("bar.edge", new Rule(BarPlan.Edge.class, 0, 0));
+        all.put("bar.along", new Rule(Float.class, 0, 1, false));
+        all.put("bar.edge", new Rule(BarPlan.Edge.class, 0, 0, false));
         for (String each : new String[] {"bar.wide", "drawerSameIcons", "barSameIcons",
                 "drawerSameColumns", "openKeyboard", "showNames", "desktopNames",
                 "menu." + LookStore.MENU_HIDE, "menu." + LookStore.MENU_STORE,
                 "menu." + LookStore.MENU_UNINSTALL}) {
-            all.put(each, new Rule(Boolean.class, 0, 0));
+            all.put(each, new Rule(Boolean.class, 0, 0, false));
         }
         return Collections.unmodifiableMap(all);
     }
 
     private static void number(Map<String, Rule> all, String name, int least, int most) {
-        all.put(name, new Rule(Integer.class, least, most));
+        all.put(name, new Rule(Integer.class, least, most, true));
     }
 }
