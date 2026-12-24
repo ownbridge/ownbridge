@@ -7,12 +7,12 @@ import android.service.notification.NotificationListenerService;
 import android.service.notification.StatusBarNotification;
 
 /**
- * Android calls this for every notification on the phone, once the owner has given the access. It only
- * counts them. It reads no words, keeps nothing and hides nothing.
+ * Android calls this for every notification on the phone, once the owner has given the access. It
+ * counts them and hands them to the {@link GuardianLog}. It hides nothing and changes nothing.
  *
  * <p>It runs inside the home screen's own process, so nothing may escape from it: every call from
  * Android goes through {@link #carefully}. A process of its own would keep home safe too, but two
- * processes cannot safely share the locked store that it will write to later.
+ * processes cannot safely share the locked store that the log is in.
  */
 public final class GuardianListener extends NotificationListenerService {
     /** Android tells of "connected" and "destroyed" by two routes, so the first can come last. */
@@ -23,6 +23,7 @@ public final class GuardianListener extends NotificationListenerService {
         carefully(() -> {
             if (!destroyed) {
                 Guardian.connected(this);
+                GuardianLog.woke(this);
             }
         });
     }
@@ -42,8 +43,18 @@ public final class GuardianListener extends NotificationListenerService {
     @Override
     public void onNotificationPosted(StatusBarNotification posted) {
         carefully(() -> {
-            if (isTheOwners(posted) && !posted.getPackageName().equals(getPackageName())) {
+            if (isForTheOwner(posted)) {
                 Guardian.saw();
+                GuardianLog.posted(this, posted);
+            }
+        });
+    }
+
+    @Override
+    public void onNotificationRemoved(StatusBarNotification removed) {
+        carefully(() -> {
+            if (isForTheOwner(removed)) {
+                GuardianLog.removed(this, removed.getKey());
             }
         });
     }
@@ -66,9 +77,13 @@ public final class GuardianListener extends NotificationListenerService {
         }
     }
 
-    /** Not from a work profile or another person on this phone. Those are left out of everything. */
-    private static boolean isTheOwners(StatusBarNotification posted) {
-        return Process.myUserHandle().equals(posted.getUser());
+    /**
+     * Not from a work profile or another person on this phone, and not our own. Those are left out of
+     * everything, so this is asked before a single word is read.
+     */
+    boolean isForTheOwner(StatusBarNotification posted) {
+        return Process.myUserHandle().equals(posted.getUser())
+                && !posted.getPackageName().equals(getPackageName());
     }
 
     /**

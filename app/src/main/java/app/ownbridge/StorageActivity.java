@@ -25,8 +25,8 @@ import java.util.concurrent.Executors;
  * The Storage page, opened from settings: what state the two locked stores are in, a test of each
  * that writes a record, reads it back and removes it, and a way to erase both and start again.
  *
- * Nothing in OwnBridge keeps anything in the stores yet. This page is how the owner can see they
- * work, before the Guard and email rely on them.
+ * The Guardian's log is in the working store. Nothing is kept in the private store yet. This page is
+ * how the owner can see that both work, before email relies on them.
  */
 public final class StorageActivity extends LookedActivity {
     // One for the app, and never shut down. What the owner decided is finished also if the page is
@@ -319,7 +319,7 @@ public final class StorageActivity extends LookedActivity {
     private void erase() {
         BACKGROUND.execute(() -> {
             try {
-                working.erase();
+                GuardianLog.whileStill(this, working::erase);
                 owner.erase();
                 tell(getString(R.string.storage_erased));
             } catch (StoreException failed) {

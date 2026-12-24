@@ -42,8 +42,9 @@ final class TabDrawers {
     private final TextView job;
     private final TextView body;
     private final LinearLayout widgets;
-    /** Opens the Guardian's own page. Only its drawer has it. */
+    /** Open the Guardian's own page and its log. Only its drawer has them. */
     private final View guardianPage;
+    private final View guardianLog;
     private final Button undo;
     private final Button redo;
     private final float dp;
@@ -68,6 +69,9 @@ final class TabDrawers {
         guardianPage = home.findViewById(R.id.guardian_page);
         guardianPage.setOnClickListener(view ->
                 home.startActivity(new Intent(home, GuardianActivity.class)));
+        guardianLog = home.findViewById(R.id.guardian_log);
+        guardianLog.setOnClickListener(view ->
+                home.startActivity(new Intent(home, GuardianLogActivity.class)));
         undo = home.findViewById(R.id.undo_widget);
         redo = home.findViewById(R.id.redo_widget);
         dp = home.getResources().getDisplayMetrics().density;
@@ -190,6 +194,8 @@ final class TabDrawers {
         job.setText(which.job);
         job.setVisibility(which.job.isEmpty() ? View.GONE : View.VISIBLE);
         guardianPage.setVisibility(
+                which.id.equals(Drawer.GUARDIAN.name()) ? View.VISIBLE : View.GONE);
+        guardianLog.setVisibility(
                 which.id.equals(Drawer.GUARDIAN.name()) ? View.VISIBLE : View.GONE);
         showWidgets();
         // A copy of the drawable, so nothing else drawn in this colour changes with it.

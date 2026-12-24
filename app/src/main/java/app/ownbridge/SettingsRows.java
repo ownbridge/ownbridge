@@ -91,7 +91,16 @@ final class SettingsRows {
 
     /** A row with a switch on its right. Tapping anywhere on the row flips it. */
     View toggle(int title, String summary, boolean on, Consumer<Boolean> changed) {
-        LinearLayout row = row(context.getString(title), summary);
+        return toggle(context.getString(title), summary, on, changed);
+    }
+
+    /** The same, for a name that is not one of our own words. */
+    View toggle(String name, boolean on, Consumer<Boolean> changed) {
+        return toggle(name, "", on, changed);
+    }
+
+    private View toggle(String title, String summary, boolean on, Consumer<Boolean> changed) {
+        LinearLayout row = row(title, summary);
         Switch flip = new Switch(context);
         flip.setChecked(on);
         // The row handles the tap, so the switch must not also take it.

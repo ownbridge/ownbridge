@@ -1,0 +1,422 @@
+// Copyright 2026 Benjamin Sanchez and the OwnBridge contributors.
+// SPDX-License-Identifier: Apache-2.0
+package app.ownbridge;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
+
+import android.app.Notification;
+import android.app.Person;
+import android.content.Context;
+import android.os.Bundle;
+import android.os.ParcelFileDescriptor;
+import android.os.Parcelable;
+import android.os.Process;
+import android.os.SystemClock;
+import android.os.UserHandle;
+import android.service.notification.StatusBarNotification;
+import android.view.View;
+import android.view.ViewGroup;
+import android.view.WindowManager;
+import android.widget.ListView;
+import android.widget.TextView;
+
+import androidx.test.core.app.ActivityScenario;
+import androidx.test.ext.junit.runners.AndroidJUnit4;
+import androidx.test.platform.app.InstrumentationRegistry;
+
+import org.junit.After;
+import org.junit.Before;
+import org.junit.Test;
+import org.junit.runner.RunWith;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CountDownLatch;
+
+/** The Guardian's log on a virtual phone, with Android's real notifications and real key store. */
+@RunWith(AndroidJUnit4.class)
+public class GuardianLogTest {
+    private static final String SHELL = "com.android.shell";
+
+    private final Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
+
+    @Before
+    @After
+    public void startEmpty() throws Exception {
+        access(false);
+        until("still connected", () -> Guardian.connectedNow() == null);
+        GuardianLog.whileStill(context, LockedStorage.working(context)::erase);
+        Guardian.startOver(context);
+    }
+
+    @Test
+    public void aNotificationIsLoggedOnceHoweverOftenItIsPosted() throws Exception {
+        awake();
+        for (int i = 0; i < 3; i++) {
+            post("A_title", "log-once", "Some_words");
+        }
+        until("it was not logged", () -> lines("Some_words") == 1);
+        SystemClock.sleep(500);
+        assertEquals(1, lines("Some_words"));
+        LogEntry entry = fromShell().get(0);
+        assertEquals("A_title", entry.who);
+        assertEquals(LogEntry.Level.LEFT_ALONE, entry.level);
+        assertFalse(entry.late);
+
+        // Let go and connected again, it finds the same one still showing.
+        access(false);
+        until("still connected", () -> Guardian.connectedNow() == null);
+        awake();
+        SystemClock.sleep(1000);
+        assertEquals(1, lines("Some_words"));
+    }
+
+    @Test
+    public void whatIsShowingWhenItWakesIsLoggedAsLate() throws Exception {
+        post("Early", "log-late", "Before_it_woke");
+        // The command is done before Android shows it.
+        until("it is not showing", () -> shell("cmd notification list").contains("log-late"));
+        awake();
+        until("it was not found", () -> lines("Before_it_woke") == 1);
+        for (LogEntry each : fromShell()) {
+            assertTrue(each.late || !each.line.equals("Before_it_woke"));
+        }
+    }
+
+    @Test
+    public void aLoginCodeKeepsNoWords() throws Exception {
+        awake();
+        post("Bank", "log-code", "Your_code_is_482913");
+        until("it was not logged", () -> !fromShell().isEmpty());
+        for (LogEntry each : GuardianLog.settled(context)) {
+            assertFalse(each.line.contains("482913") || each.who.contains("482913"));
+        }
+    }
+
+    @Test
+    public void anAppThatIsLeftOutLeavesNothing() throws Exception {
+        awake();
+        assertEquals("", change(done ->
+                GuardianLog.leaveOut(context, SHELL, true, true, done)));
+        int before = Guardian.seen();
+        post("Work", "log-left-out", "Not_for_the_log");
+        until("it was not seen", () -> Guardian.seen() > before);
+        SystemClock.sleep(500);
+        assertTrue(fromShell().isEmpty());
+    }
+
+    @Test
+    public void whatWasErasedDoesNotComeBackFromTheScreen() throws Exception {
+        awake();
+        post("Title", "log-erase", "To_be_erased");
+        until("it was not logged", () -> lines("To_be_erased") == 1);
+        assertEquals("", change(done -> GuardianLog.erase(context, done)));
+        assertEquals(0, lines("To_be_erased"));
+
+        access(false);
+        until("still connected", () -> Guardian.connectedNow() == null);
+        awake();
+        post("Title", "log-after", "After_erasing");
+        until("it does not go on", () -> lines("After_erasing") == 1);
+        assertEquals(0, lines("To_be_erased"));
+    }
+
+    @Test
+    public void erasingAllLockedStorageTakesTheLogWithItAndANewOneWorks() throws Exception {
+        awake();
+        post("Title", "log-all", "In_the_old_store");
+        until("it was not logged", () -> lines("In_the_old_store") == 1);
+        GuardianLog.whileStill(context, LockedStorage.working(context)::erase);
+        assertEquals(0, lines("In_the_old_store"));
+        post("Title", "log-new", "In_the_new_store");
+        until("it does not go on", () -> lines("In_the_new_store") == 1);
+        assertEquals(0, LockedStorage.working(context).records().list().unreadable);
+    }
+
+    // ---- What is read out of a notification ----------------------------------------------
+
+    @Test
+    public void everyMessageInAChatIsReadAndTheOwnersAreKnown() {
+        long now = System.currentTimeMillis();
+        Person me = new Person.Builder().setName("Ben").setKey("me").build();
+        Person anna = new Person.Builder().setName("Anna").setKey("anna").build();
+        Person alsoBen = new Person.Builder().setName("Ben").setKey("other").build();
+        Notification chat = builder().setCategory(Notification.CATEGORY_MESSAGE)
+                .setStyle(new Notification.MessagingStyle(me)
+                        .setConversationTitle("Dads").setGroupConversation(true)
+                        .addMessage("one", now - 5, anna)
+                        .addMessage("two", now - 4, (Person) null)
+                        .addMessage("three", now - 3, me)
+                        .addMessage("four", now - 2, alsoBen)).build();
+        Notice notice = read(chat);
+        assertTrue(notice.group);
+        assertEquals("Dads", notice.chat);
+        assertEquals(4, notice.messages.size());
+        assertFalse(notice.messages.get(0).own);
+        assertTrue(notice.messages.get(1).own);
+        assertTrue(notice.messages.get(2).own);
+        assertFalse("a name proves nothing", notice.messages.get(3).own);
+        assertEquals("Anna", notice.messages.get(0).sender);
+        assertEquals(now - 5, notice.messages.get(0).sent);
+    }
+
+    @Test
+    public void callsAlarmsAndSecretsAreKnownForWhatTheyAre() {
+        Notice call = read(builder().setCategory(Notification.CATEGORY_CALL)
+                .setContentTitle("Anna").build());
+        assertEquals(Notice.Kind.CALL, call.kind);
+        assertEquals("not even read", "", call.title);
+        assertEquals(Notice.Kind.ALARM,
+                read(builder().setCategory(Notification.CATEGORY_ALARM).build()).kind);
+        assertTrue(read(builder().setVisibility(Notification.VISIBILITY_SECRET).build()).secret);
+        assertTrue(read(builder().setProgress(100, 5, false).build()).lasting);
+    }
+
+    /** Any app can post these. None may cause a fault, or that app could put the Guardian to sleep. */
+    @Test
+    public void notificationsMadeToCauseAFaultCauseNone() {
+        Notification odd = builder().build();
+        odd.extras.putParcelableArray(Notification.EXTRA_MESSAGES,
+                new Parcelable[] {null, new Bundle(), Process.myUserHandle()});
+        odd.extras.putParcelable(Notification.EXTRA_MESSAGING_PERSON, new Bundle());
+        read(odd);
+
+        Bundle message = new Bundle();
+        message.putInt("text", 5);
+        message.putString("time", "never");
+        message.putParcelable("sender_person", new Bundle());
+        odd.extras.putParcelableArray(Notification.EXTRA_MESSAGES, new Parcelable[] {message});
+        read(odd);
+
+        Notification numbers = builder().build();
+        for (String each : new String[] {Notification.EXTRA_TITLE, Notification.EXTRA_TEXT,
+                Notification.EXTRA_TEXT_LINES, Notification.EXTRA_CONVERSATION_TITLE,
+                Notification.EXTRA_TEMPLATE, Notification.EXTRA_IS_GROUP_CONVERSATION,
+                Notification.EXTRA_MESSAGES}) {
+            numbers.extras.putLongArray(each, new long[] {1, 2});
+        }
+        read(numbers);
+        assertFalse(NoticeReader.read(posted(numbers, Process.myUserHandle()), false).messages.size() > 0);
+        numbers.extras = null;
+        read(numbers);
+    }
+
+    /** All the way: such a one is posted as Android would, and no fault is counted. */
+    @Test
+    public void aHostileNotificationIsNoFaultOfTheGuardians() throws Exception {
+        awake();
+        GuardianListener listener = Guardian.connectedNow();
+        for (int i = 0; i <= GuardianState.MOST_FAULTS; i++) {
+            Notification odd = builder().setCategory("sent by you").build();
+            Bundle message = new Bundle();
+            message.putParcelable("sender_person", new Bundle());
+            message.putCharSequence("text", "words " + i);
+            odd.extras.putParcelableArray(Notification.EXTRA_MESSAGES, new Parcelable[] {message, null});
+            odd.extras.putParcelable(Notification.EXTRA_MESSAGING_PERSON, new Bundle());
+            listener.onNotificationPosted(posted(odd, Process.myUserHandle()));
+        }
+        GuardianLog.settled(context);
+        assertFalse(Guardian.hasGivenUp());
+        assertEquals(GuardianState.Status.AWAKE, Guardian.status(context));
+        for (LogEntry each : GuardianLog.settled(context)) {
+            assertFalse(each.category.equals("sent by you"));
+        }
+    }
+
+    @Test
+    public void aVeryLongChatIsReadUpToALimitAndTheNewestComeFirst() {
+        String wide = new String(new char[5000]).replace("\0", "w");
+        Notification.MessagingStyle style = new Notification.MessagingStyle(
+                new Person.Builder().setName("Me").build());
+        for (int i = 0; i < 25; i++) {
+            style.addMessage(i + wide, 1_800_000_000_000L + i, new Person.Builder().setName(wide).build());
+        }
+        Notice notice = read(builder().setStyle(style).build());
+        int signs = 0;
+        for (Notice.Message each : notice.messages) {
+            signs += each.text.length() + each.sender.length();
+        }
+        assertTrue("" + signs, signs <= 23_000);
+        assertTrue(notice.messages.get(notice.messages.size() - 1).text.startsWith("24w"));
+    }
+
+    @Test
+    public void aWorkProfileIsNotForTheOwner() throws Exception {
+        awake();
+        GuardianListener listener = Guardian.connectedNow();
+        assertTrue(listener.isForTheOwner(posted(builder().build(), Process.myUserHandle())));
+        UserHandle other = UserHandle.getUserHandleForUid(10 * 100_000 + 10_123);
+        StatusBarNotification work =
+                posted(builder().setContentTitle("Work").setContentText("Work words").build(), other);
+        assertFalse(listener.isForTheOwner(work));
+        int before = Guardian.seen();
+        listener.onNotificationPosted(work);
+        assertEquals("not even counted", before, Guardian.seen());
+        for (LogEntry each : GuardianLog.settled(context)) {
+            assertFalse(each.line.contains("Work words"));
+        }
+    }
+
+    // ---- The pages -----------------------------------------------------------------------
+
+    @Test
+    public void thePageShowsItAsPlainTextAndCannotBePictured() throws Exception {
+        awake();
+        post("A_title", "log-page", "Look_at_www.example.com/now");
+        until("it was not logged", () -> lines("Look_at_www.example.com/now") == 1);
+        try (ActivityScenario<GuardianLogActivity> page =
+                ActivityScenario.launch(GuardianLogActivity.class)) {
+            TextView[] found = new TextView[1];
+            until("the page does not show it", () -> {
+                page.onActivity(activity -> {
+                    assertTrue((activity.getWindow().getAttributes().flags
+                            & WindowManager.LayoutParams.FLAG_SECURE) != 0);
+                    ListView list = activity.findViewById(R.id.guardian_log_list);
+                    list.setSelection(1);
+                    found[0] = saying(list, "“Look_at_www.example.com/now”");
+                });
+                return found[0] != null;
+            });
+            assertEquals("no links", 0, found[0].getUrls().length);
+            assertNull(found[0].getMovementMethod());
+            assertFalse(found[0].isTextSelectable());
+        }
+    }
+
+    @Test
+    public void thePageOfAppsHasASwitchForEach() throws Exception {
+        assertEquals("", change(done ->
+                GuardianLog.leaveOut(context, "nobody.made.this", true, false, done)));
+        try (ActivityScenario<GuardianAppsActivity> page =
+                ActivityScenario.launch(GuardianAppsActivity.class)) {
+            until("an app without an icon is missing", () -> {
+                boolean[] there = new boolean[1];
+                page.onActivity(activity -> there[0] = saying(
+                        activity.findViewById(R.id.guardian_apps_content), "nobody.made.this") != null);
+                return there[0];
+            });
+        }
+    }
+
+    @Test
+    public void onlyTheGuardiansDrawerLeadsToTheLog() {
+        try (ActivityScenario<HomeActivity> home = ActivityScenario.launch(HomeActivity.class)) {
+            home.onActivity(activity -> {
+                activity.findViewById(R.id.tab_guardian).performClick();
+                assertTrue(activity.findViewById(R.id.guardian_log).isShown());
+                activity.findViewById(R.id.drawer_close).performClick();
+                activity.findViewById(R.id.tab_assistant).performClick();
+                assertEquals(View.GONE, activity.findViewById(R.id.guardian_log).getVisibility());
+            });
+        }
+    }
+
+    // ---- Helpers -------------------------------------------------------------------------
+
+    private interface Change {
+        void start(java.util.function.Consumer<String> done);
+    }
+
+    private static String change(Change change) throws InterruptedException {
+        CountDownLatch finished = new CountDownLatch(1);
+        String[] trouble = new String[1];
+        change.start(said -> {
+            trouble[0] = said;
+            finished.countDown();
+        });
+        assertTrue(finished.await(10, java.util.concurrent.TimeUnit.SECONDS));
+        return trouble[0];
+    }
+
+    private List<LogEntry> fromShell() throws InterruptedException {
+        List<LogEntry> entries = new ArrayList<>();
+        for (LogEntry each : GuardianLog.settled(context)) {
+            if (each.app.equals(SHELL)) {
+                entries.add(each);
+            }
+        }
+        return entries;
+    }
+
+    private long lines(String words) throws InterruptedException {
+        return fromShell().stream().filter(each -> each.line.equals(words)).count();
+    }
+
+    private Notification.Builder builder() {
+        return new Notification.Builder(context, "test").setSmallIcon(R.drawable.ic_guardian);
+    }
+
+    private static Notice read(Notification notification) {
+        Notice notice = NoticeReader.read(posted(notification, Process.myUserHandle()), false);
+        assertNotNull(notice);
+        NoticeRules.entries(notice, true, System.currentTimeMillis());
+        return notice;
+    }
+
+    private static StatusBarNotification posted(Notification notification, UserHandle user) {
+        return new StatusBarNotification("com.somebody", "com.somebody", 1, "tag", 10_123, 1, 0,
+                notification, user, System.currentTimeMillis());
+    }
+
+    private static TextView saying(View view, String words) {
+        if (view instanceof TextView && ((TextView) view).getText().toString().equals(words)) {
+            return (TextView) view;
+        }
+        if (view instanceof ViewGroup) {
+            for (int i = 0; i < ((ViewGroup) view).getChildCount(); i++) {
+                TextView found = saying(((ViewGroup) view).getChildAt(i), words);
+                if (found != null) {
+                    return found;
+                }
+            }
+        }
+        return null;
+    }
+
+    private void awake() throws Exception {
+        access(true);
+        Guardian.check(context);
+        until("it did not wake", () -> Guardian.status(context) == GuardianState.Status.AWAKE);
+    }
+
+    private void access(boolean on) throws Exception {
+        shell("cmd notification " + (on ? "allow_listener " : "disallow_listener ")
+                + Guardian.listenerName(context).flattenToString());
+        until("the access did not change", () -> Guardian.hasAccess(context) == on);
+    }
+
+    private static void until(String message, Callable<Boolean> holds) throws Exception {
+        long end = SystemClock.uptimeMillis() + Waits.LONG_MS;
+        while (!holds.call()) {
+            assertFalse(message, SystemClock.uptimeMillis() >= end);
+            SystemClock.sleep(50);
+        }
+    }
+
+    /** Without spaces, because a command given in this way is cut at every one, quotes or not. */
+    private static void post(String title, String tag, String words) throws IOException {
+        shell("cmd notification post -t " + title + " " + tag + " " + words);
+    }
+
+    /** Runs a command as Android's shell and waits for it to end. */
+    private static String shell(String command) throws IOException {
+        try (InputStream out = new ParcelFileDescriptor.AutoCloseInputStream(
+                InstrumentationRegistry.getInstrumentation().getUiAutomation()
+                        .executeShellCommand(command))) {
+            byte[] piece = new byte[1024];
+            StringBuilder said = new StringBuilder();
+            for (int many = out.read(piece); many >= 0; many = out.read(piece)) {
+                said.append(new String(piece, 0, many, StandardCharsets.UTF_8));
+            }
+            return said.toString();
+        }
+    }
+}

@@ -1,0 +1,158 @@
+// Copyright 2026 Benjamin Sanchez and the OwnBridge contributors.
+// SPDX-License-Identifier: Apache-2.0
+package app.ownbridge;
+
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+
+/**
+ * Decides, by plain rules and without AI, what the Guardian would do with a notification and which of
+ * its words may be kept. Plain Java, and it must hold up against anything an app or a stranger makes.
+ */
+final class NoticeRules {
+    static final long DAY_MS = 24 * 60 * 60 * 1000L;
+    static final long KEEP_MS = 7 * DAY_MS;
+    /** A time before this, in 2001, is no time in milliseconds. */
+    private static final long EARLIEST = 1_000_000_000_000L;
+    private static final long CLOCKS_DIFFER_MS = 5 * 60 * 1000L;
+    private static final Set<String> KNOWN = new HashSet<>(Arrays.asList("alarm", "call", "email",
+            "err", "event", "location_sharing", "missed_call", "msg", "navigation", "progress", "promo",
+            "recommendation", "reminder", "service", "social", "status", "stopwatch", "sys", "transport",
+            "workout"));
+
+    private NoticeRules() {
+    }
+
+    /**
+     * The lines for the log: one for each message in it, or one for the whole. None if there is
+     * nothing in it to see.
+     *
+     * @param wordsAllowed false if it is not known which apps the owner wants left out
+     */
+    static List<LogEntry> entries(Notice notice, boolean wordsAllowed, long now) {
+        List<LogEntry> entries = new ArrayList<>();
+        LogEntry.Withheld all = withheld(notice, wordsAllowed);
+        if (notice.messages.isEmpty() || all == LogEntry.Withheld.CALL
+                || all == LogEntry.Withheld.ALARM) {
+            LogEntry.Withheld why = all != LogEntry.Withheld.NOTHING ? all
+                    : LoginCodes.mayHold(notice.text, notice.title)
+                            || LoginCodes.mayHold(notice.title) // Here the title may be the code.
+                            ? LogEntry.Withheld.CODE : LogEntry.Withheld.NOTHING;
+            String line = why == LogEntry.Withheld.NOTHING ? firstLine(notice.text) : "";
+            LogEntry entry = new LogEntry(notice.app, notice.title, "", line, category(notice),
+                    level(notice), why, false, notice.late, now, notice.posted,
+                    LogEntry.markOf(notice.app, "whole", line, "" + notice.posted), 0);
+            if (why != LogEntry.Withheld.NOTHING || entry.hasWords()) {
+                entries.add(entry);
+            }
+            return entries;
+        }
+        boolean group = isGroup(notice);
+        for (Notice.Message each : notice.messages) {
+            if (each.sent >= EARLIEST && each.sent < now - KEEP_MS) {
+                continue; // It would be too old for the log.
+            }
+            LogEntry entry = entryOf(notice, each, group, all, now);
+            if (entry.withheld != LogEntry.Withheld.NOTHING || entry.hasWords()) {
+                entries.add(entry);
+            }
+        }
+        return entries;
+    }
+
+    private static LogEntry entryOf(Notice notice, Notice.Message message, boolean group,
+            LogEntry.Withheld all, long now) {
+        String chat = !notice.chat.isEmpty() ? notice.chat
+                : !notice.title.isEmpty() ? notice.title : message.sender;
+        LogEntry.Withheld why = all != LogEntry.Withheld.NOTHING ? all
+                : LoginCodes.mayHold(message.text, chat, message.sender)
+                        ? LogEntry.Withheld.CODE : LogEntry.Withheld.NOTHING;
+        boolean keep = why == LogEntry.Withheld.NOTHING;
+        String line = keep ? firstLine(message.text) : "";
+        String sender = keep ? message.sender : "";
+        String own = message.own ? "own" : "other";
+
+        // Not the name of the chat, because some apps put a count of new messages in it. A message can
+        // be a little ahead of its own notification, as no two clocks agree. But where Android hides
+        // words from us, it puts one message without a name in their place, with a new time at every
+        // change. That time says nothing.
+        boolean usable = message.sent >= EARLIEST && message.sent <= now + DAY_MS;
+        long withoutTime = LogEntry.markOf(notice.app, "no time", notice.key, sender, line, own);
+        long mark = usable ? LogEntry.markOf(notice.app, "message", sender, line, own, "" + message.sent)
+                : withoutTime;
+        boolean hidden = message.sent >= notice.posted && !message.own
+                && message.sender.trim().isEmpty() && notice.messages.size() == 1;
+        boolean trusted = usable && !hidden && message.sent <= notice.posted + CLOCKS_DIFFER_MS;
+        LogEntry.Level level = message.own ? LogEntry.Level.LEFT_ALONE
+                : group ? LogEntry.Level.DIGEST : LogEntry.Level.SHOW;
+        return new LogEntry(notice.app, chat, group && !message.own ? sender : "", line,
+                category(notice), level, why, message.own, notice.late, now,
+                trusted ? Math.min(message.sent, notice.posted) : notice.posted, mark, trusted ? 0 : withoutTime);
+    }
+
+    /** Only Android's own words, because the page shows it among ours and an app can write anything. */
+    private static String category(Notice notice) {
+        return KNOWN.contains(notice.category) ? notice.category : "";
+    }
+
+    /** Why none of its words may be kept, whatever they are. */
+    private static LogEntry.Withheld withheld(Notice notice, boolean wordsAllowed) {
+        if (notice.kind == Notice.Kind.CALL || notice.kind == Notice.Kind.MISSED_CALL) {
+            return LogEntry.Withheld.CALL;
+        }
+        if (notice.kind == Notice.Kind.ALARM) {
+            return LogEntry.Withheld.ALARM;
+        }
+        if (notice.notUnderstood) {
+            return LogEntry.Withheld.NOT_UNDERSTOOD;
+        }
+        if (notice.secret) {
+            return LogEntry.Withheld.SECRET;
+        }
+        return wordsAllowed ? LogEntry.Withheld.NOTHING : LogEntry.Withheld.CHOICES_UNREADABLE;
+    }
+
+    /** For one without messages in it. What is not known for sure is left alone. */
+    private static LogEntry.Level level(Notice notice) {
+        if (notice.kind == Notice.Kind.CALL || notice.kind == Notice.Kind.ALARM) {
+            return LogEntry.Level.RING;
+        }
+        if (notice.kind == Notice.Kind.MISSED_CALL || notice.notUnderstood || notice.lasting) {
+            return LogEntry.Level.LEFT_ALONE;
+        }
+        switch (notice.category) {
+            case "msg":
+                return notice.group ? LogEntry.Level.DIGEST : LogEntry.Level.SHOW;
+            case "promo":
+            case "social":
+            case "recommendation":
+                return LogEntry.Level.DIGEST;
+            default:
+                return LogEntry.Level.LEFT_ALONE;
+        }
+    }
+
+    /** Its app says so, or more than one other person wrote in it. */
+    private static boolean isGroup(Notice notice) {
+        Set<String> others = new HashSet<>();
+        for (Notice.Message each : notice.messages) {
+            if (!each.own) {
+                others.add(each.sender);
+            }
+        }
+        return notice.group || others.size() > 1;
+    }
+
+    /** The first line with something on it. */
+    static String firstLine(String text) {
+        for (String line : text.split("[\\n\\r\\u0085\\u2028\\u2029]")) {
+            if (!OneLine.fromFile(line, 1).isEmpty()) {
+                return line;
+            }
+        }
+        return "";
+    }
+}

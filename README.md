@@ -18,8 +18,8 @@ We intend the core of official OwnBridge to stay open source. If that ever chang
 - One floating bar of tabs, on the left, right or bottom edge. Each tab opens a full-screen drawer of widgets with its own undo history. You can add, rename and remove tabs of your own.
 - Settings for look, sizes, and dark, light, follow the phone or by time of day. A Send feedback row opens a ready-filled GitHub issue in your browser (it holds the app and Android version, nothing else, and nothing is sent until you submit it there).
 - Save the layout and settings to a readable file, on the phone or in cloud storage. Load one back after a look at what is in it, and undo that.
-- The Guardian can listen to your notifications, if you allow it in Android's settings. For now it only counts them, to show that it works. It keeps nothing.
-- Locked storage (below), built and tested, but nothing is stored in it yet.
+- The Guardian can listen to your notifications, if you allow it in Android's settings. For now it hides nothing and changes nothing. It keeps a log of what it would have done with each one, with the name, the time and the first line, for 7 days, in locked storage on the phone. You can switch off any app and erase the log.
+- Locked storage (below). The Guardian's log is in it.
 
 ## Coming next
 
@@ -27,7 +27,12 @@ The Guard (reads incoming mail and messages, flags scams), the assistant, and a 
 
 ## Trying it
 
-Android 12 or later. Official builds are on the Releases page: open the newest one and download the `.apk`. Every signed build is kept there, so an older version can always be found. Your phone will ask you to allow installs from that source.
+Android 12 or later. Official builds are on the Releases page, and every signed build is kept there.
+
+**Install and update with [Obtainium](https://github.com/ImranR98/Obtainium).** Add `https://github.com/ownbridge/ownbridge` in it and switch on "Include prereleases".
+
+- **Why not just open the `.apk`?** Google Play Protect blocks apps that can read notifications when their file is opened from a browser, a messaging app or a file manager. That is about the kind of access, not about a fault it found in OwnBridge. We say so instead of hiding the access from that check. Through Obtainium it installed on the one phone we tried.
+- **To let the Guardian listen,** open its page from its drawer and follow the steps. If Android says "Controlled by restricted setting" or "App was denied access", open App info, tap the three dots at the top right, tap "Allow restricted settings", and try again.
 
 To build it yourself: Android SDK 35 and Gradle, then `gradle assembleDebug`. A build on your own computer is signed with Android's debug key.
 
@@ -61,9 +66,21 @@ Two stores of encrypted records, both in `app/src/main/java/app/ownbridge`:
 - **Working store** (`WorkingStore`): opens by itself, so the Guard can work while the phone is locked.
 - **Private store** (`PrivateStore`): opens only for the owner (fingerprint, face or screen lock), each time, and forgets its key after a minute. Its records come only through `TimedRecords`, which holds no key and checks the minute on every call, so nothing that keeps a reference can read or write after the minute is up.
 
-How it fits together: `RecordFiles` encrypts one file per record (AES-256-GCM, plain Java, tested on a computer). Each store has a random data key, kept in `data.key` wrapped by an Android Keystore key (`LockedKeys`). Wrapping a random data key, not using the Keystore key on records directly, is what lets recovery words be added later without touching a record. `LockedStorage` is the way in. Nothing is stored there yet. The Storage page in settings (`StorageActivity`) tests both stores and erases them.
+How it fits together: `RecordFiles` encrypts one file per record (AES-256-GCM, plain Java, tested on a computer). Each store has a random data key, kept in `data.key` wrapped by an Android Keystore key (`LockedKeys`). Wrapping a random data key, not using the Keystore key on records directly, is what lets recovery words be added later without touching a record. `LockedStorage` is the way in. The Guardian's log is in the working store, and the private store is still empty. The Storage page in settings (`StorageActivity`) tests both stores and erases them.
 
 Settings that keep the owner safe will go in the working store's `GuardedRecords`: one record with a number that goes up with every change. The same number, with a random tag, is kept in Android's key store (`KeyStoreCounter`), outside the app's files. If an old copy of the files is put back, the two no longer agree, and the settings are not used until the owner accepts them on the Storage page. It does not stop someone with full control of the phone (root), who can put the key store back too.
+
+## The Guardian's log
+
+Notifications are the first text from strangers that OwnBridge reads. The way it goes, all in `app/src/main/java/app/ownbridge`:
+
+1. `GuardianListener` is what Android calls. It leaves out other profiles before a word is read.
+2. `NoticeReader` copies a limited number of signs into a `Notice`. What an app made in a way that cannot be read is noted, and is no fault of ours.
+3. `NoticeSorter` and `NoticeRules` (plain Java, no AI) decide the level and which words may be kept. `LoginCodes` looks for login codes in many languages. It is a set of rules, so it can miss one.
+4. `ShadowLog` keeps the lines in the working store: 7 days, 500 lines for each app each day, and about 3 MB in all. The apps the owner switched off are in a record of their own. If that is lost, no words are kept until the owner starts it again.
+5. `GuardianLog` does all of this on one thread of its own, and `GuardianLogActivity` shows it.
+
+Each line says whether the owner or a stranger wrote it, so that later parts, such as an AI, never take a stranger's words for the owner's.
 
 ## Builds and signing
 
