@@ -75,6 +75,10 @@ class CheckRulesTest(unittest.TestCase):
         self.assertEqual(1, len(self.java('EditText a = new EditText(home); EditText b = new EditText(home);'
                                           f'a{flag} a{flag}')))
         self.assertTrue(self.java('add(new EditText(home));'))
+        self.assertTrue(self.java('EditText f = new EditText(home); EditText b = new EditText(home);\n'
+                                  f'b{flag}\nEditText f = new EditText(home); f{flag}'))
+        self.assertTrue(self.java('EditText f = new android.widget.EditText(home);'))
+        self.assertTrue(self.java('View f = new AutoCompleteTextView(home);'))
 
     def test_a_provider_guarded_only_for_reading_says_so(self):
         dump = DUMP.replace(':permission(0x01010006)', ':readPermission(0x01010007)')
@@ -85,6 +89,8 @@ class CheckRulesTest(unittest.TestCase):
         self.assertTrue(rules.layout_faults('a.xml', '<EditText\n android:hint="x" />'))
         self.assertEqual([], rules.layout_faults(
             'a.xml', '<EditText android:imeOptions="flagNoExtractUi|flagNoPersonalizedLearning" />'))
+        self.assertTrue(rules.layout_faults(
+            'a.xml', '<SearchView android:imeOptions="flagNoPersonalizedLearning" />'))
         self.assertTrue(rules.layout_faults(
             'a.xml', '<!-- flagNoPersonalizedLearning --><EditText android:hint="x" />'))
 

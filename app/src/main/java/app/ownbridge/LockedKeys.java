@@ -124,7 +124,7 @@ final class LockedKeys {
                 default:
                     return "unknown";
             }
-        } catch (GeneralSecurityException failed) {
+        } catch (GeneralSecurityException | RuntimeException failed) {
             return "unknown";
         }
     }

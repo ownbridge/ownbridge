@@ -131,7 +131,7 @@ final class WorkingStore {
             cipher.updateAAD(wrapText());
             byte[] wrapped = cipher.doFinal(dataKey);
             return KeyEnvelope.pack(cipher.getIV(), wrapped);
-        } catch (GeneralSecurityException failed) {
+        } catch (GeneralSecurityException | RuntimeException failed) {
             throw new StoreException("Cannot lock the data key", failed);
         }
     }
@@ -143,7 +143,7 @@ final class WorkingStore {
                     new GCMParameterSpec(128, KeyEnvelope.nonceOf(blob)));
             cipher.updateAAD(wrapText());
             return cipher.doFinal(KeyEnvelope.wrappedOf(blob));
-        } catch (GeneralSecurityException failed) {
+        } catch (GeneralSecurityException | RuntimeException failed) {
             throw new StoreException("Cannot unlock the data key", failed);
         }
     }

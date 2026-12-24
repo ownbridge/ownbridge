@@ -26,6 +26,9 @@ import java.util.TreeMap;
  * setting cannot be deleted or turned back on its own. It is meant for a few small settings that
  * change now and then, not for messages: each change makes a new key.
  *
+ * Limit: a change of the owner's that was cut short can be held back by someone who can reach the files,
+ * and put in place later, until the next change that is completed. It is never an older setting.
+ *
  * Limit: if the counter is gone, a record from the very first change passes, and a missing record looks
  * like none was ever there. Only full control of the phone, or erasing, takes the counter away.
  *

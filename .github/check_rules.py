@@ -63,10 +63,12 @@ def java_faults(name, text):
     for match in re.finditer(r'\bPendingIntent\s*\.\s*get\w+\s*\(', code):
         if 'FLAG_IMMUTABLE' not in statement_at(code, match.start()):
             fault(match.start(), 'a PendingIntent without FLAG_IMMUTABLE')
-    for match in re.finditer(r'(?:\b(\w+)\s*=\s*)?\bnew\s+EditText\s*\(', code):
+    made = list(re.finditer(r'(?:\b(\w+)\s*=\s*)?\bnew\s+(?:\w+\.)*\w*(?:EditText|AutoCompleteTextView)\s*\(',
+                            code))
+    for match, after in zip(made, made[1:] + [None]):
         field = match.group(1)  # A field that is given no name cannot be followed, so it is a fault too.
         if not field or not re.search(rf'\b{field}\s*\.\s*setImeOptions\s*\([^;]*{NO_LEARNING_CODE}',
-                                      code[match.end():]):
+                                      code[match.end():after.start() if after else len(code)]):
             fault(match.start(), f'a text field without {NO_LEARNING_CODE}')
     return faults
 
@@ -74,8 +76,8 @@ def java_faults(name, text):
 def layout_faults(name, text):
     code = re.sub(r'<!--.*?-->', lambda m: re.sub(r'[^\n]', ' ', m.group(0)), text, flags=re.S)
     return [f'{name}:{code.count(chr(10), 0, m.start()) + 1}: a text field without {NO_LEARNING_LAYOUT}'
-            for m in re.finditer(r'<(?:\w+\.)*\w*(?:EditText|AutoCompleteTextView)\b[^>]*>', code)
-            if NO_LEARNING_LAYOUT not in m.group(0)]
+            for m in re.finditer(r'<(?:\w+\.)*\w*(EditText|AutoCompleteTextView|SearchView)\b[^>]*>', code)
+            if NO_LEARNING_LAYOUT not in m.group(0) or m.group(1) == 'SearchView']
 
 
 def source_faults(root):

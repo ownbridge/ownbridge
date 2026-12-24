@@ -15,6 +15,7 @@ import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.Toast;
 
+import java.lang.ref.WeakReference;
 import java.security.SecureRandom;
 import java.util.Arrays;
 import java.util.concurrent.ExecutorService;
@@ -31,6 +32,9 @@ public final class StorageActivity extends LookedActivity {
     // One for the app, and never shut down. What the owner decided is finished also if the page is
     // closed or turned meanwhile, and nothing is handed to a thread that is gone.
     private static final ExecutorService BACKGROUND = Executors.newSingleThreadExecutor();
+
+    /** The page the owner sees now. It may be a newer one than the page that asked, if it was turned. */
+    private static WeakReference<StorageActivity> showing = new WeakReference<>(null);
 
     private final Handler main = new Handler(Looper.getMainLooper());
 
@@ -75,6 +79,7 @@ public final class StorageActivity extends LookedActivity {
     @Override
     protected void onResume() {
         super.onResume();
+        showing = new WeakReference<>(this);
         refresh();
     }
 
@@ -231,13 +236,23 @@ public final class StorageActivity extends LookedActivity {
             try {
                 GuardedRecords guarded = working.guarded();
                 boolean done = use ? guarded.accept(shown) : guarded.startAgain(shown);
-                if (!done) {
-                    tell(getString(R.string.guarded_changed));
-                }
+                showOutcome(done ? null : getString(R.string.guarded_changed));
             } catch (StoreException failed) {
-                tell(getString(R.string.storage_check_failed, failed.getMessage()));
+                showOutcome(getString(R.string.storage_check_failed, failed.getMessage()));
             }
-            refresh();
+        });
+    }
+
+    /** Says what came of the owner's decision, if there is something to say, on the page now showing. */
+    private void showOutcome(String words) {
+        main.post(() -> {
+            StorageActivity page = showing.get();
+            if (page != null && !page.isDestroyed()) {
+                if (words != null) {
+                    page.tell(words);
+                }
+                page.refresh();
+            }
         });
     }
 
