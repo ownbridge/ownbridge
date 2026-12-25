@@ -239,7 +239,10 @@ final class ShadowLog {
         }
     }
 
-    /** Only in the newest page. A notification never fills a whole one, so its lines are nowhere else. */
+    /**
+     * Only in the newest page. If the lines of one notification filled a page and the phone then became full,
+     * those in the page before it keep a mark that is not right.
+     */
     private void takeTheMarkOff(List<LogEntry> entries) {
         Set<Long> marks = new HashSet<>();
         entries.forEach(each -> marks.add(each.mark));

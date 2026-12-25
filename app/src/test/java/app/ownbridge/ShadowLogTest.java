@@ -544,6 +544,20 @@ public class ShadowLogTest {
     }
 
     @Test
+    public void ifAPageNoLongerOpensNothingCountsAsKeptForSure() throws Exception {
+        log.addAll(group(0, 1), 0, NOW + 9);
+        for (int i = 0; i < ShadowLog.LINES_A_PAGE; i++) {
+            log.add(entry("app" + i, "line", NOW));
+        }
+        log.save();
+        assertEquals(1, marked());
+        memory.all.put("log.page.0", new byte[] {1});
+        assertEquals("it is gone", 0, marked());
+        log.addAll(group(0, 2), 0, NOW + 9);
+        assertEquals(0, marked());
+    }
+
+    @Test
     public void aLineWhosePageMadeRoomNoLongerCountsAsKept() throws Exception {
         log.addAll(group(0, 1), 0, NOW + 9);
         for (int i = 0; i < ShadowLog.LINES_A_PAGE * ShadowLog.PAGES; i++) {

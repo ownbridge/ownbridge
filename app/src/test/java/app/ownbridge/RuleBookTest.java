@@ -339,6 +339,23 @@ public class RuleBookTest {
     }
 
     @Test
+    public void anOldListThatWasReadBeforeIsNotWiped() throws Exception {
+        store.all.put(RuleBook.OLD_LIST, oldList("work", Long.MAX_VALUE));
+        store.stopAfter = 0; // So it stays in the old list.
+        RuleBook book = store.open(false);
+        assertTrue(book.rules().leavesOut("work"));
+        store.stopAfter = -1;
+        store.badOldList = 100;
+        try {
+            book.startAgain();
+            fail("it is there, and cannot be read now");
+        } catch (StoreException right) {
+            store.badOldList = 0;
+            assertTrue(store.open(false).rules().leavesOut("work"));
+        }
+    }
+
+    @Test
     public void aMoveThatDidNotFitIsFinishedLater() throws Exception {
         store.all.put(RuleBook.OLD_LIST, oldList("work", Long.MAX_VALUE));
         store.stopAfter = 0;

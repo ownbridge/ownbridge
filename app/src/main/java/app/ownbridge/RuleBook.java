@@ -53,6 +53,8 @@ final class RuleBook {
     private boolean kept;
     /** The old list is there and could not be read. That can be damage, or one bad moment. */
     private boolean oldListUnread;
+    /** The old list was read well before, so if it cannot be read now it is not damaged. */
+    private boolean oldListWasGood;
     /** They still have to be moved out of the old list. */
     private boolean toBeMoved;
 
@@ -139,6 +141,9 @@ final class RuleBook {
             throw new StoreException(NOT_TRUSTED_WORDS);
         }
         if (state == State.LOST) {
+            if (oldListUnread && oldListWasGood) {
+                throw new StoreException("The Guardian's rules cannot be read right now. Try again");
+            }
             save(GuardianRules.NONE);
         }
     }
@@ -183,6 +188,7 @@ final class RuleBook {
         if (saved != null) {
             try {
                 know(GuardianRules.read(saved), true);
+                oldListWasGood = false; // It is of no use any more.
                 removeOldList();
             } catch (IOException fromANewerOne) {
                 state = State.LOST;
@@ -207,6 +213,7 @@ final class RuleBook {
             if (old != null) {
                 know(GuardianRules.fromOldList(old), true);
                 toBeMoved = true;
+                oldListWasGood = true;
             } else if (storeIsNew) {
                 know(GuardianRules.NONE, false);
             } else {
