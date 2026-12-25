@@ -9,9 +9,11 @@ import java.io.DataOutputStream;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.function.Predicate;
@@ -184,6 +186,21 @@ final class ShadowLog {
         }
     }
 
+    /** These lines are no longer in the log. */
+    private void noLongerKept(List<LogEntry> gone) {
+        for (LogEntry each : gone) {
+            known.replace(each.mark, false);
+            if (!each.hasTime()) {
+                known.replace(each.markWithoutTime, false);
+            }
+        }
+    }
+
+    /** Nobody can tell which lines went, so none counts as kept. */
+    private void nothingIsKeptForSure() {
+        known.replaceAll((mark, kept) -> false);
+    }
+
     /** Whether the log kept this message when it saw it before. Null if it did not see it. */
     private Boolean keptBefore(LogEntry entry) {
         Boolean kept = known.get(entry.mark);
@@ -209,12 +226,25 @@ final class ShadowLog {
         all &= entries.isEmpty()
                 || today.getOrDefault(dayOf(entries.get(0)), 0) + fresh <= MOST_A_DAY;
         for (LogEntry each : entries) {
-            if (mayLog(each, erasedAt, now)) {
-                add(all ? each : each.with(LogEntry.Hiding.NO));
-            } else {
+            if (!mayLog(each, erasedAt, now)) {
                 skip(each);
+                continue;
+            }
+            try {
+                add(all ? each : each.with(LogEntry.Hiding.NO));
+            } catch (StoreException lost) {
+                takeTheMarkOff(entries); // Those before it are in the log, and this one is not.
+                throw lost;
             }
         }
+    }
+
+    /** Only in the newest page. A notification never fills a whole one, so its lines are nowhere else. */
+    private void takeTheMarkOff(List<LogEntry> entries) {
+        Set<Long> marks = new HashSet<>();
+        entries.forEach(each -> marks.add(each.mark));
+        lines.replaceAll(each -> marks.contains(each.mark) ? each.with(LogEntry.Hiding.NO) : each);
+        unsaved |= newest != null;
     }
 
     /**
@@ -298,6 +328,11 @@ final class ShadowLog {
             Page oldest = pages.firstEntry().getValue();
             place = oldest.place;
             over = plus(oldest.over, oldest.lines);
+            try {
+                noLongerKept(linesOf(oldest));
+            } catch (StoreException broken) {
+                nothingIsKeptForSure();
+            }
             records.remove(PAGE + place);
             pages.remove(oldest.number);
         }
@@ -349,11 +384,13 @@ final class ShadowLog {
         use(new ArrayList<>());
         unsaved = false;
         today.clear();
+        nothingIsKeptForSure();
     }
 
     /** Keeps only some lines of a page. None of them is from later than {@code latest} afterwards. */
     private void change(Page page, Predicate<LogEntry> stays, long latest) throws StoreException {
         List<LogEntry> kept = new ArrayList<>();
+        List<LogEntry> gone = new ArrayList<>();
         List<LogEntry> before;
         try {
             before = linesOf(page);
@@ -364,11 +401,14 @@ final class ShadowLog {
         for (LogEntry each : before) {
             if (stays.test(each)) {
                 kept.add(each.at > latest ? each.loggedAt(latest) : each);
+            } else {
+                gone.add(each);
             }
         }
         if (kept.equals(before)) {
             return;
         }
+        noLongerKept(gone);
         if (kept.isEmpty() && page != newest) {
             records.remove(PAGE + page.place);
             pages.remove(page.number);
@@ -405,6 +445,7 @@ final class ShadowLog {
     private void doesNotOpen(Page page) {
         pages.remove(page.number);
         damaged.add(page.place);
+        nothingIsKeptForSure();
     }
 
     /** How many were not kept, because there were too many. */

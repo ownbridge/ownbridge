@@ -36,6 +36,8 @@ public class RuleBookTest {
         boolean stopHavingDoneIt;
         /** So many reads fail from now on, as when a file cannot be read for a moment. */
         int badReads;
+        /** The same, for the old list only. */
+        int badOldList;
 
         private void change(Runnable change) throws StoreException {
             boolean stop = stopAfter == 0;
@@ -59,6 +61,10 @@ public class RuleBookTest {
         public byte[] get(String name) throws StoreException {
             if (badReads > 0) {
                 badReads--;
+                throw new StoreException("cannot read");
+            }
+            if (badOldList > 0 && name.equals(RuleBook.OLD_LIST)) {
+                badOldList--;
                 throw new StoreException("cannot read");
             }
             byte[] value = all.get(name);
@@ -300,6 +306,36 @@ public class RuleBookTest {
         book.lookAgainUnlessKnown();
         book.lookIfNeeded();
         assertTrue(book.rules().leavesOut("work"));
+    }
+
+    /** The second bad moment is during the tap itself. */
+    @Test
+    public void aFailedReadDuringStartingAgainWipesNothing() throws Exception {
+        RuleBook book = store.open(true);
+        book.change(some());
+        byte[] good = store.all.get(GUARDED);
+        store.badReads = 1; // It is one bad moment, and the next read is fine again.
+        try {
+            book.startAgain();
+            fail("nobody can tell");
+        } catch (StoreException right) {
+            assertArrayEquals(good, store.all.get(GUARDED));
+        }
+        assertTrue(store.open(false).rules().leavesOut("work"));
+    }
+
+    @Test
+    public void anOldListThatCannotBeReadGetsMoreThanOneTry() throws Exception {
+        for (int bad = 1; bad <= RuleBook.TRIES_BEFORE_WIPING; bad++) {
+            Store each = new Store();
+            each.all.put(RuleBook.OLD_LIST, oldList("work", Long.MAX_VALUE));
+            each.badOldList = 1;
+            RuleBook book = each.open(false);
+            assertEquals(RuleBook.State.LOST, book.state());
+            each.badOldList = bad;
+            book.startAgain();
+            assertEquals("" + bad, bad < RuleBook.TRIES_BEFORE_WIPING, book.rules().leavesOut("work"));
+        }
     }
 
     @Test

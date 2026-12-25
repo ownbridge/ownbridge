@@ -11,7 +11,7 @@ The layout follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
 
 - The Guardian has rules, on a page of their own. You say in which apps it may hide something, and you can give a chat another level than usual, such as Buzz for a group you must not miss. **It still hides nothing.** For now the log says "would be hidden", so you can see what your rules would do.
 - A chat is known by the mark that Android has for it, not by its name, because anyone can choose a name.
-- Changing a rule asks for your fingerprint, face or screen lock, once for each visit to the page. So does logging an app again that you had left out, and starting lost rules again.
+- Changing a rule asks for your fingerprint, face or screen lock, once for each visit to the page. Logging an app again that you had left out asks each time, and so does starting lost rules again.
 
 ### Changed
 

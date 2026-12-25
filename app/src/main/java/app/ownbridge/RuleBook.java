@@ -28,6 +28,11 @@ final class RuleBook {
     /** The record that the list of apps to leave out had up to 0.3.96. */
     static final String OLD_LIST = "log.choices";
 
+    static final int TRIES_BEFORE_WIPING = 3;
+    private static final long PAUSE_MS = 200;
+    private static final String NOT_TRUSTED_WORDS =
+            "The Guardian's rules cannot be trusted. Open Settings, Storage to look at them";
+
     enum State {
         KNOWN,
         /** There were rules, and they are gone or cannot be read. The owner has to start them again. */
@@ -46,6 +51,8 @@ final class RuleBook {
     private GuardianRules rules;
     /** False if there are no rules in the store yet, not even empty ones. */
     private boolean kept;
+    /** The old list is there and could not be read. That can be damage, or one bad moment. */
+    private boolean oldListUnread;
     /** They still have to be moved out of the old list. */
     private boolean toBeMoved;
 
@@ -106,19 +113,42 @@ final class RuleBook {
     void change(GuardianRules next) throws StoreException {
         lookIfNeeded();
         if (state != State.KNOWN) {
-            throw new StoreException(state == State.NOT_TRUSTED
-                    ? "The Guardian's rules may be an old copy. Open Settings, Storage to look at them"
+            throw new StoreException(state == State.NOT_TRUSTED ? NOT_TRUSTED_WORDS
                     : "The Guardian's rules cannot be read");
         }
         save(next);
     }
 
-    /** The owner starts again without any rules. Does nothing if the rules are known after all. */
+    /**
+     * The owner starts again without any rules. Does nothing if the rules are known after all. This cannot be
+     * undone, so what was found before does not count, and a file that cannot be read gets more than one try.
+     */
     void startAgain() throws StoreException {
-        lookAgain(); // What was found before may have been one bad moment, and this cannot be undone.
-        lookIfNeeded();
-        if (state != State.KNOWN) {
-            save(GuardianRules.NONE); // Refused by the guarded settings if those are not trusted.
+        for (int tries = 0; tries < TRIES_BEFORE_WIPING; tries++) {
+            if (tries > 0) {
+                pause();
+            }
+            lookAgain();
+            lookIfNeeded();
+            if (!oldListUnread) {
+                break;
+            }
+        }
+        if (state == State.NOT_TRUSTED) {
+            // Not left to the guarded settings: by now they may be read again, and then good rules would go.
+            throw new StoreException(NOT_TRUSTED_WORDS);
+        }
+        if (state == State.LOST) {
+            save(GuardianRules.NONE);
+        }
+    }
+
+    private static void pause() throws StoreException {
+        try {
+            Thread.sleep(PAUSE_MS);
+        } catch (InterruptedException stopped) {
+            Thread.currentThread().interrupt();
+            throw new StoreException("Starting again was interrupted", stopped);
         }
     }
 
@@ -141,6 +171,7 @@ final class RuleBook {
     /** Only looks, and changes nothing but a mark for rules that are lost. */
     private void look() throws StoreException {
         lookAgain();
+        oldListUnread = false;
         toBeMoved = false;
         kept = false;
         GuardedRecords.Standing standing = guarded.standing();
@@ -164,8 +195,15 @@ final class RuleBook {
     }
 
     private void lookAtOldList() {
+        byte[] old;
         try {
-            byte[] old = records.get(OLD_LIST);
+            old = records.get(OLD_LIST);
+        } catch (StoreException unread) {
+            oldListUnread = true;
+            state = State.LOST;
+            return;
+        }
+        try {
             if (old != null) {
                 know(GuardianRules.fromOldList(old), true);
                 toBeMoved = true;

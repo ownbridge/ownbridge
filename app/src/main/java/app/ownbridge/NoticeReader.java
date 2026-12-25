@@ -99,6 +99,8 @@ final class NoticeReader {
             CharSequence[] lines = extras.getCharSequenceArray(Notification.EXTRA_TEXT_LINES);
             notice.text = lines == null || lines.length == 0 ? "" : cut(lines[0], LONGEST);
         }
+        notice.mustStay |= isLonger(extras.getCharSequence(Notification.EXTRA_TITLE), LONGEST_NAME)
+                || isLonger(extras.getCharSequence(Notification.EXTRA_TEXT), LONGEST);
         readBehind(notice, extras);
         notice.chat = cut(extras.getCharSequence(Notification.EXTRA_CONVERSATION_TITLE), LONGEST_NAME);
         notice.group = extras.getBoolean(Notification.EXTRA_IS_GROUP_CONVERSATION);
@@ -114,14 +116,14 @@ final class NoticeReader {
         for (String name : new String[] {Notification.EXTRA_BIG_TEXT, Notification.EXTRA_TITLE_BIG,
                 Notification.EXTRA_SUB_TEXT, Notification.EXTRA_SUMMARY_TEXT}) {
             CharSequence words = extras.getCharSequence(name);
-            notice.mustStay |= words != null && words.length() > LONGEST;
+            notice.mustStay |= isLonger(words, LONGEST);
             behind.append(cut(words, LONGEST)).append('\n');
         }
         CharSequence[] lines = extras.getCharSequenceArray(Notification.EXTRA_TEXT_LINES);
         if (lines != null) {
             notice.mustStay |= lines.length > MOST_MESSAGES;
             for (int i = 0; i < Math.min(lines.length, MOST_MESSAGES); i++) {
-                notice.mustStay |= lines[i] != null && lines[i].length() > LONGEST_NAME;
+                notice.mustStay |= isLonger(lines[i], LONGEST_NAME);
                 behind.append(cut(lines[i], LONGEST_NAME)).append('\n');
             }
         }
@@ -147,7 +149,7 @@ final class NoticeReader {
                     cut(each.getText(), LONGEST), each.getTimestamp(), isOwner(sender, owner));
             signs += message.sender.length() + message.text.length();
             notice.messages.add(0, message);
-            notice.mustStay |= each.getText() != null && each.getText().length() > LONGEST;
+            notice.mustStay |= isLonger(each.getText(), LONGEST);
         }
         notice.mustStay |= notice.messages.size() < packed.length;
     }
@@ -163,6 +165,10 @@ final class NoticeReader {
 
     private static String text(Bundle extras, String name) {
         return cut(extras.getCharSequence(name), LONGEST);
+    }
+
+    private static boolean isLonger(CharSequence words, int most) {
+        return words != null && words.length() > most;
     }
 
     private static String cut(CharSequence words, int longest) {

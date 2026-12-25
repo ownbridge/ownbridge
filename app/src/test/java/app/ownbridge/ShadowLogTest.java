@@ -509,6 +509,90 @@ public class ShadowLogTest {
         assertEquals(4, log.newestFirst(NOW).size());
     }
 
+    /** Without a true time a message is known by its words only, also when its line is gone again. */
+    private static LogEntry noTime(String line, long at) {
+        return new LogEntry("chat", "Dads", "Bob", line, "msg", LogEntry.Level.DIGEST,
+                LogEntry.Withheld.NOTHING, false, false, at, at, LogEntry.markOf(line, "" + at),
+                LogEntry.markOf(line)).inChat(5, true).with(LogEntry.Hiding.WOULD_BE);
+    }
+
+    private long markedAfter(LogEntry... lines) throws StoreException {
+        long before = marked();
+        log.addAll(Arrays.asList(lines), 0, NOW + 9);
+        return marked() - before;
+    }
+
+    @Test
+    public void aLineThatIsGoneNoLongerCountsAsKept() throws Exception {
+        assertEquals(1, markedAfter(noTime("one", NOW)));
+        assertEquals("it is there", 1, markedAfter(noTime("one", NOW + 1), noTime("two", NOW + 1)));
+        log.save();
+        restart();
+        assertEquals("also after a restart", 1, markedAfter(noTime("two", NOW + 2), noTime("three", NOW + 2)));
+        log.erase();
+        assertEquals("erased", 0, markedAfter(noTime("one", NOW + 3), noTime("four", NOW + 3)));
+        log.eraseApp("chat");
+        assertEquals("its app erased", 0, markedAfter(noTime("four", NOW + 4), noTime("five", NOW + 4)));
+        log.tidy(NOW + 7 * DAY + 5);
+        assertEquals("too old", 0, markedAfter(noTime("five", NOW + 5), noTime("six", NOW + 5)));
+
+        ShadowLog next = open(new Memory(), false);
+        next.rememberMarks(log.marks());
+        log = next;
+        assertEquals("in the store before this one", 0,
+                markedAfter(noTime("six", NOW + 6), noTime("seven", NOW + 6)));
+    }
+
+    @Test
+    public void aLineWhosePageMadeRoomNoLongerCountsAsKept() throws Exception {
+        log.addAll(group(0, 1), 0, NOW + 9);
+        for (int i = 0; i < ShadowLog.LINES_A_PAGE * ShadowLog.PAGES; i++) {
+            log.add(entry("app" + i % 100, "line " + i, NOW));
+            if (i % 5000 == 0) {
+                log.addAll(group(0, 1), 0, NOW + 9); // Still showing, so it is not forgotten.
+            }
+        }
+        long before = marked();
+        log.addAll(group(0, 2), 0, NOW + 9);
+        assertEquals(before, marked());
+    }
+
+    @Test
+    public void ifOneOfThemIsLostOnAFullPhoneTheOthersAreNotMarked() throws Exception {
+        for (int i = 0; i < ShadowLog.LINES_A_PAGE - 1; i++) {
+            log.add(entry("app" + i, "line", NOW));
+        }
+        memory.full = true;
+        try {
+            log.addAll(group(0, 2), 0, NOW + 9);
+            fail("the second does not fit");
+        } catch (StoreException right) {
+            assertEquals(0, marked());
+        }
+        memory.full = false;
+        log.save();
+        restart();
+        assertEquals(ShadowLog.LINES_A_PAGE, log.newestFirst(NOW).size());
+        assertEquals(0, marked());
+    }
+
+    @Test
+    public void messagesThatAreThereAlreadyDoNotCountForTheDay() throws Exception {
+        for (int i = 0; i < ShadowLog.MOST_A_DAY - 4; i++) {
+            log.add(entry("chat", "before " + i, NOW));
+        }
+        log.addAll(group(0, 3), 0, NOW + 9);
+        assertEquals(3, marked());
+        log.addAll(group(0, 4), 0, NOW + 9);
+        assertEquals("just fits", 4, marked());
+        log.addAll(group(3, 5), 0, NOW + 9); // One too many for today.
+        log.addAll(group(4, 5), 0, NOW + 9);
+        assertEquals(4, marked());
+        LogEntry tomorrow = entry("chat", "next day", NOW + DAY).inChat(5, true).with(LogEntry.Hiding.WOULD_BE);
+        log.addAll(Arrays.asList(group(4, 5).get(0).loggedAt(NOW + DAY), tomorrow), 0, NOW + DAY);
+        assertEquals("that one was never kept", 4, marked());
+    }
+
     @Test
     public void nothingIsMarkedIfTheDayIsFull() throws Exception {
         for (int i = 0; i < ShadowLog.MOST_A_DAY - 1; i++) {

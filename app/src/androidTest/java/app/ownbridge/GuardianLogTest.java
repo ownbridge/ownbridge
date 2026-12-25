@@ -475,7 +475,7 @@ public class GuardianLogTest {
         Person bob = new Person.Builder().setName("Bob").build();
         Notification.MessagingStyle many = new Notification.MessagingStyle(
                 new Person.Builder().setName("Me").build());
-        for (int i = 0; i < 20; i++) {
+        for (int i = 0; i < 25; i++) { // Android cuts each to about a thousand signs, so it takes many.
             many.addMessage(wide, i, bob);
         }
         assertTrue("cut short", read(builder().setStyle(many).build()).mustStay);
