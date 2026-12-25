@@ -67,6 +67,16 @@
     <string name="working_store_ready">Ready. Key kept in %1$s. Records: %2$d. Tap to test it.</string>
     <string name="working_store_unreadable">Records that will not open: %1$d.</string>
     <string name="working_store_failed">Cannot open: %1$s</string>
+    <string name="working_store_gone">Android has lost its key, so it cannot be opened again. This can happen with an update of the phone. The Guardian keeps no log until you start it again, below.</string>
+    <string name="working_store_not_sure">This may pass. Tap to try again. If that does not help, restart the phone.</string>
+    <string name="store_again">Start the working store again</string>
+    <string name="store_again_summary">Erases what cannot be opened and makes a new, empty one. The private store stays as it is.</string>
+    <string name="store_again_title">Start the working store again?</string>
+    <string name="store_again_message">Its key is gone, so nobody can read what was in it. You lose the Guardian\'s log and the list of apps you left out of it.\n\nAfter this the Guardian logs again, but without any words. Open its log to say which apps it may log.</string>
+    <string name="store_again_not_sure_message">Restart the phone first. OwnBridge cannot tell whether the key is really gone, and the store may still open later.\n\nIf you go on, you lose the Guardian\'s log and the list of apps you left out of it, for good. After this the Guardian logs again, but without any words. Open its log to say which apps it may log.</string>
+    <string name="store_again_button">Start again</string>
+    <string name="store_again_done">Started again. Now open the Guardian\'s log and choose which apps it may log.</string>
+    <string name="store_again_not_needed">It opens again, so nothing was erased</string>
     <string name="private_store">Private store</string>
     <string name="private_needs_lock">Needs a screen lock first. Tap to open the phone\'s security settings.</string>
     <string name="private_turn_on">Turn on the private store</string>
@@ -103,7 +113,7 @@
     <string name="storage_erase">Erase all locked storage</string>
     <string name="storage_erase_summary">Erases both stores and their keys for good, with the Guardian\'s log and the apps you left out of it. Nothing can bring them back.</string>
     <string name="storage_erase_title">Erase all locked storage?</string>
-    <string name="storage_erase_message">Both stores and their keys are erased for good, with the Guardian\'s log and the apps you left out of it. Nothing can bring them back.</string>
+    <string name="storage_erase_message">Both stores and their keys are erased for good, with the Guardian\'s log and the list of apps you left out of it. Those apps are logged again from then on. Nothing can bring them back.</string>
     <string name="storage_erase_button">Erase</string>
     <string name="storage_erased">Locked storage erased</string>
     <string name="icon_labels">Icon names in the app lists</string>
@@ -304,6 +314,10 @@
     <string name="waking">Waking up</string>
     <string name="awake">Awake</string>
     <string name="asleep">Asleep</string>
+    <string name="needs_you">Needs you</string>
+    <string name="store_trouble">Its storage does not open</string>
+    <string name="store_trouble_summary">It keeps no log until that is settled. Your messages come in as always. Tap to look.</string>
+    <string name="store_trouble_warning">The Guardian cannot open its storage. Your messages come in as always. Tap to look.</string>
     <string name="guardian_asleep_warning">The Guardian is asleep and does not see new messages. Tap to look.</string>
     <!-- The Guardian's page. -->
     <string name="guardian_page">Set up and status</string>

@@ -23,7 +23,8 @@ import java.util.concurrent.Executors;
 
 /**
  * The Storage page, opened from settings: what state the two locked stores are in, a test of each
- * that writes a record, reads it back and removes it, and a way to erase both and start again.
+ * that writes a record, reads it back and removes it, and a way to erase both and start again. If only the
+ * working store does not open, that one can be started again by itself.
  *
  * The Guardian's log is in the working store. Nothing is kept in the private store yet. This page is
  * how the owner can see that both work, before email relies on them.
@@ -46,6 +47,7 @@ public final class StorageActivity extends LookedActivity {
     /** What the page shows, worked out away from the main thread. */
     private static final class Snapshot {
         String workingSummary;
+        StoreTrouble trouble = StoreTrouble.NONE;
         /** Null if the working store does not open. */
         GuardedRecords.Standing guarded;
         PrivateStore.State privateState;
@@ -106,7 +108,9 @@ public final class StorageActivity extends LookedActivity {
             } catch (StoreException broken) {
                 found.workingSummary = getString(R.string.working_store_failed,
                         broken.getMessage());
+                found.trouble = working.trouble();
             }
+            StoreWatch.look(this); // So that the home screen says the same.
             found.privateState = owner.state();
             found.privateRecords = 0;
             if (found.privateState == PrivateStore.State.OPEN) {
@@ -130,8 +134,11 @@ public final class StorageActivity extends LookedActivity {
         content.addView(rows.note(getString(R.string.storage_intro)));
 
         content.addView(rows.header(R.string.section_storage_working));
-        content.addView(rows.action(R.string.working_store, shown.workingSummary,
-                this::checkWorking));
+        content.addView(rows.action(R.string.working_store, workingWords(shown), this::checkWorking));
+        if (shown.trouble != StoreTrouble.NONE) {
+            content.addView(rows.action(R.string.store_again, getString(R.string.store_again_summary),
+                    () -> confirmStartAgain(shown.trouble)));
+        }
         if (shown.guarded != null) {
             content.addView(rows.action(R.string.guarded,
                     getString(guardedText(shown.guarded.state)), shown.guarded.trusted()
@@ -172,6 +179,18 @@ public final class StorageActivity extends LookedActivity {
         content.addView(rows.action(R.string.storage_erase,
                 getString(R.string.storage_erase_summary), this::confirmErase));
         rows.groupIntoCards(content);
+    }
+
+    private String workingWords(Snapshot shown) {
+        switch (shown.trouble) {
+            case GONE:
+                return getString(R.string.working_store_gone);
+            case NOT_SURE:
+                return shown.workingSummary + "\n" + getString(R.string.working_store_not_sure);
+            case NONE:
+            default:
+                return shown.workingSummary;
+        }
     }
 
     private static int guardedText(GuardedRecords.State state) {
@@ -256,6 +275,31 @@ public final class StorageActivity extends LookedActivity {
         });
     }
 
+    /** Only for a store that does not open. The private store is left as it is. */
+    private void confirmStartAgain(StoreTrouble trouble) {
+        CoveredTaps.guard(new AlertDialog.Builder(this)
+                .setTitle(R.string.store_again_title)
+                .setMessage(trouble == StoreTrouble.GONE
+                        ? R.string.store_again_message : R.string.store_again_not_sure_message)
+                .setNegativeButton(android.R.string.cancel, null)
+                .setPositiveButton(R.string.store_again_button, (dialog, which) ->
+                        OwnerCheck.ask(this, R.string.store_again_title,
+                                R.string.guarded_prompt_subtitle, this::startAgain, this::tell))
+                .show());
+    }
+
+    private void startAgain() {
+        BACKGROUND.execute(() -> {
+            try {
+                showOutcome(getString(GuardianLog.startStoreAgain(this)
+                        ? R.string.store_again_done : R.string.store_again_not_needed));
+            } catch (StoreException failed) {
+                showOutcome(getString(R.string.storage_check_failed, failed.getMessage()));
+            }
+            StoreWatch.look(this); // Also if this page is gone by now.
+        });
+    }
+
     private void checkWorking() {
         BACKGROUND.execute(() -> {
             try {
@@ -312,7 +356,9 @@ public final class StorageActivity extends LookedActivity {
                 .setTitle(R.string.storage_erase_title)
                 .setMessage(R.string.storage_erase_message)
                 .setNegativeButton(android.R.string.cancel, null)
-                .setPositiveButton(R.string.storage_erase_button, (dialog, which) -> erase())
+                .setPositiveButton(R.string.storage_erase_button, (dialog, which) ->
+                        OwnerCheck.ask(this, R.string.storage_erase_title,
+                                R.string.guarded_prompt_subtitle, this::erase, this::tell))
                 .show());
     }
 
@@ -321,11 +367,11 @@ public final class StorageActivity extends LookedActivity {
             try {
                 GuardianLog.whileStill(this, working::erase);
                 owner.erase();
-                tell(getString(R.string.storage_erased));
+                showOutcome(getString(R.string.storage_erased));
             } catch (StoreException failed) {
-                tell(getString(R.string.storage_check_failed, failed.getMessage()));
+                showOutcome(getString(R.string.storage_check_failed, failed.getMessage()));
             }
-            refresh();
+            StoreWatch.look(this); // Also if this page is gone by now.
         });
     }
 

@@ -9,6 +9,17 @@ The layout follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
 
 ### Added
 
+- If Android loses the key of the working store, which can happen with an update of the phone, OwnBridge now says so above your pinned apps and on the Guardian's page. On the Storage page you can start that store again by itself. What was in it is lost: the Guardian's log, and the list of apps you left out of it. The private store and your layout stay as they are.
+- After that, the Guardian keeps no words of your messages until you have said again which apps it may log.
+
+### Changed
+
+- "Erase all locked storage" asks for your fingerprint, face or screen lock first.
+
+## [0.3.88] - 2026-12-25
+
+### Added
+
 - Hold one of your own tabs and let go: a small menu offers to change its name and icon, or to remove it. The drawer of your own tab has an Edit button too.
 
 ### Changed

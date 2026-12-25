@@ -34,11 +34,16 @@ import javax.crypto.SecretKeyFactory;
  */
 final class LockedKeys {
     private static final String PROVIDER = "AndroidKeyStore";
+    /** A key that is there only for a moment, to see whether the key store works. */
+    private static final String PROBE = "ownbridge.probe";
 
     private LockedKeys() {
     }
 
-    /** The key under this name, or null if there is none. */
+    /**
+     * The key under this name, or null if there is none. Any other trouble is an exception, also if only
+     * the chip that holds this key does not answer.
+     */
     static SecretKey find(String alias) throws StoreException {
         try {
             KeyStore store = open();
@@ -48,12 +53,27 @@ final class LockedKeys {
         }
     }
 
+    /**
+     * Whether there is a key under this name. Android also says no here when it is in trouble. Where that
+     * matters, use {@link #find}.
+     */
     static boolean exists(String alias) throws StoreException {
         try {
             return open().containsAlias(alias);
         } catch (GeneralSecurityException | IOException | RuntimeException failed) {
             throw new StoreException("Cannot reach the key store", failed);
         }
+    }
+
+    /**
+     * Whether the key store works at this moment: it can make a key and find it again. This key is in the
+     * ordinary secure hardware, so it says nothing about StrongBox.
+     */
+    static boolean work() throws StoreException {
+        makeMarker(PROBE);
+        boolean found = exists(PROBE);
+        delete(PROBE);
+        return found;
     }
 
     static void delete(String alias) throws StoreException {

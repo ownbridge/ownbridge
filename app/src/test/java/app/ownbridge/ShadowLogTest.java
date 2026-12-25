@@ -444,6 +444,30 @@ public class ShadowLogTest {
     }
 
     @Test
+    public void aNewStoreAfterALostOneKeepsNoWordsUntilTheOwnerSettlesIt() throws Exception {
+        Memory made = new Memory();
+        assertFalse(new ShadowLog(made, true).choicesAreKnown());
+        assertFalse("also when the app starts again", new ShadowLog(made, false).choicesAreKnown());
+        new ShadowLog(made, true).startChoicesAgain();
+        assertTrue(new ShadowLog(made, true).choicesAreKnown());
+    }
+
+    @Test
+    public void aFullPhoneDoesNotMakeALostListLookKnown() throws Exception {
+        Memory made = new Memory();
+        made.full = true;
+        assertFalse(new ShadowLog(made, true).choicesAreKnown());
+        made.full = false;
+        assertFalse(new ShadowLog(made, true).choicesAreKnown());
+    }
+
+    @Test
+    public void aListThatIsStillThereCountsAlsoIfItWasThoughtLost() throws Exception {
+        log.leaveOut("work", true, NOW);
+        assertEquals(Collections.singletonList("work"), new ShadowLog(memory, true).leftOutApps());
+    }
+
+    @Test
     public void erasingAnAppBeforeTheFirstSaveStillWritesTheChoicesFirst() throws Exception {
         log.add(entry("a", "one", NOW));
         log.add(entry("b", "two", NOW));

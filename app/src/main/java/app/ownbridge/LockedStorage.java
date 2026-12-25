@@ -25,6 +25,11 @@ final class LockedStorage {
         return working;
     }
 
+    /** For tests: what the app starting again does to the working store. The files and keys stay. */
+    static synchronized void restart() {
+        working = null;
+    }
+
     static synchronized PrivateStore owner(Context context) {
         if (owner == null) {
             owner = new PrivateStore(context.getApplicationContext(), PrivateStore.LEVEL);
