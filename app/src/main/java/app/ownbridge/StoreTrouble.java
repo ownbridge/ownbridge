@@ -22,15 +22,15 @@ enum StoreTrouble {
         /** Whether it really works now: it can make a key and find it again. */
         boolean work() throws StoreException;
 
-        /** Whether it has the store's key. Also says no when it is in trouble. */
+        /** Whether it has the store's key. Must fail, and not say no, if it cannot tell. */
         boolean haveOurs() throws StoreException;
     }
 
     /** For a store that did not open. */
     static StoreTrouble of(Keys keys) {
         try {
-            // Android says "no such key" for other faults too. So its no counts only while it is seen to
-            // work, before and after.
+            // Owners erase their store on this answer. So a no counts only while the key store is also seen
+            // to work, before and after.
             boolean gone = keys.work() && !keys.haveOurs() && keys.work();
             return gone ? GONE : NOT_SURE;
         } catch (StoreException noAnswer) {

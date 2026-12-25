@@ -224,6 +224,8 @@ lost_key() {
   adb shell cmd notification post -t "A title" lost "Some words" >/dev/null; sleep 6
   key=$(adb shell "run-as $APP base64 -w0 $made/data.key" | tr -d '\r')
   [ -n "$key" ] || return 1
+  # Without access first, or a listener that wakes too early makes a new key.
+  adb shell cmd notification disallow_listener "$listener"
   adb shell pm clear "$APP" >/dev/null; adb shell cmd package set-home-activity "$APP/.HomeActivity"
   adb shell "run-as $APP sh -c 'mkdir -p $made && echo $key | base64 -d > $made/data.key'"
   adb shell cmd notification allow_listener "$listener"

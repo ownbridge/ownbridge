@@ -7,6 +7,7 @@ import android.os.SystemClock;
 
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * Looks whether the working store still opens, and remembers the answer for the home screen. Android can
@@ -16,10 +17,14 @@ import java.util.concurrent.Executors;
 final class StoreWatch {
     /** A phone that has only just started can be busy for a moment. That is no reason for a warning. */
     private static final long LOOK_TWICE_AFTER_MS = 2_000;
+    private static final long LOOK_AGAIN_AFTER_MS = 30_000;
     // The key store can hang, and must never hold up the home screen.
     private static final ExecutorService LOOKING = Executors.newSingleThreadExecutor();
 
     private static volatile StoreTrouble last = StoreTrouble.NONE;
+    /** Looks asked for and not finished, and when the last one was asked for. */
+    private static final AtomicInteger WAITING = new AtomicInteger();
+    private static volatile long asked;
 
     private StoreWatch() {
     }
@@ -29,16 +34,30 @@ final class StoreWatch {
         return last;
     }
 
+    /** For the home screen, while the owner can see it: trouble that may pass is looked at now and then. */
+    static void follow(Context context) {
+        if (last == StoreTrouble.NOT_SURE && WAITING.get() == 0
+                && SystemClock.elapsedRealtime() - asked >= LOOK_AGAIN_AFTER_MS) {
+            look(context);
+        }
+    }
+
     /** Looks again, on a thread of its own. Makes no store if there is none. */
     static void look(Context context) {
         Context app = context.getApplicationContext();
+        asked = SystemClock.elapsedRealtime();
+        WAITING.incrementAndGet();
         LOOKING.execute(() -> {
-            StoreTrouble found = LockedStorage.working(app).trouble();
-            if (found == StoreTrouble.NOT_SURE && last == StoreTrouble.NONE) {
-                SystemClock.sleep(LOOK_TWICE_AFTER_MS);
-                found = LockedStorage.working(app).trouble();
+            try {
+                StoreTrouble found = LockedStorage.working(app).trouble();
+                if (found == StoreTrouble.NOT_SURE && last == StoreTrouble.NONE) {
+                    SystemClock.sleep(LOOK_TWICE_AFTER_MS);
+                    found = LockedStorage.working(app).trouble();
+                }
+                last = found;
+            } finally {
+                WAITING.decrementAndGet();
             }
-            last = found;
         });
     }
 }

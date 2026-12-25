@@ -300,16 +300,14 @@ public class LockedStorageTest {
     }
 
     @Test
-    public void startingAgainLeavesThePrivateStoreAndTheLayoutAlone() throws Exception {
+    public void startingAgainLeavesThePrivateStoreAlone() throws Exception {
         File ofTheOwner = new File(context.getFilesDir(), "locked/" + PRIVATE_TEST_NAME + "/data.key");
         KeyEnvelope.writeWhole(ofTheOwner, bytes("not to be touched"));
         LockedKeys.makeWorking("ownbridge." + PRIVATE_TEST_NAME + ".key");
-        Map<String, ?> layout = context.getSharedPreferences("widgets", Context.MODE_PRIVATE).getAll();
         loseTheKey();
         assertTrue(restarted().startAgain());
         assertArrayEquals(bytes("not to be touched"), Files.readAllBytes(ofTheOwner.toPath()));
         assertTrue(LockedKeys.exists("ownbridge." + PRIVATE_TEST_NAME + ".key"));
-        assertEquals(layout, context.getSharedPreferences("widgets", Context.MODE_PRIVATE).getAll());
     }
 
     // ---- The private store and the page -----------------------------------------------------

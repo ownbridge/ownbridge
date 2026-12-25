@@ -91,7 +91,7 @@ final class WorkingStore {
 
                 @Override
                 public boolean haveOurs() throws StoreException {
-                    return LockedKeys.exists(alias);
+                    return LockedKeys.find(alias) != null; // Not exists(), see there.
                 }
             });
         }

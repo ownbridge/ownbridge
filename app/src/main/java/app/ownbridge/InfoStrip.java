@@ -72,6 +72,7 @@ final class InfoStrip {
 
     /** Shows how the Guardian is, and looks again every second while the owner can see it. */
     private void followGuardian() {
+        StoreWatch.follow(home);
         GuardianState.Status now = Guardian.status(home);
         boolean storeTrouble = StoreWatch.last() != StoreTrouble.NONE;
         if (now != shown || storeTrouble != shownStoreTrouble) {

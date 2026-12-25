@@ -296,6 +296,7 @@ public final class StorageActivity extends LookedActivity {
             } catch (StoreException failed) {
                 showOutcome(getString(R.string.storage_check_failed, failed.getMessage()));
             }
+            StoreWatch.look(this); // Also if this page is gone by now.
         });
     }
 
@@ -370,6 +371,7 @@ public final class StorageActivity extends LookedActivity {
             } catch (StoreException failed) {
                 showOutcome(getString(R.string.storage_check_failed, failed.getMessage()));
             }
+            StoreWatch.look(this); // Also if this page is gone by now.
         });
     }
 
