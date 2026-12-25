@@ -22,6 +22,8 @@ final class StoreWatch {
     private static final ExecutorService LOOKING = Executors.newSingleThreadExecutor();
 
     private static volatile StoreTrouble last = StoreTrouble.NONE;
+    /** Whether anyone has looked yet. Until then, no trouble only means that nobody knows. */
+    private static volatile boolean looked;
     /** Looks asked for and not finished, and when the last one was asked for. */
     private static final AtomicInteger WAITING = new AtomicInteger();
     private static volatile long asked;
@@ -32,6 +34,11 @@ final class StoreWatch {
     /** What was found the last time. Quick, so the home screen can ask as often as it likes. */
     static StoreTrouble last() {
         return last;
+    }
+
+    /** Whether the store was looked at, and nothing was wrong. */
+    static boolean allWell() {
+        return looked && last == StoreTrouble.NONE;
     }
 
     /** For the home screen, while the owner can see it: trouble that may pass is looked at now and then. */
@@ -55,6 +62,7 @@ final class StoreWatch {
                     found = LockedStorage.working(app).trouble();
                 }
                 last = found;
+                looked = true;
             } finally {
                 WAITING.decrementAndGet();
             }

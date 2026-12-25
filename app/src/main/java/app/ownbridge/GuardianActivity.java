@@ -17,7 +17,8 @@ import android.widget.Toast;
 
 /**
  * The Guardian's page: what it does, whether it is awake, how to give it the access it needs, and how
- * to take that away again. Opened from its drawer and from settings.
+ * to take that away again. Opened from its drawer, from settings and from its place
+ * above the pinned apps.
  */
 public final class GuardianActivity extends LookedActivity {
     private static final long LOOK_AGAIN_MS = 1000;
@@ -56,6 +57,7 @@ public final class GuardianActivity extends LookedActivity {
     protected void onResume() {
         super.onResume();
         Guardian.check(this);
+        StoreWatch.look(this);
         follow();
     }
 
@@ -68,7 +70,8 @@ public final class GuardianActivity extends LookedActivity {
     /** Keeps the page right while it is on the screen. */
     private void follow() {
         GuardianState.Status status = Guardian.status(this);
-        String now = status + " " + Guardian.hasGivenUp() + " " + StoreWatch.last();
+        String now = status + " " + Guardian.hasGivenUp() + " " + StoreWatch.last()
+                + " " + StoreWatch.allWell();
         if (!now.equals(drawn)) {
             drawn = now;
             render(status);
@@ -102,6 +105,9 @@ public final class GuardianActivity extends LookedActivity {
         if (StoreWatch.last() != StoreTrouble.NONE) {
             content.addView(rows.action(R.string.store_trouble,
                     getString(R.string.store_trouble_summary),
+                    () -> startActivity(new Intent(this, StorageActivity.class))));
+        } else if (hasAccess && StoreWatch.allWell()) {
+            content.addView(rows.action(R.string.store_good, getString(R.string.store_good_summary),
                     () -> startActivity(new Intent(this, StorageActivity.class))));
         }
         if (hasAccess) {

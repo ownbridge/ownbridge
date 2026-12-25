@@ -224,7 +224,7 @@ public class OwnTabsTest {
     }
 
     @Test
-    public void theServicesSayTheyAreNotSetUpAboveThePinnedAppsOnly() {
+    public void theServicesSayHowTheyAreAboveThePinnedAppsOnly() {
         try (ActivityScenario<HomeActivity> home = ActivityScenario.launch(HomeActivity.class)) {
             ready(home);
             home.onActivity(activity -> activity.findViewById(R.id.app_button).performClick());
@@ -232,13 +232,14 @@ public class OwnTabsTest {
                     activity.findViewById(R.id.info_services).getHeight() > 0);
             home.onActivity(activity -> {
                 ViewGroup places = activity.findViewById(R.id.info_services);
-                String[] names = {"Guardian", "Assistant", "Librarian", "Spare"};
+                String[] names = {"Guardian", "Assistant", "Librarian", ""};
+                String[] says = {"Not set up", "Comes later", "Comes later", ""};
                 assertEquals(names.length, places.getChildCount());
                 for (int i = 0; i < names.length; i++) {
                     TextView name = places.getChildAt(i).findViewById(R.id.service_name);
                     TextView status = places.getChildAt(i).findViewById(R.id.service_status);
                     assertEquals(names[i], name.getText().toString());
-                    assertEquals("Not set up", status.getText().toString());
+                    assertEquals(says[i], status.getText().toString());
                     for (TextView each : new TextView[] {name, status}) {
                         assertEquals(each.getText() + " needs two lines", 1, each.getLineCount());
                         assertEquals(each.getText() + " is cut off", 0,

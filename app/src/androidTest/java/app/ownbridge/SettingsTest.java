@@ -8,8 +8,12 @@ import static org.junit.Assert.assertTrue;
 
 import android.content.Context;
 import android.os.SystemClock;
+import android.view.View;
+import android.view.ViewGroup;
 import android.widget.GridView;
 import android.widget.LinearLayout;
+import android.widget.PopupWindow;
+import android.widget.TextView;
 
 import androidx.test.core.app.ActivityScenario;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
@@ -36,6 +40,7 @@ public class SettingsTest {
         PinStore store = new PinStore(context);
         store.savePinned(KeyList.parse("", PinStore.PINNED_LIMIT));
         store.saveUsage(Usage.parse(""));
+        store.saveHidden(KeyList.parse("", Integer.MAX_VALUE));
     }
 
     @Test
@@ -53,6 +58,7 @@ public class SettingsTest {
     public void rowsAndColumnsSetHowManyAppsFit() {
         LookStore look = new LookStore(context);
         assertEquals("one row of six to begin with", 6, look.pinnedCapacity());
+        assertEquals("and one of most used", 6, look.mostUsedCapacity());
         look.setColumns(4);
         look.setPinnedRows(3);
         look.setMostUsedRows(2);
@@ -133,6 +139,149 @@ public class SettingsTest {
             assertEquals("one row of six", 6, places.get());
         }
         assertEquals("the two hidden pins are still kept", 8, store.pinned().keys().size());
+    }
+
+    /** The owner's pins are worth more than the setting: none may go. */
+    @Test
+    public void noRowsHideThePinsAndTheirHeadingAndLoseNothing() {
+        List<AppEntry> apps = new AppList(context).load();
+        Assume.assumeTrue("The virtual phone has too few apps", apps.size() >= 3);
+        PinStore store = new PinStore(context);
+        store.savePinned(KeyList.parse(
+                apps.get(0).key + "\n" + apps.get(1).key + "\ncom.gone/.App#0", PinStore.PINNED_LIMIT));
+        List<String> before = store.pinned().keys();
+        Usage usage = store.usage();
+        usage.opened(apps.get(2).key, System.currentTimeMillis()); // Or most used would be empty anyway.
+        store.saveUsage(usage);
+        LookStore look = new LookStore(context);
+        look.setPinnedRows(0);
+        look.setMostUsedRows(0);
+        try (ActivityScenario<HomeActivity> home = ActivityScenario.launch(HomeActivity.class)) {
+            home.onActivity(activity -> activity.findViewById(R.id.app_button).performClick());
+            Waits.until(home, "the services did not show", activity ->
+                    activity.findViewById(R.id.info_services).getHeight() > 0);
+            home.onActivity(activity -> {
+                for (int id : new int[] {R.id.grid, R.id.panel_title, R.id.no_pins}) {
+                    assertEquals(View.GONE, activity.findViewById(id).getVisibility());
+                }
+                assertTrue(activity.findViewById(R.id.search).isShown());
+                assertTrue(activity.findViewById(R.id.info_time).isShown());
+                activity.findViewById(R.id.app_button).performClick();
+            });
+            Waits.until(home, "all apps did not show", activity -> {
+                GridView all = activity.findViewById(R.id.grid);
+                return all.isShown() && all.getChildCount() > 2;
+            });
+            home.onActivity(activity -> { // The apps are read by now, so most used could show.
+                activity.findViewById(R.id.app_button).performClick();
+                activity.findViewById(R.id.app_button).performClick();
+                assertEquals(View.GONE, activity.findViewById(R.id.most_used_title).getVisibility());
+                assertEquals(View.GONE, activity.findViewById(R.id.grid).getVisibility());
+            });
+        }
+        assertEquals(before, store.pinned().keys());
+        look.setPinnedRows(1);
+        try (ActivityScenario<HomeActivity> home = ActivityScenario.launch(HomeActivity.class)) {
+            home.onActivity(activity -> activity.findViewById(R.id.app_button).performClick());
+            Waits.until(home, "the pins did not come back in their order", activity -> {
+                GridView pinned = activity.findViewById(R.id.grid);
+                AppEntry first = pinned.getCount() == 0 ? null : (AppEntry) pinned.getItemAtPosition(0);
+                AppEntry second = pinned.getCount() < 2 ? null : (AppEntry) pinned.getItemAtPosition(1);
+                return pinned.isShown() && first != null && first.key.equals(before.get(0))
+                        && second != null && second.key.equals(before.get(1));
+            });
+        }
+        assertEquals(before, store.pinned().keys());
+    }
+
+    /** Hide takes a pin away where the owner can see it. With no rows that would be a silent loss. */
+    @Test
+    public void withNoRowsTheMenuHasNoPinAndHidingAnAppKeepsItsPin() {
+        List<AppEntry> apps = new AppList(context).load();
+        AppEntry app = apps.get(0);
+        PinStore store = new PinStore(context);
+        LookStore look = new LookStore(context);
+        for (int rows : new int[] {0, 1}) {
+            store.savePinned(KeyList.parse(app.key, PinStore.PINNED_LIMIT));
+            look.setPinnedRows(rows);
+            try (ActivityScenario<HomeActivity> home = ActivityScenario.launch(HomeActivity.class)) {
+                Waits.until(home, "home is not drawn", activity ->
+                        activity.findViewById(R.id.app_button).getHeight() > 0);
+                home.onActivity(activity -> {
+                    PopupWindow menu = activity.appMenu().show(activity.findViewById(R.id.app_button), app);
+                    View lines = menu.getContentView();
+                    assertEquals("the line to unpin", rows > 0,
+                            saying(lines, activity.getString(R.string.unpin)) != null);
+                    press(saying(lines, activity.getString(R.string.hide)));
+                    menu.dismiss();
+                });
+            }
+            assertTrue("it is hidden", store.hidden().contains(app.key));
+            assertEquals("its pin with " + rows + " rows", rows == 0, store.pinned().contains(app.key));
+            store.saveHidden(KeyList.parse("", Integer.MAX_VALUE));
+        }
+    }
+
+    /** Both lists are in one view, so the place where one was left must not be where the other starts. */
+    @Test
+    public void withNoRowsTheFullListStillOpensAtItsTop() {
+        LookStore look = new LookStore(context);
+        look.setPinnedRows(0);
+        look.setDrawerMatchesDesktopColumns(false);
+        look.setDrawerColumns(3);
+        look.setDrawerMatchesDesktopIcons(false);
+        look.setDrawerIconPercent(IconSize.MAX_PERCENT);
+        try (ActivityScenario<HomeActivity> home = ActivityScenario.launch(HomeActivity.class)) {
+            openAll(home);
+            home.onActivity(activity -> {
+                GridView all = activity.findViewById(R.id.grid);
+                all.setSelection(all.getCount() - 1);
+            });
+            Waits.until(home, "the list is too short to scroll", activity ->
+                    ((GridView) activity.findViewById(R.id.grid)).getFirstVisiblePosition() > 0);
+            home.onActivity(activity -> activity.findViewById(R.id.app_button).performClick());
+            openAll(home);
+            home.onActivity(activity -> assertEquals(0,
+                    ((GridView) activity.findViewById(R.id.grid)).getFirstVisiblePosition()));
+        }
+    }
+
+    private static void openAll(ActivityScenario<HomeActivity> home) {
+        // One step at a time, as a person does, so that each step is drawn.
+        home.onActivity(activity -> activity.findViewById(R.id.app_button).performClick());
+        Waits.until(home, "the panel did not open", activity ->
+                activity.findViewById(R.id.info_services).getHeight() > 0);
+        SystemClock.sleep(300);
+        home.onActivity(activity -> activity.findViewById(R.id.app_button).performClick());
+        Waits.until(home, "all apps did not show", activity -> {
+            GridView all = activity.findViewById(R.id.grid);
+            return all.isShown() && all.getChildCount() > 2 && all.getChildAt(0).getHeight() > 0
+                    && !all.isLayoutRequested();
+        });
+    }
+
+    /** The text view with these words, or null. */
+    private static View saying(View view, String words) {
+        if (view instanceof TextView && words.contentEquals(((TextView) view).getText())) {
+            return view;
+        }
+        if (view instanceof ViewGroup) {
+            for (int i = 0; i < ((ViewGroup) view).getChildCount(); i++) {
+                View found = saying(((ViewGroup) view).getChildAt(i), words);
+                if (found != null) {
+                    return found;
+                }
+            }
+        }
+        return null;
+    }
+
+    /** Presses this view, or the row that it is in. */
+    private static void press(View view) {
+        View pressed = view;
+        while (!pressed.performClick()) {
+            pressed = (View) pressed.getParent();
+        }
     }
 
     private static int waitForPlaces(ActivityScenario<HomeActivity> home, int wanted) {

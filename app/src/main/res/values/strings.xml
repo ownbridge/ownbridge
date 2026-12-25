@@ -123,6 +123,7 @@
     <string name="icon_labels_summary">Show the app name under each icon</string>
     <string name="pinned_rows">Pinned rows</string>
     <string name="pinned_rows_summary">Room for %1$d pinned apps. Extra pins are kept, and come back if you add rows.</string>
+    <string name="pinned_rows_none">Not shown. Your pins are kept, and come back if you add rows.</string>
     <string name="most_used_rows">Most used rows</string>
     <string name="most_used_rows_summary">Room for %1$d most used apps.</string>
     <string name="section_bar">Bottom bar</string>
@@ -310,13 +311,16 @@
     <string name="layout_saved_left_out">Could not be saved, mostly because the app is no longer on this phone: %1$d.</string>
     <string name="layout_save_failed">Not saved. Try again, or choose another place. If a file was made there, do not use it.</string>
     <!-- The status of OwnBridge's own services, above the pinned apps. -->
-    <string name="spare_place">Spare</string>
+    <string name="comes_later">Comes later</string>
     <string name="not_set_up">Not set up</string>
     <string name="switched_off">Switched off</string>
     <string name="waking">Waking up</string>
     <string name="awake">Awake</string>
     <string name="asleep">Asleep</string>
     <string name="needs_you">Needs you</string>
+    <string name="most_used_rows_none">Not shown.</string>
+    <string name="store_good">No trouble with its storage</string>
+    <string name="store_good_summary">What the Guardian keeps is locked on this phone. Tap to look.</string>
     <string name="store_trouble">Its storage does not open</string>
     <string name="store_trouble_summary">It keeps no log until that is settled. Your messages come in as always. Tap to look.</string>
     <string name="store_trouble_warning">The Guardian cannot open its storage. Your messages come in as always. Tap to look.</string>

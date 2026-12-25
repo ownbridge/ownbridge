@@ -29,6 +29,8 @@ import java.util.function.Supplier;
  * to the desktop, or when the carry ends.</li>
  * </ul>
  *
+ * With no rows for pinned none of this happens, and what is pinned stays as it is.
+ *
  * It sits in front of the other targets of a carry (the bottom bar, then the desktop) and passes
  * on everything that is not over the pinned places. A carry from the desktop's own icons does not
  * come through {@link PanelCarry}, so the desktop calls {@link #fingerOver},
@@ -193,6 +195,9 @@ final class PinnedDrop implements PanelCarry.Target {
 
     /** Opens the pinned panel when the finger has been over the app button long enough. */
     private void hover(float screenX, float screenY) {
+        if (capacity.getAsInt() == 0) {
+            return; // The owner wants no pinned places, so there is nothing to open for a drop.
+        }
         AppButton button = home.findViewById(R.id.app_button);
         boolean onButton = contains(button, screenX, screenY);
         if (!hinting && !host.pinnedOpen()) {

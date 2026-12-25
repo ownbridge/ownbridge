@@ -4,12 +4,17 @@ package app.ownbridge;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
+import android.app.Activity;
+import android.app.Instrumentation;
 import android.content.Context;
 import android.os.ParcelFileDescriptor;
 import android.os.SystemClock;
+import android.view.InputDevice;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.TextView;
@@ -169,6 +174,65 @@ public class GuardianTest {
                 });
                 return right[0];
             });
+        }
+    }
+
+    @Test
+    public void aTapOnItsPlaceOpensItsPage() {
+        Instrumentation phone = InstrumentationRegistry.getInstrumentation();
+        Instrumentation.ActivityMonitor pages =
+                phone.addMonitor(GuardianActivity.class.getName(), null, false);
+        try (ActivityScenario<HomeActivity> home = ActivityScenario.launch(HomeActivity.class)) {
+            home.onActivity(activity -> activity.findViewById(R.id.app_button).performClick());
+            Waits.until(home, "the places did not show", activity ->
+                    activity.findViewById(R.id.info_services).getHeight() > 0);
+            home.onActivity(activity -> {
+                ViewGroup places = activity.findViewById(R.id.info_services);
+                assertTrue(places.getChildAt(0).performClick());
+                assertFalse("nothing to open yet", places.getChildAt(1).performClick());
+            });
+            Activity page = phone.waitForMonitorWithTimeout(pages, Waits.LONG_MS);
+            assertNotNull("its page did not open", page);
+            page.finish();
+        } finally {
+            phone.removeMonitor(pages);
+        }
+    }
+
+    /** Its place takes the touches for its tap, but a swipe is still for the panel. */
+    @Test
+    public void aSwipeThatStartsOnItsPlaceShutsThePanelAndOpensNoPage() {
+        swipeDownItsPlace(200);
+        swipeDownItsPlace(51); // So short that Android counts it as a tap on the place too.
+    }
+
+    private void swipeDownItsPlace(int farDp) {
+        Instrumentation phone = InstrumentationRegistry.getInstrumentation();
+        Instrumentation.ActivityMonitor pages =
+                phone.addMonitor(GuardianActivity.class.getName(), null, false);
+        try (ActivityScenario<HomeActivity> home = ActivityScenario.launch(HomeActivity.class)) {
+            home.onActivity(activity -> activity.findViewById(R.id.app_button).performClick());
+            Waits.until(home, "the places did not show", activity ->
+                    activity.findViewById(R.id.info_services).getHeight() > 0);
+            home.onActivity(activity -> {
+                View place = ((ViewGroup) activity.findViewById(R.id.info_services)).getChildAt(0);
+                float dp = activity.getResources().getDisplayMetrics().density;
+                long start = SystemClock.uptimeMillis();
+                for (int step = 0; step <= 10; step++) {
+                    MotionEvent event = MotionEvent.obtain(start, start + step * 10,
+                            step == 0 ? MotionEvent.ACTION_DOWN : step == 10 ? MotionEvent.ACTION_UP
+                                    : MotionEvent.ACTION_MOVE,
+                            place.getWidth() / 2f, dp + farDp * dp * step / 10, 0);
+                    event.setSource(InputDevice.SOURCE_TOUCHSCREEN);
+                    place.dispatchTouchEvent(event);
+                    event.recycle();
+                }
+            });
+            Waits.until(home, "the panel did not shut", activity ->
+                    activity.findViewById(R.id.panel).getVisibility() == View.GONE);
+            assertNull("it opened the page too", phone.waitForMonitorWithTimeout(pages, 1000));
+        } finally {
+            phone.removeMonitor(pages);
         }
     }
 

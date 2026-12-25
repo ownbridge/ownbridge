@@ -7,7 +7,10 @@ package app.ownbridge;
  * can be tested on a computer.
  */
 final class GridPlan {
-    static final int MIN_ROWS = 1;
+    /** None at all is a choice too. What is pinned is kept, and comes back with the rows. */
+    static final int MIN_ROWS = 0;
+    /** Until the owner chooses. */
+    static final int STANDARD_ROWS = 1;
     static final int MAX_ROWS = 3;
     static final int MIN_COLUMNS = 3;
     static final int MAX_COLUMNS = 8;
@@ -39,12 +42,12 @@ final class GridPlan {
 
     /**
      * How many rows to draw for a list that holds this many apps: the rows the apps need, plus one
-     * spare place to show where the next one goes, never fewer than one and never more than the
-     * owner's limit.
+     * spare place to show where the next one goes, and never more than the owner's limit. That can
+     * be none.
      */
     static int rowsToShow(int apps, int columns, int maxRows) {
         int perRow = clampColumns(columns);
         int needed = (apps + perRow) / perRow;
-        return Math.max(MIN_ROWS, Math.min(clampRows(maxRows), needed));
+        return Math.min(clampRows(maxRows), needed);
     }
 }

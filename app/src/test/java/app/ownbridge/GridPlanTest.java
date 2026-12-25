@@ -9,7 +9,8 @@ import org.junit.Test;
 public class GridPlanTest {
     @Test
     public void rowsAndColumnsStayInRange() {
-        assertEquals(1, GridPlan.clampRows(0));
+        assertEquals("none is a choice", 0, GridPlan.clampRows(0));
+        assertEquals(0, GridPlan.clampRows(-1));
         assertEquals(3, GridPlan.clampRows(9));
         assertEquals(3, GridPlan.clampColumns(1));
         assertEquals(8, GridPlan.clampColumns(20));
@@ -20,7 +21,8 @@ public class GridPlanTest {
         assertEquals(6, GridPlan.capacity(1, 6));
         assertEquals(12, GridPlan.capacity(2, 6));
         assertEquals(24, GridPlan.capacity(3, 8));
-        assertEquals("out of range values are brought in first", 3, GridPlan.capacity(0, 1));
+        assertEquals("out of range values are brought in first", 9, GridPlan.capacity(7, 1));
+        assertEquals(0, GridPlan.capacity(0, 6));
     }
 
     @Test
@@ -35,6 +37,8 @@ public class GridPlanTest {
 
     @Test
     public void aListNeverShowsMoreRowsThanTheOwnerAllows() {
+        assertEquals("not even one for the spare place", 0, GridPlan.rowsToShow(0, 6, 0));
+        assertEquals(0, GridPlan.rowsToShow(8, 6, 0));
         assertEquals(1, GridPlan.rowsToShow(6, 6, 1));
         assertEquals(2, GridPlan.rowsToShow(40, 6, 2));
     }

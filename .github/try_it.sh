@@ -162,6 +162,16 @@ l, t, r, d = map(int, b.groups())
 print((l + r) // 2, (t + d) // 2)' "$1")
   adb shell input tap "$ix" "$iy"
 }
+# Scrolls down until this line is on the screen. How far a swipe goes differs from run to run.
+scroll_to() {
+  for _ in $(seq 1 15); do
+    adb shell uiautomator dump /sdcard/ui.xml >/dev/null
+    if adb shell cat /sdcard/ui.xml | grep -qF "text=\"$1\""; then return 0; fi
+    adb shell input swipe $(at 50 75) $(at 50 35) 400; sleep 1
+  done
+  echo "::warning::'$1' was not found by scrolling."
+  return 1
+}
 pages() {
   # Pictures as in Britain, to see the date in another order than the virtual phone's American one.
   adb shell cmd locale set-app-locales "$APP" --user 0 --locales en-GB || true
@@ -181,7 +191,7 @@ pages() {
     adb shell input swipe $(at 50 50) $(at 50 50) 1200; sleep 2
     # The last line of the desktop's menu is settings.
     tap_text "OwnBridge settings"; shot "8-$theme-settings" 3
-    adb shell input swipe $(at 50 80) $(at 50 10) 200; adb shell input swipe $(at 50 80) $(at 50 10) 200; adb shell input swipe $(at 50 80) $(at 50 10) 200; sleep 1
+    scroll_to "Layout backup"
     tap_text "Layout backup"; shot "8-$theme-layout-backup" 2
     adb shell input keyevent KEYCODE_HOME; sleep 2
   done

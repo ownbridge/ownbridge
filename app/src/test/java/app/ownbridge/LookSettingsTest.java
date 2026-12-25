@@ -37,6 +37,16 @@ public class LookSettingsTest {
     }
 
     @Test
+    public void noRowsIsAChoiceThatGoesThroughTheFile() {
+        for (String rows : new String[] {"pinnedRows", "mostUsedRows"}) {
+            assertEquals("0", LookSettings.ALL.get(rows).write(0));
+            assertEquals(0, read(rows, "0"));
+            assertNull(read(rows, "-1"));
+            assertNull(read(rows, "4"));
+        }
+    }
+
+    @Test
     public void whatIsWrittenIsReadAsTheSame() {
         assertEquals("on", LookSettings.ALL.get("bar.wide").write(true));
         assertEquals("0.6000", LookSettings.ALL.get("bar.along").write(0.6f));

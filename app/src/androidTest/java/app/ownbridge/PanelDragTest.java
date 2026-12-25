@@ -3,6 +3,7 @@
 package app.ownbridge;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
@@ -21,6 +22,11 @@ import androidx.test.platform.app.InstrumentationRegistry;
 import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
+
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * Runs on a virtual phone: an app is lifted from the list of all apps with a long press, carried
@@ -210,6 +216,56 @@ public class PanelDragTest {
                 assertEquals(1f, activity.findViewById(R.id.panel).getAlpha(), 0f);
             });
         }
+    }
+
+    /** Holding a carried app over the app button opens the pinned places, but only if there are any. */
+    @Test
+    public void aCarryOpensThePinnedPlacesOnlyIfTheOwnerHasRowsForThem() {
+        try (ActivityScenario<HomeActivity> home = ActivityScenario.launch(HomeActivity.class)) {
+            openAllApps(home);
+            AppEntry app = appAt(home, 0);
+            assertFalse("no rows", opensAfterAHover(home, app, 0));
+            assertTrue("one row", opensAfterAHover(home, app, 6));
+        }
+    }
+
+    private boolean opensAfterAHover(ActivityScenario<HomeActivity> home, AppEntry app, int capacity) {
+        AtomicBoolean opened = new AtomicBoolean();
+        PinnedDrop[] drop = new PinnedDrop[1];
+        home.onActivity(activity -> {
+            drop[0] = new PinnedDrop(activity, null, new PinStore(context), HashSet::new, () -> capacity,
+                    new PinnedDrop.Host() {
+                        @Override
+                        public boolean pinnedOpen() {
+                            return opened.get();
+                        }
+
+                        @Override
+                        public void openPinned() {
+                            opened.set(true);
+                        }
+
+                        @Override
+                        public void closePanel() {
+                        }
+
+                        @Override
+                        public List<String> shownKeys() {
+                            return new ArrayList<>();
+                        }
+
+                        @Override
+                        public void preview(List<String> keys, String gapKey) {
+                        }
+                    });
+            View button = activity.findViewById(R.id.app_button);
+            int[] at = new int[2];
+            button.getLocationOnScreen(at);
+            drop[0].fingerOver(app, at[0] + button.getWidth() / 2f, at[1] + button.getHeight() / 2f);
+        });
+        boolean did = Waits.within(home, 2000, activity -> opened.get());
+        home.onActivity(activity -> drop[0].carryEnded());
+        return did;
     }
 
     /** Opens the list of all apps: the app button, twice, and waits until the apps are shown. */

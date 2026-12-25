@@ -7,6 +7,17 @@ The layout follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
 
 ## [Unreleased]
 
+### Added
+
+- Pinned and most used can each have no rows at all, in settings. The time, the status lights and the search stay. Your pins are kept, also if you hide a pinned app meanwhile, and come back when you add rows.
+- Tap the Guardian's place above the pinned apps to open its page. That page now also says when there is no trouble with its storage.
+
+### Changed
+
+- The places of the Assistant and the Librarian say "Comes later", because there is nothing for you to set up yet. The last place is a ring without words.
+
+## [0.3.94] - 2026-12-25
+
 ### Changed
 
 - When the phone's key store is only busy, the private store no longer says that its key is gone. It asks you to try again, and then to restart the phone.

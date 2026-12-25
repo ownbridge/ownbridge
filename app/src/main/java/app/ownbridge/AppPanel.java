@@ -119,7 +119,8 @@ final class AppPanel {
 
             @Override
             public void afterTextChanged(Editable text) {
-                if (text.length() > 0) {
+                if (text.length() > 0 && panel != Panel.ALL) {
+                    startAtTheTop();
                     panel = Panel.ALL;
                 }
                 draw();
@@ -153,6 +154,7 @@ final class AppPanel {
                 }
             }
         };
+        infoStrip.passSwipesTo(onPanel);
         SwipeListener onSheet = new SwipeListener(home, true, onPanel);
         home.findViewById(R.id.panel).setOnTouchListener((view, event) -> {
             listAtTop = true; // Above the list there is nothing to scroll.
@@ -234,12 +236,20 @@ final class AppPanel {
                 search.setText("");
             }
         }
+        if (openingAll) {
+            startAtTheTop();
+        }
         draw();
         if (openingAll && look.openKeyboard()) {
             search.requestFocus();
             search.post(() -> home.getSystemService(InputMethodManager.class)
                     .showSoftInput(search, InputMethodManager.SHOW_IMPLICIT));
         }
+    }
+
+    /** The pinned apps and the full list share one view. Given its list anew, it starts at the top. */
+    private void startAtTheTop() {
+        ((GridView) home.findViewById(R.id.grid)).setAdapter(grid);
     }
 
     private void searchWeb() {
@@ -290,10 +300,14 @@ final class AppPanel {
         List<AppEntry> used = all ? new ArrayList<>() : mostUsedApps();
         mostUsed.show(used);
 
+        // With no rows for pinned, its places are not there either, so nothing can be dropped on them.
+        boolean showsPinned = !all && look.pinnedRows() > 0;
+        home.findViewById(R.id.grid).setVisibility(all || showsPinned ? View.VISIBLE : View.GONE);
         TextView title = home.findViewById(R.id.panel_title);
         title.setText(R.string.pinned_apps);
-        title.setVisibility(all ? View.GONE : View.VISIBLE); // The full list has its name at the top.
-        home.findViewById(R.id.no_pins).setVisibility(!all && pinned.isEmpty() ? View.VISIBLE : View.GONE);
+        title.setVisibility(showsPinned ? View.VISIBLE : View.GONE); // The full list has its name at the top.
+        home.findViewById(R.id.no_pins).setVisibility(
+                showsPinned && pinned.isEmpty() ? View.VISIBLE : View.GONE);
         home.findViewById(R.id.most_used_title).setVisibility(used.isEmpty() ? View.GONE : View.VISIBLE);
     }
 

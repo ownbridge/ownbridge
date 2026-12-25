@@ -114,7 +114,9 @@ final class AppMenu {
             shortcutLines.add(new Entry(SHORTCUT + i, shortcuts.get(i).getShortLabel()));
         }
         List<Entry> lines = new ArrayList<>();
-        lines.add(new Entry(PIN, home.getString(pinned ? R.string.unpin : R.string.pin)));
+        if (pinnedCapacity.getAsInt() > 0) { // With no pinned rows, the owner could not see what it did.
+            lines.add(new Entry(PIN, home.getString(pinned ? R.string.unpin : R.string.pin)));
+        }
         lines.add(new Entry(BAR, home.getString(
                 inBar ? R.string.remove_from_bar : R.string.add_to_bar)));
         lines.add(new Entry(DESKTOP, home.getString(
@@ -347,9 +349,11 @@ final class AppMenu {
         KeyList list = store.hidden();
         if (hide) {
             list.add(key);
-            KeyList pinned = store.pinned();
-            pinned.remove(key);
-            store.savePinned(pinned);
+            if (pinnedCapacity.getAsInt() > 0) { // With no pinned rows, the owner would lose a pin unseen.
+                KeyList pinned = store.pinned();
+                pinned.remove(key);
+                store.savePinned(pinned);
+            }
         } else {
             list.remove(key);
         }

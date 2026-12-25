@@ -27,7 +27,6 @@
         android:ellipsize="end"
         android:maxLines="2"
         android:gravity="center_horizontal"
-        android:text="@string/not_set_up"
         android:textColor="@color/hint"
         android:textSize="11sp" />
 </LinearLayout>
