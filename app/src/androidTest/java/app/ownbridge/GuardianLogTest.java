@@ -54,6 +54,8 @@ public class GuardianLogTest {
         access(false);
         until("still connected", () -> Guardian.connectedNow() == null);
         GuardianLog.whileStill(context, LockedStorage.working(context)::erase);
+        StoreWatch.look(context);
+        until("the store is still in trouble", () -> StoreWatch.last() == StoreTrouble.NONE);
         Guardian.startOver(context);
     }
 
@@ -139,6 +141,106 @@ public class GuardianLogTest {
         post("Title", "log-new", "In_the_new_store");
         until("it does not go on", () -> lines("In_the_new_store") == 1);
         assertEquals(0, LockedStorage.working(context).records().list().unreadable);
+    }
+
+    // ---- Android lost the key of the store --------------------------------------------------
+
+    /** As after an update that lost the key: the app starts again and finds it gone. */
+    private void loseTheKey() throws Exception {
+        GuardianLog.settled(context); // So nothing is still waiting to be saved.
+        LockedKeys.delete(LockedStorage.working(context).keyAlias());
+        LockedStorage.restart();
+        StoreWatch.look(context);
+        until("it was not noticed", () -> StoreWatch.last() == StoreTrouble.GONE);
+    }
+
+    private GuardianLog.Look look() throws InterruptedException {
+        CountDownLatch finished = new CountDownLatch(1);
+        GuardianLog.Look[] seen = new GuardianLog.Look[1];
+        GuardianLog.look(context, found -> {
+            seen[0] = found;
+            finished.countDown();
+        });
+        assertTrue(finished.await(10, java.util.concurrent.TimeUnit.SECONDS));
+        return seen[0];
+    }
+
+    @Test
+    public void afterALostKeyNoWordsAreKeptUntilTheOwnerSettlesTheApps() throws Exception {
+        awake();
+        assertEquals("", change(done -> GuardianLog.leaveOut(context, SHELL, true, false, done)));
+        loseTheKey();
+        assertFalse("the page says so", look().trouble.isEmpty());
+        assertEquals("a lost key is no fault of the Guardian's", GuardianState.Status.AWAKE,
+                Guardian.status(context));
+
+        assertTrue(GuardianLog.startStoreAgain(context));
+        assertFalse("the owner is asked at once, not after the first message", look().choicesAreKnown);
+        post("Secret_title", "log-lost", "Of_an_app_left_out");
+        until("it does not go on", () -> fromShell().size() == 1);
+        LogEntry kept = fromShell().get(0);
+        assertEquals(LogEntry.Withheld.CHOICES_UNREADABLE, kept.withheld);
+        assertEquals("", kept.line + kept.who + kept.sender);
+
+        LockedStorage.restart();
+        assertFalse("also when the app starts again", look().choicesAreKnown);
+        assertEquals("", change(done -> GuardianLog.startChoicesAgain(context, done)));
+        post("Title", "log-settled", "After_settling");
+        until("words are not kept again", () -> lines("After_settling") == 1);
+        LockedStorage.restart();
+        assertTrue(look().choicesAreKnown);
+    }
+
+    @Test
+    public void startingAgainErasesNothingIfTheStoreOpens() throws Exception {
+        awake();
+        post("Title", "log-keep", "Still_good");
+        until("it was not logged", () -> lines("Still_good") == 1);
+        LockedStorage.restart();
+        assertFalse(GuardianLog.startStoreAgain(context));
+        assertEquals(1, lines("Still_good"));
+        assertTrue(look().choicesAreKnown);
+    }
+
+    @Test
+    public void homeSaysThatTheStorageIsLostAndLeadsToIt() throws Exception {
+        awake();
+        GuardianLog.settled(context); // Makes the store.
+        loseTheKey();
+        try (ActivityScenario<HomeActivity> home = ActivityScenario.launch(HomeActivity.class)) {
+            home.onActivity(activity -> activity.findViewById(R.id.app_button).performClick());
+            Waits.until(home, "no warning", activity ->
+                    activity.findViewById(R.id.guardian_warning).isShown()
+                            && saying(activity.findViewById(R.id.guardian_warning),
+                            activity.getString(R.string.store_trouble_warning)) != null
+                            && saying(activity.findViewById(R.id.info_services), "Needs you") != null);
+            assertTrue(GuardianLog.startStoreAgain(context));
+            StoreWatch.look(context);
+            Waits.until(home, "the warning stays", activity ->
+                    !activity.findViewById(R.id.guardian_warning).isShown()
+                            && saying(activity.findViewById(R.id.info_services), "Awake") != null);
+        }
+    }
+
+    @Test
+    public void theStoragePageOffersToStartAgainOnlyWhenTheStoreIsLost() throws Exception {
+        GuardianLog.settled(context); // Makes the store.
+        String offer = context.getString(R.string.store_again);
+        try (ActivityScenario<StorageActivity> page = ActivityScenario.launch(StorageActivity.class)) {
+            until("the page is not there", () -> says(page, context.getString(R.string.storage_erase)));
+            assertFalse(says(page, offer));
+            loseTheKey();
+            page.recreate();
+            until("nothing is offered", () -> says(page, offer)
+                    && says(page, context.getString(R.string.working_store_gone)));
+        }
+    }
+
+    private static boolean says(ActivityScenario<StorageActivity> page, String words) {
+        boolean[] there = new boolean[1];
+        page.onActivity(activity -> there[0] =
+                saying(activity.findViewById(R.id.storage_content), words) != null);
+        return there[0];
     }
 
     // ---- What is read out of a notification ----------------------------------------------

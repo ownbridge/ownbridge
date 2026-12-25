@@ -216,5 +216,25 @@ guardian() {
   adb shell input keyevent KEYCODE_HOME; sleep 2; back
   adb shell cmd notification disallow_listener "$listener"
 }
+# The key of the working store is lost: the files of the store are put back into an app whose keys Android
+# has just deleted. Home warns, and the Storage page offers to start that store again.
+lost_key() {
+  listener="$APP/$APP.GuardianListener"; made=files/locked/working
+  adb shell cmd notification allow_listener "$listener"; adb shell input keyevent KEYCODE_HOME; sleep 5
+  adb shell cmd notification post -t "A title" lost "Some words" >/dev/null; sleep 6
+  key=$(adb shell "run-as $APP base64 -w0 $made/data.key" | tr -d '\r')
+  [ -n "$key" ] || return 1
+  adb shell pm clear "$APP" >/dev/null; adb shell cmd package set-home-activity "$APP/.HomeActivity"
+  adb shell "run-as $APP sh -c 'mkdir -p $made && echo $key | base64 -d > $made/data.key'"
+  adb shell cmd notification allow_listener "$listener"
+  adb shell input keyevent KEYCODE_HOME; sleep 6
+  tap_id app_button; shot 8-lost-key-home 3
+  tap_id guardian_warning; shot 8-lost-key-storage 3
+  tap_text "Start the working store again"; shot 8-lost-key-question 2
+  tap_text "Start again"; shot 8-lost-key-settled 4
+  adb shell input keyevent KEYCODE_HOME; sleep 2; back
+  adb shell cmd notification disallow_listener "$listener"
+}
 guardian || echo "::warning::Not all pictures of the Guardian could be made."
+lost_key || echo "::warning::Not all pictures of a lost key could be made."
 pages || echo "::warning::Not all pictures of the pages could be made."

@@ -215,6 +215,103 @@ public class LockedStorageTest {
         assertEquals(0, store.records().list().names.size());
     }
 
+    // ---- Android lost the key ---------------------------------------------------------------
+
+    private WorkingStore restarted() {
+        return new WorkingStore(context, TEST_NAME);
+    }
+
+    private void loseTheKey() throws Exception {
+        store.records().put("mail", bytes("app password"));
+        store.guarded().put("rule", bytes("a"));
+        LockedKeys.delete(store.keyAlias());
+    }
+
+    private void aNewStoreWorks(WorkingStore started) throws Exception {
+        assertEquals(StoreTrouble.NONE, started.trouble());
+        assertNull(started.records().get("mail"));
+        started.records().put("mail", bytes("new"));
+        assertArrayEquals(bytes("new"), restarted().records().get("mail"));
+        assertEquals("nothing of the old one is left", 0, restarted().records().list().unreadable);
+        assertEquals(GuardedRecords.State.EMPTY, restarted().guarded().standing().state);
+    }
+
+    @Test
+    public void aLostKeyIsKnownAsGoneAndTheOwnerCanStartAgain() throws Exception {
+        loseTheKey();
+        WorkingStore after = restarted();
+        assertEquals(StoreTrouble.GONE, after.trouble());
+        assertTrue(after.startAgain());
+        aNewStoreWorks(after);
+    }
+
+    @Test
+    public void allKeysLostWithTheCounterIsTheSame() throws Exception {
+        loseTheKey();
+        for (String alias : LockedKeys.namesStartingWith("ownbridge." + TEST_NAME + ".")) {
+            LockedKeys.delete(alias);
+        }
+        assertEquals(StoreTrouble.GONE, restarted().trouble());
+        assertTrue(restarted().startAgain());
+        aNewStoreWorks(restarted());
+    }
+
+    @Test
+    public void anotherKeyInItsPlaceIsNotCalledGoneButCanBeSettled() throws Exception {
+        loseTheKey();
+        LockedKeys.makeWorking(store.keyAlias());
+        assertEquals(StoreTrouble.NOT_SURE, restarted().trouble());
+        assertTrue(restarted().startAgain());
+        aNewStoreWorks(restarted());
+    }
+
+    @Test
+    public void aStoreThatOpensAfterAllIsNotErased() throws Exception {
+        store.records().put("mail", bytes("app password"));
+        assertEquals(StoreTrouble.NONE, restarted().trouble());
+        assertFalse(restarted().startAgain());
+        assertArrayEquals(bytes("app password"), restarted().records().get("mail"));
+    }
+
+    @Test
+    public void askingAboutAStoreThatIsNotThereMakesNone() throws Exception {
+        assertEquals(StoreTrouble.NONE, store.trouble());
+        assertFalse(LockedKeys.exists(store.keyAlias()));
+        assertFalse(new File(folder(), "data.key").exists());
+    }
+
+    /** A folder with something in it cannot be deleted like a file, so the erasing stops there. */
+    @Test
+    public void startingAgainThatWasCutShortCanBeFinished() throws Exception {
+        loseTheKey();
+        File inTheWay = new File(folder(), "in-the-way");
+        File inside = new File(inTheWay, "inside");
+        assertTrue(inside.mkdirs());
+        try {
+            restarted().startAgain();
+            fail("it cannot have erased everything");
+        } catch (StoreException expected) {
+            assertEquals("it still counts as lost", StoreTrouble.GONE, restarted().trouble());
+        } finally {
+            assertTrue(inside.delete());
+        }
+        assertTrue(restarted().startAgain());
+        aNewStoreWorks(restarted());
+    }
+
+    @Test
+    public void startingAgainLeavesThePrivateStoreAndTheLayoutAlone() throws Exception {
+        File ofTheOwner = new File(context.getFilesDir(), "locked/" + PRIVATE_TEST_NAME + "/data.key");
+        KeyEnvelope.writeWhole(ofTheOwner, bytes("not to be touched"));
+        LockedKeys.makeWorking("ownbridge." + PRIVATE_TEST_NAME + ".key");
+        Map<String, ?> layout = context.getSharedPreferences("widgets", Context.MODE_PRIVATE).getAll();
+        loseTheKey();
+        assertTrue(restarted().startAgain());
+        assertArrayEquals(bytes("not to be touched"), Files.readAllBytes(ofTheOwner.toPath()));
+        assertTrue(LockedKeys.exists("ownbridge." + PRIVATE_TEST_NAME + ".key"));
+        assertEquals(layout, context.getSharedPreferences("widgets", Context.MODE_PRIVATE).getAll());
+    }
+
     // ---- The private store and the page -----------------------------------------------------
 
     @Test

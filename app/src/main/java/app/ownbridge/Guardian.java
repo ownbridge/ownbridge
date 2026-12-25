@@ -66,6 +66,7 @@ final class Guardian {
      * still answers, and asks Android to connect it if it is not there.
      */
     static void check(Context context) {
+        StoreWatch.look(context);
         GuardianLog.tidy(context); // Also without access: what is in the log still gets too old.
         if (!hasAccess(context)) {
             return;

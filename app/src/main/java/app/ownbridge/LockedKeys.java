@@ -34,6 +34,8 @@ import javax.crypto.SecretKeyFactory;
  */
 final class LockedKeys {
     private static final String PROVIDER = "AndroidKeyStore";
+    /** A key that is there only for a moment, to see whether the key store works. */
+    private static final String PROBE = "ownbridge.probe";
 
     private LockedKeys() {
     }
@@ -54,6 +56,17 @@ final class LockedKeys {
         } catch (GeneralSecurityException | IOException | RuntimeException failed) {
             throw new StoreException("Cannot reach the key store", failed);
         }
+    }
+
+    /**
+     * Whether the key store works at this moment: it can make a key and find it again. Needed because
+     * {@link #exists} and {@link #find} also say that there is no key while the key store is in trouble.
+     */
+    static boolean work() throws StoreException {
+        makeMarker(PROBE);
+        boolean found = exists(PROBE);
+        delete(PROBE);
+        return found;
     }
 
     static void delete(String alias) throws StoreException {

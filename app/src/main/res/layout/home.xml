@@ -140,7 +140,7 @@
                 android:baselineAligned="false"
                 android:orientation="horizontal" />
 
-            <!-- Only there while the Guardian is asleep. Tapping it opens the Guardian's page. -->
+            <!-- Only there while the Guardian is asleep or its storage does not open. Tapping it opens the page for that. -->
             <TextView
                 android:id="@+id/guardian_warning"
                 android:layout_width="match_parent"

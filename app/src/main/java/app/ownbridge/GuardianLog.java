@@ -41,6 +41,8 @@ final class GuardianLog {
     private static final String SAVED = "guardian";
     private static final String STARTED = "log.started";
     private static final String ERASED_AT = "log.erased.at";
+    /** The owner started the store again because it did not open. Which apps to leave out went with it. */
+    private static final String CHOICES_LOST = "log.choices.lost";
 
     private static final ScheduledExecutorService WORK = Executors.newSingleThreadScheduledExecutor();
     /** How many notifications of each app are waiting to be looked at. */
@@ -247,6 +249,7 @@ final class GuardianLog {
         WORK.execute(() -> {
             Look look = new Look();
             tidyNow(app);
+            look.choicesAreKnown = !choicesWereLost(app);
             if (wasStarted(app)) {
                 if (log != null && log.hasUnsaved() || !saveTrouble.isEmpty()) {
                     save(app);
@@ -325,18 +328,58 @@ final class GuardianLog {
                 tidyTrouble = "";
                 erasing.run(); // First of all, also if the phone is too full to write anything down.
                 rememberErased(app);
-                saved(app).edit().putBoolean(STARTED, false).commit();
+                saved(app).edit().putBoolean(STARTED, false).putBoolean(CHOICES_LOST, false).commit();
                 return null;
             }).get();
         } catch (ExecutionException failed) {
-            if (failed.getCause() instanceof StoreException) {
-                throw (StoreException) failed.getCause();
-            }
-            throw new StoreException("Cannot erase", failed.getCause());
+            throw asStoreException(failed);
         } catch (InterruptedException stopped) {
             Thread.currentThread().interrupt();
             throw new StoreException("Erasing was interrupted", stopped);
         }
+    }
+
+    /**
+     * The owner starts the working store again because it does not open. The log goes on in the new one, but
+     * keeps no words until the owner has settled which apps to leave out: that list is lost, and an app
+     * that was on it must not be logged again unasked. Waits until it is done, so not for the main thread.
+     *
+     * @return false if the store opens after all. Then nothing is erased
+     */
+    static boolean startStoreAgain(Context context) throws StoreException {
+        Context app = context.getApplicationContext();
+        try {
+            return WORK.submit(() -> {
+                // Before the erasing, or a stop in between would lose it.
+                boolean lostBefore = choicesWereLost(app);
+                if (!saved(app).edit().putBoolean(CHOICES_LOST, true).commit()) {
+                    throw new StoreException("Nothing is erased. The phone cannot write, and may be full");
+                }
+                if (!LockedStorage.working(app).startAgain()) {
+                    saved(app).edit().putBoolean(CHOICES_LOST, lostBefore).commit();
+                    return false;
+                }
+                before = log == null ? before : log.marks();
+                log = null;
+                store = null;
+                trouble = "";
+                saveTrouble = "";
+                tidyTrouble = "";
+                rememberErased(app);
+                saved(app).edit().putBoolean(STARTED, false).commit();
+                return true;
+            }).get();
+        } catch (ExecutionException failed) {
+            throw asStoreException(failed);
+        } catch (InterruptedException stopped) {
+            Thread.currentThread().interrupt();
+            throw new StoreException("Starting again was interrupted", stopped);
+        }
+    }
+
+    private static StoreException asStoreException(ExecutionException failed) {
+        return failed.getCause() instanceof StoreException ? (StoreException) failed.getCause()
+                : new StoreException("Cannot erase", failed.getCause());
     }
 
     /** Removes what is too old, once an hour at most. Also when the Guardian no longer listens. */
@@ -365,7 +408,7 @@ final class GuardianLog {
             // Asked for anew each time, because after erasing there is another store.
             Records now = LockedStorage.working(context).records();
             if (log == null || store != now) {
-                ShadowLog opened = new ShadowLog(now);
+                ShadowLog opened = new ShadowLog(now, choicesWereLost(context));
                 opened.rememberMarks(before);
                 before = Collections.emptyList();
                 log = opened;
@@ -374,6 +417,9 @@ final class GuardianLog {
             }
             work.on(log);
             trouble = "";
+            if (log.choicesAreKnown() && choicesWereLost(context)) {
+                saved(context).edit().putBoolean(CHOICES_LOST, false).apply(); // The owner settled it.
+            }
         } catch (StoreException refused) {
             trouble = refused.getMessage();
         }
@@ -394,6 +440,10 @@ final class GuardianLog {
     /** Whether there ever was a log. Looking for one would otherwise make the store and its key. */
     private static boolean wasStarted(Context context) {
         return saved(context).getBoolean(STARTED, false);
+    }
+
+    private static boolean choicesWereLost(Context context) {
+        return saved(context).getBoolean(CHOICES_LOST, false);
     }
 
     private static void rememberErased(Context context) throws StoreException {

@@ -96,8 +96,17 @@ final class ShadowLog {
     /** Whether the choices are saved, also when there are none. */
     private boolean choicesSaved;
 
-    /** Reads what is there. What will not open is counted, and does not stop the rest. */
     ShadowLog(Records records) {
+        this(records, false);
+    }
+
+    /**
+     * Reads what is there. What will not open is counted, and does not stop the rest.
+     *
+     * @param choicesWereLost the store before this one could not be opened. If there is no list of apps
+     *     to leave out here, there may well have been one there
+     */
+    ShadowLog(Records records, boolean choicesWereLost) {
         this.records = records;
         for (int place = 0; place < PAGES; place++) {
             try {
@@ -114,7 +123,7 @@ final class ShadowLog {
             if (saved != null) {
                 choices = readChoices(saved);
                 choicesSaved = true;
-            } else if (pages.isEmpty() && damaged.isEmpty()) {
+            } else if (!choicesWereLost && pages.isEmpty() && damaged.isEmpty()) {
                 choices = new TreeMap<>();
             } else {
                 // Leaves a mark that will not read as a list. Otherwise it would look as if there

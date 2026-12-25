@@ -74,10 +74,49 @@ final class WorkingStore {
         return where;
     }
 
+    /** What is wrong with this store. Makes none if there is none, so it is safe to ask at any time. */
+    synchronized StoreTrouble trouble() {
+        if (records != null || !keyFile().isFile()) {
+            return StoreTrouble.NONE;
+        }
+        try {
+            records();
+            return StoreTrouble.NONE;
+        } catch (StoreException refused) {
+            return StoreTrouble.of(new StoreTrouble.Keys() {
+                @Override
+                public boolean work() throws StoreException {
+                    return LockedKeys.work();
+                }
+
+                @Override
+                public boolean haveOurs() throws StoreException {
+                    return LockedKeys.exists(alias);
+                }
+            });
+        }
+    }
+
+    /**
+     * Erases this store if it still does not open, so that a new one is made at the next use. The owner
+     * must have said so.
+     *
+     * @return false if it opens after all. Then nothing is erased
+     */
+    synchronized boolean startAgain() throws StoreException {
+        if (trouble() == StoreTrouble.NONE) {
+            return false;
+        }
+        erase();
+        return true;
+    }
+
     /**
      * Erases the hardware key first, then the data key and the records. With the hardware key gone
      * the data key cannot be unwrapped, so everything is unreadable at once, even if a file then
-     * refuses to delete (security review, A5). Asking again finishes the job.
+     * refuses to delete (security review, A5). The file with the data key goes last. As long as that is
+     * there, a store that was only erased in part still counts as one whose key is gone, and not as a new
+     * one. Asking again finishes the job.
      */
     synchronized void erase() throws StoreException {
         records = null;
@@ -88,17 +127,30 @@ final class WorkingStore {
         File[] files = folder.listFiles();
         if (files != null) {
             for (File file : files) {
-                if (!file.delete()) {
-                    throw new StoreException("Cannot erase " + file.getName());
+                if (!file.equals(keyFile())) {
+                    delete(file);
                 }
             }
+        }
+        if (keyFile().exists()) {
+            delete(keyFile());
         }
     }
 
     // ---- Inside ---------------------------------------------------------------------------
 
+    private File keyFile() {
+        return new File(folder, "data.key");
+    }
+
+    private static void delete(File file) throws StoreException {
+        if (!file.delete()) {
+            throw new StoreException("Cannot erase " + file.getName());
+        }
+    }
+
     private RecordFiles open() throws StoreException {
-        File keyFile = new File(folder, "data.key");
+        File keyFile = keyFile();
         SecretKey wrapper = LockedKeys.find(alias);
         byte[] dataKey = null;
         try {

@@ -68,7 +68,7 @@ public final class GuardianActivity extends LookedActivity {
     /** Keeps the page right while it is on the screen. */
     private void follow() {
         GuardianState.Status status = Guardian.status(this);
-        String now = status + " " + Guardian.hasGivenUp();
+        String now = status + " " + Guardian.hasGivenUp() + " " + StoreWatch.last();
         if (!now.equals(drawn)) {
             drawn = now;
             render(status);
@@ -99,6 +99,11 @@ public final class GuardianActivity extends LookedActivity {
                 follow();
             }
         }));
+        if (StoreWatch.last() != StoreTrouble.NONE) {
+            content.addView(rows.action(R.string.store_trouble,
+                    getString(R.string.store_trouble_summary),
+                    () -> startActivity(new Intent(this, StorageActivity.class))));
+        }
         if (hasAccess) {
             seen = (TextView) rows.note("");
             content.addView(seen);
