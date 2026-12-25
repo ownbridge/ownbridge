@@ -173,6 +173,7 @@ pages() {
     tap_text "Music"; shot "8-$theme-edit" 2
     tap_text "Remove tab"; shot "8-$theme-remove" 2; back
     tap_id tab_guardian; shot "8-$theme-drawer" 2; back
+    tap_id tab_music; shot "8-$theme-drawer-own" 2; back
     tap_id app_button; shot "8-$theme-pinned" 2
     tap_id app_button; shot "8-$theme-all" 2; back
     look "<int name='theme' value='$theme' /><string name='bar.edge'>LEFT</string><boolean name='bar.wide' value='true' />"
@@ -181,7 +182,7 @@ pages() {
     # The last line of the desktop's menu is settings.
     tap_text "OwnBridge settings"; shot "8-$theme-settings" 3
     adb shell input swipe $(at 50 80) $(at 50 10) 200; adb shell input swipe $(at 50 80) $(at 50 10) 200; adb shell input swipe $(at 50 80) $(at 50 10) 200; sleep 1
-    tap_text "Layout file"; shot "8-$theme-layout-file" 2
+    tap_text "Layout backup"; shot "8-$theme-layout-backup" 2
     adb shell input keyevent KEYCODE_HOME; sleep 2
   done
 }

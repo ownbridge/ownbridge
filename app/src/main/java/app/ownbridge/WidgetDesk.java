@@ -656,6 +656,11 @@ final class WidgetDesk {
         adder.add(info, place, 0);
     }
 
+    /** Whether a widget is being added or resized. Starting the screen anew would lose that. */
+    boolean isBusy() {
+        return adder.isAdding() || editingId() != 0;
+    }
+
     /** Passes on the answers to Android's questions. True if the answer was ours. */
     boolean onActivityResult(int request, int result) {
         return adder.onActivityResult(request, result);

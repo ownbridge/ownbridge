@@ -13,14 +13,18 @@ final class BarTab {
     final int symbol;
     /** How big the symbol's file is drawn. */
     final int symbolDp;
+    /** Whether it is the owner's, to change or remove. */
+    final boolean isOwners;
 
-    BarTab(String id, String name, String job, int viewId, int symbol, int symbolDp) {
+    BarTab(String id, String name, String job, int viewId, int symbol, int symbolDp,
+            boolean isOwners) {
         this.id = id;
         this.name = name;
         this.job = job;
         this.viewId = viewId;
         this.symbol = symbol;
         this.symbolDp = symbolDp;
+        this.isOwners = isOwners;
     }
 
     /** Whether both would be drawn the same on the bar. */

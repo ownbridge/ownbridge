@@ -9,6 +9,22 @@ The layout follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
 
 ### Added
 
+- Hold one of your own tabs and let go: a small menu offers to change its name and icon, or to remove it. The drawer of your own tab has an Edit button too.
+
+### Changed
+
+- "Layout file" in settings is now called "Layout backup". It does the same.
+- The Guardian's page uses Android's own words for the switch that Android blocks, so the steps are easier to follow.
+
+### Fixed
+
+- With "By time of day" on, the change to dark or light waits until you are done. It could wipe a half-typed name, or lose a widget you were adding.
+- Carrying a widget to the edge of a tall drawer scrolls at the same speed on every screen. It went twice as fast on a 120 Hz screen.
+
+## [0.3.85] - 2026-12-24
+
+### Added
+
 - The Guardian keeps a log of what it would have done with each notification: ring, show, digest or left alone. It still hides nothing and changes nothing. Open the log from the Guardian's drawer or its page. **New: if you gave the Guardian access, it now keeps the name, the time and the first line of your messages for 7 days, in locked storage on this phone.** Take the access away, or switch off an app, if you do not want that.
 - The log leaves out work profiles, and keeps no words of what an app marks as a call, an alarm or secret, or of what looks like a login code. It can miss one.
 - You can switch off any app that the Guardian must not log, and erase the log. Nobody can take a screenshot of the log.

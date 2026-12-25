@@ -213,6 +213,8 @@
     <string name="add_tab">Add a tab</string>
     <string name="add_tab_full">Add a tab (full: remove one first)</string>
     <string name="edit_tab">Edit a tab</string>
+    <string name="edit">Edit</string>
+    <string name="tab_name_and_icon">Name and icon</string>
     <string name="which_tab">Which tab?</string>
     <string name="bring_back_tab">Bring back %1$s</string>
     <string name="bring_back_full">Bring back %1$s (no free place)</string>
@@ -248,7 +250,7 @@
     <string name="icon_repairs">Repairs</string>
     <string name="icon_food">Food</string>
     <!-- The layout file. -->
-    <string name="layout_file">Layout file</string>
+    <string name="layout_file">Layout backup</string>
     <string name="layout_file_summary">Save your layout and settings to a file, or load them from one.</string>
     <string name="layout_file_intro">In the file: your look and tab bar settings, your own tabs, pinned and hidden apps, the bottom bar, names you gave to apps, and where your widgets and desktop icons are.\n\nNot in the file: the apps you use most, undo histories, a tab you removed, what your widgets show or how you set them up, and anything in locked storage.</string>
     <string name="section_layout_save">Save</string>
@@ -281,7 +283,7 @@
     <string name="layout_undo_summary">Loaded on %1$s. Puts back everything as it was before.</string>
     <string name="layout_undo_question">Your layout and settings go back to how they were before you loaded the file. What you changed since then is lost, and the undo cannot be undone.</string>
     <string name="layout_undo_yes">Undo the load</string>
-    <string name="layout_loaded">Layout loaded. To go back: Settings, Layout file.</string>
+    <string name="layout_loaded">Layout loaded. To go back: Settings, Layout backup.</string>
     <string name="layout_undone">Your layout from before the load is back.</string>
     <string name="layout_went_back">That did not work, so your layout from before is back.</string>
     <string name="tile_set_up">%1$s\nTap to set up</string>
@@ -318,9 +320,9 @@
     <string name="not_set_up_summary">It does nothing until you give it access below.</string>
     <string name="guardian_seen">New or changed notifications seen since OwnBridge last started: %1$d. One that keeps changing, such as a download, counts each time. Those of a work profile are left out.</string>
     <string name="guardian_switch_on">1. Allow notification access</string>
-    <string name="guardian_switch_on_summary">Opens Android\'s own switch. If Android says the setting is restricted, do step 2 and then come back to step 1.</string>
+    <string name="guardian_switch_on_summary">Opens Android\'s own switch. If Android says “Controlled by restricted setting” or “App was denied access”, do step 2 and then come back to step 1.</string>
     <string name="guardian_unblock">2. Only if it was blocked</string>
-    <string name="guardian_unblock_summary">Android blocks this switch for apps from outside the Play Store. This opens App info. Tap the three dots at the top right, then Allow restricted settings. The dots appear only after you tried step 1.</string>
+    <string name="guardian_unblock_summary">For “Controlled by restricted setting” or “App was denied access”. Android does this to apps from outside the Play Store. This opens App info. Tap ⋮, the three dots at the top right, then Allow restricted settings. The dots appear only after you tried step 1.</string>
     <string name="guardian_switch_off">Take the access away</string>
     <string name="guardian_switch_off_summary">Opens Android\'s own switch. The Guardian then sees nothing. Its log stays until you erase it, or until it is 7 days old.</string>
     <!-- The Guardian's log. -->

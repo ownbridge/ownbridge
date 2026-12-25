@@ -40,6 +40,8 @@ final class TabDrawers {
     private final View drawer;
     private final TextView title;
     private final TextView job;
+    /** Changes or removes the open tab. Only the owner's own tabs have it. */
+    private final View edit;
     private final TextView body;
     private final LinearLayout widgets;
     /** Open the Guardian's own page and its log. Only its drawer has them. */
@@ -59,11 +61,18 @@ final class TabDrawers {
         this.look = look;
         this.tabs = tabs;
         this.desk = desk;
-        editor = new TabEditor(home, tabs, desk, this::refreshBar);
+        editor = new TabEditor(home, tabs, desk, this::tabsChanged);
         bar = home.findViewById(R.id.floating_bar);
         drawer = home.findViewById(R.id.drawer);
         title = home.findViewById(R.id.drawer_title);
         job = home.findViewById(R.id.drawer_job);
+        edit = home.findViewById(R.id.edit_tab);
+        edit.setOnClickListener(view -> {
+            if (open != null) {
+                desk.stopEditing();
+                editor.askChange(open.id);
+            }
+        });
         body = home.findViewById(R.id.drawer_body);
         widgets = home.findViewById(R.id.drawer_widgets);
         guardianPage = home.findViewById(R.id.guardian_page);
@@ -107,6 +116,11 @@ final class TabDrawers {
             }
 
             @Override
+            public void held(BarTab which) {
+                editor.askAbout(which.id);
+            }
+
+            @Override
             public void moved(BarPlan.Edge edge, float along) {
                 look.setBarPlace(edge, along);
             }
@@ -137,6 +151,23 @@ final class TabDrawers {
     /** Draws the bar from what is saved: its place, its tabs, and the two choices in settings. */
     void refreshBar() {
         bar.show(look.barEdge(), look.barAlong(), tabs.shown(), look.barIsWide(), look.barSeeThrough());
+    }
+
+    /** The owner added, changed or removed a tab. The open drawer may be the one. */
+    private void tabsChanged() {
+        refreshBar();
+        if (open == null) {
+            return;
+        }
+        for (BarTab each : tabs.shown()) {
+            if (each.id.equals(open.id)) {
+                open = each;
+                showHead();
+                showWidgets();
+                return;
+            }
+        }
+        close(); // It was removed.
     }
 
     /** The bar's own menu: a way to move it without dragging, and to change the tabs. */
@@ -189,10 +220,7 @@ final class TabDrawers {
         }
         close();
         open = which;
-        title.setText(which.name);
-        drawer.setAccessibilityPaneTitle(home.getString(R.string.drawer_of, which.name));
-        job.setText(which.job);
-        job.setVisibility(which.job.isEmpty() ? View.GONE : View.VISIBLE);
+        showHead();
         guardianPage.setVisibility(
                 which.id.equals(Drawer.GUARDIAN.name()) ? View.VISIBLE : View.GONE);
         guardianLog.setVisibility(
@@ -206,6 +234,15 @@ final class TabDrawers {
         drawer.animate().translationY(0).alpha(1).setDuration(RISES_MS);
         darkenBarIcons(true);
         onChange.run();
+    }
+
+    /** The top of the open drawer: its name, what it is for, and a way to change it. */
+    private void showHead() {
+        title.setText(open.name);
+        drawer.setAccessibilityPaneTitle(home.getString(R.string.drawer_of, open.name));
+        job.setText(open.job);
+        job.setVisibility(open.job.isEmpty() ? View.GONE : View.VISIBLE);
+        edit.setVisibility(open.isOwners ? View.VISIBLE : View.GONE);
     }
 
     /** On a light drawer Android's clock and icons must be dark, whatever the wallpaper asked for. */

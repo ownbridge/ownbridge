@@ -168,12 +168,12 @@ final class TabStore {
             if (each.id.equals(id)) {
                 Drawer first = Drawer.named(id);
                 return new BarTab(id, nameOf(each), "", first == null ? View.NO_ID : first.tab,
-                        iconOf(each).symbol, Drawer.LINE_DP);
+                        iconOf(each).symbol, Drawer.LINE_DP, true);
             }
         }
         Drawer fixed = Drawer.valueOf(id);
         return new BarTab(id, context.getString(fixed.label), context.getString(fixed.job), fixed.tab,
-                fixed.symbol, Drawer.OWN_DP);
+                fixed.symbol, Drawer.OWN_DP, false);
     }
 
     /** What the owner called it, or what it was called at first. */

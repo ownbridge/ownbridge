@@ -289,6 +289,14 @@
                     android:textColor="@color/hint"
                     android:textSize="14sp" />
             </LinearLayout>
+
+            <Button
+                android:id="@+id/edit_tab"
+                style="@style/RoundButton"
+                android:layout_width="72dp"
+                android:layout_marginStart="8dp"
+                android:text="@string/edit"
+                android:visibility="gone" />
         </LinearLayout>
 
         <Button

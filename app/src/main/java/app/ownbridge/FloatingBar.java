@@ -30,7 +30,8 @@ import java.util.List;
  *
  * <ul>
  *   <li>Tap a symbol: its drawer opens.
- *   <li>Hold a symbol: its name shows. Slide it along the bar and it changes places.
+ *   <li>Hold a symbol: its name shows. Slide it along the bar and it changes places. Let go without
+ *       sliding and, if the tab is the owner's, a small menu opens to change or remove it.
  *   <li>Drag the grip: the bar moves along its edge, or to another edge.
  *   <li>Tap the grip: a small menu, to move the bar without dragging and to change the tabs.
  *   <li>Carry a desktop widget over a symbol: it lights up, and a drop there moves the widget.
@@ -51,6 +52,9 @@ public final class FloatingBar extends ViewGroup {
         void open(BarTab which);
 
         void openMenu();
+
+        /** One of the owner's own tabs was held, and let go without being moved. */
+        void held(BarTab which);
 
         /** The bar was carried to another place, and let go there. */
         void moved(BarPlan.Edge edge, float along);
@@ -473,6 +477,7 @@ public final class FloatingBar extends ViewGroup {
             return;
         }
         Tab tapped = !moved && lifted == null ? pressed : null;
+        Tab held = !moved ? lifted : null;
         boolean gripTapped = onGrip && !moved;
         boolean carried = onGrip && moved;
         boolean reordered = lifted != null && !tabs.equals(orderBefore);
@@ -487,6 +492,8 @@ public final class FloatingBar extends ViewGroup {
             grip.performClick();
         } else if (tapped != null) {
             tapped.performClick();
+        } else if (held != null && held.shown.isOwners && listener != null) {
+            listener.held(held.shown); // Not as a long click, which would buzz a second time.
         }
     }
 
@@ -653,6 +660,15 @@ public final class FloatingBar extends ViewGroup {
                     listener.open(shown);
                 }
             });
+            if (shown.isOwners) {
+                // For a screen reader. The bar takes every touch itself.
+                setOnLongClickListener(view -> {
+                    if (listener != null) {
+                        listener.held(shown);
+                    }
+                    return true;
+                });
+            }
         }
 
         void setLifted(boolean on) {
