@@ -4,13 +4,13 @@ package app.ownbridge;
 
 import android.security.keystore.KeyGenParameterSpec;
 import android.security.keystore.KeyInfo;
+import android.security.keystore.KeyPermanentlyInvalidatedException;
 import android.security.keystore.KeyProperties;
 
 import java.io.IOException;
 import java.security.GeneralSecurityException;
 import java.security.KeyStore;
 import java.security.ProviderException;
-import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
@@ -27,15 +27,15 @@ import javax.crypto.SecretKeyFactory;
  * - private: needs the owner's fingerprint, face or screen lock for every single use.
  *
  * The key store can also fail with errors that Java does not make us catch. All become a
- * {@link StoreException} here, so a key store in trouble never takes the home screen down.
+ * {@link StoreException} here, so a key store in trouble never takes the home screen down. Whether a key is
+ * there is asked through {@link SureKeys}, because Android also says no when it is in trouble.
  *
  * Both try the phone's separate security chip (StrongBox) first and fall back to the ordinary
  * secure hardware, and then to software, which is what a virtual phone has.
  */
 final class LockedKeys {
     private static final String PROVIDER = "AndroidKeyStore";
-    /** A key that is there only for a moment, to see whether the key store works. */
-    private static final String PROBE = "ownbridge.probe";
+    private static final SureKeys SURE = new SureKeys(new ThisPhone());
 
     private LockedKeys() {
     }
@@ -53,53 +53,37 @@ final class LockedKeys {
         }
     }
 
-    /**
-     * Whether there is a key under this name. Android also says no here when it is in trouble. Where that
-     * matters, use {@link #find}.
-     */
-    static boolean exists(String alias) throws StoreException {
-        try {
-            return open().containsAlias(alias);
-        } catch (GeneralSecurityException | IOException | RuntimeException failed) {
-            throw new StoreException("Cannot reach the key store", failed);
-        }
+    /** This phone's key store, asked with care. */
+    static SureKeys sure() {
+        return SURE;
     }
 
     /**
-     * Whether the key store works at this moment: it can make a key and find it again. This key is in the
-     * ordinary secure hardware, so it says nothing about StrongBox.
+     * Whether the phone can still give us this key. Fails if that cannot be told. It also fails for a key that
+     * is there but that Android has made unusable, because Android does not say here which of the two it is.
      */
-    static boolean work() throws StoreException {
-        makeMarker(PROBE);
-        boolean found = exists(PROBE);
-        delete(PROBE);
-        return found;
+    static boolean have(String alias) throws StoreException {
+        return SURE.has(alias);
     }
 
+    /** What is wrong with a store that has this key, as far as the key goes. */
+    static StoreTrouble troubleWith(String alias) {
+        return StoreTrouble.ofTheKey(asking(alias));
+    }
+
+    /** What is wrong with a store that has this key and did not open. */
+    static StoreTrouble whyNotOpen(String alias) {
+        return StoreTrouble.of(asking(alias));
+    }
+
+    /** Deletes the key if there is one. Fails unless it is seen to be gone. */
     static void delete(String alias) throws StoreException {
-        try {
-            KeyStore store = open();
-            if (store.containsAlias(alias)) {
-                store.deleteEntry(alias);
-            }
-        } catch (GeneralSecurityException | IOException | RuntimeException failed) {
-            throw new StoreException("Cannot delete the key", failed);
-        }
+        SURE.delete(alias);
     }
 
-    /** The names of all our keys that start like this. */
+    /** The names of all our keys that start like this. Fails if nobody can be sure that there are none. */
     static List<String> namesStartingWith(String start) throws StoreException {
-        try {
-            List<String> found = new ArrayList<>();
-            for (String alias : Collections.list(open().aliases())) {
-                if (alias.startsWith(start)) {
-                    found.add(alias);
-                }
-            }
-            return found;
-        } catch (GeneralSecurityException | IOException | RuntimeException failed) {
-            throw new StoreException("Cannot reach the key store", failed);
-        }
+        return SURE.startingWith(start);
     }
 
     /**
@@ -150,6 +134,61 @@ final class LockedKeys {
     }
 
     // ---- Inside ---------------------------------------------------------------------------
+
+    private static StoreTrouble.Keys asking(String alias) {
+        return new StoreTrouble.Keys() {
+            @Override
+            public boolean work() throws StoreException {
+                return SURE.work();
+            }
+
+            @Override
+            public boolean haveOurs() throws StoreException {
+                return have(alias);
+            }
+        };
+    }
+
+    /** Android's own answers, of which some cannot be believed. Only {@link SureKeys} may ask here. */
+    private static final class ThisPhone implements SureKeys.Phone {
+        @Override
+        public boolean has(String alias) throws StoreException {
+            return find(alias) != null;
+        }
+
+        @Override
+        public List<String> names() throws StoreException {
+            try {
+                return Collections.list(open().aliases());
+            } catch (GeneralSecurityException | IOException | RuntimeException failed) {
+                throw new StoreException("Cannot reach the key store", failed);
+            }
+        }
+
+        @Override
+        public void makeMarker(String alias) throws StoreException {
+            LockedKeys.makeMarker(alias);
+        }
+
+        @Override
+        public void delete(String alias) throws StoreException {
+            try {
+                open().deleteEntry(alias);
+            } catch (GeneralSecurityException | IOException | RuntimeException failed) {
+                throw new StoreException("Cannot delete the key", failed);
+            }
+        }
+    }
+
+    /** Whether this fault, from using a key, says that Android has made the key unusable for good. */
+    static boolean madeUnusable(Throwable fault) {
+        for (Throwable each = fault; each != null; each = each.getCause()) {
+            if (each instanceof KeyPermanentlyInvalidatedException) {
+                return true;
+            }
+        }
+        return false;
+    }
 
     private static KeyStore open() throws GeneralSecurityException, IOException {
         KeyStore store = KeyStore.getInstance(PROVIDER);

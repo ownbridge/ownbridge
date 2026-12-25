@@ -83,17 +83,7 @@ final class WorkingStore {
             records();
             return StoreTrouble.NONE;
         } catch (StoreException refused) {
-            return StoreTrouble.of(new StoreTrouble.Keys() {
-                @Override
-                public boolean work() throws StoreException {
-                    return LockedKeys.work();
-                }
-
-                @Override
-                public boolean haveOurs() throws StoreException {
-                    return LockedKeys.find(alias) != null; // Not exists(), see there.
-                }
-            });
+            return LockedKeys.whyNotOpen(alias);
         }
     }
 
@@ -114,7 +104,8 @@ final class WorkingStore {
     /**
      * Erases the hardware key first, then the data key and the records. With the hardware key gone
      * the data key cannot be unwrapped, so everything is unreadable at once, even if a file then
-     * refuses to delete (security review, A5). The file with the data key goes last. As long as that is
+     * refuses to delete (security review, A5). If the phone does not say that the key is gone, it stops there,
+     * with the files still in place. The file with the data key goes last. As long as that is
      * there, a store that was only erased in part still counts as one whose key is gone, and not as a new
      * one. Asking again finishes the job.
      */

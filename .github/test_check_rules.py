@@ -53,6 +53,11 @@ class CheckRulesTest(unittest.TestCase):
     def test_code_after_a_quoted_comment_sign_is_still_read(self):
         self.assertTrue(self.java('String s = "http://x"; Log.e("t", s);'))
 
+    def test_asking_for_a_key_the_unsure_way_is_found(self):
+        self.assertTrue(self.java('return store.containsAlias(alias);'))
+        self.assertTrue(self.java('return open()\n    .isKeyEntry(alias);'))
+        self.assertEqual([], self.java('return store.getKey(alias, null) != null; // not containsAlias('))
+
     def test_the_clipboard_is_found(self):
         self.assertTrue(self.java('getSystemService(ClipboardManager.class)'))
 

@@ -114,7 +114,7 @@ public class LockedStorageTest {
     public void eraseLeavesNothingBehind() throws Exception {
         store.records().put("mail", bytes("app password"));
         store.erase();
-        assertFalse(LockedKeys.exists(store.keyAlias()));
+        assertFalse(LockedKeys.have(store.keyAlias()));
         assertNull(new WorkingStore(context, TEST_NAME).records().get("mail"));
     }
 
@@ -276,7 +276,7 @@ public class LockedStorageTest {
     @Test
     public void askingAboutAStoreThatIsNotThereMakesNone() throws Exception {
         assertEquals(StoreTrouble.NONE, store.trouble());
-        assertFalse(LockedKeys.exists(store.keyAlias()));
+        assertFalse(LockedKeys.have(store.keyAlias()));
         assertFalse(new File(folder(), "data.key").exists());
     }
 
@@ -307,7 +307,7 @@ public class LockedStorageTest {
         loseTheKey();
         assertTrue(restarted().startAgain());
         assertArrayEquals(bytes("not to be touched"), Files.readAllBytes(ofTheOwner.toPath()));
-        assertTrue(LockedKeys.exists("ownbridge." + PRIVATE_TEST_NAME + ".key"));
+        assertTrue(LockedKeys.have("ownbridge." + PRIVATE_TEST_NAME + ".key"));
     }
 
     // ---- The private store and the page -----------------------------------------------------
@@ -327,6 +327,27 @@ public class LockedStorageTest {
                 KeyEnvelope.pack(new byte[KeyEnvelope.NONCE_BYTES], new byte[48]));
         assertEquals(PrivateStore.State.BROKEN,
                 new PrivateStore(context, PRIVATE_TEST_NAME).state());
+    }
+
+    /** Any key will do here: the state asks only whether it is there. */
+    @Test
+    public void aPrivateStoreWithItsKeyIsLockedAndErasingTakesBothAway() throws Exception {
+        String alias = "ownbridge." + PRIVATE_TEST_NAME + ".key";
+        File file = new File(context.getFilesDir(), "locked/" + PRIVATE_TEST_NAME + "/data.key");
+        KeyEnvelope.writeWhole(file, KeyEnvelope.pack(new byte[KeyEnvelope.NONCE_BYTES], new byte[48]));
+        LockedKeys.makeWorking(alias);
+        PrivateStore owners = new PrivateStore(context, PRIVATE_TEST_NAME);
+        assertEquals(PrivateStore.State.LOCKED, owners.state());
+        owners.erase();
+        assertFalse(LockedKeys.have(alias));
+        assertFalse(file.exists());
+    }
+
+    @Test
+    public void deletingAKeyThatIsNotThereIsFine() throws Exception {
+        LockedKeys.delete("ownbridge.never-made");
+        assertFalse(LockedKeys.have("ownbridge.never-made"));
+        assertEquals(0, LockedKeys.namesStartingWith("ownbridge.never-made").size());
     }
 
     @Test
