@@ -66,7 +66,8 @@ final class GridPreview extends View {
         int width = MeasureSpec.getSize(widthSpec);
         int inner = width - Math.round(2 * PAGE_SIDE_DP * dp);
         int rows = mostUsedRows + pinnedRows;
-        int height = Math.round(2 * CAPTION_DP * dp) + rows * cellHeight(inner)
+        int captions = (mostUsedRows > 0 ? 1 : 0) + (pinnedRows > 0 ? 1 : 0);
+        int height = Math.round(captions * CAPTION_DP * dp) + rows * cellHeight(inner)
                 + Math.round(GAP_DP * dp);
         setMeasuredDimension(width, height);
     }
@@ -80,8 +81,11 @@ final class GridPreview extends View {
         block(canvas, getContext().getString(R.string.pinned_apps), pinnedRows, side, inner, top);
     }
 
-    /** One captioned block of rows. Returns where the next block starts. */
+    /** One captioned block of rows, or nothing if it has none. Returns where the next block starts. */
     private float block(Canvas canvas, String title, int rows, int left, int inner, float top) {
+        if (rows == 0) {
+            return top;
+        }
         canvas.drawText(title, left, top + CAPTION_DP * dp * 0.75f, caption);
         top += CAPTION_DP * dp;
         int cellWidth = inner / columns;

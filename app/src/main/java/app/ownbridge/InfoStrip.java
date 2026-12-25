@@ -18,7 +18,8 @@ import java.util.Locale;
 /**
  * OwnBridge's own space above the pinned and most used apps. It says the time, the date and the next
  * alarm. Below that, each of OwnBridge's services has a place for its status. Only the Guardian is
- * built, so the others are grey and say so. If the Guardian is asleep, a line below says so too, because
+ * built, and a tap on its place opens its page. The Assistant and the Librarian are grey and say that they
+ * come later. The last place is a ring without words, kept free. If the Guardian is asleep, a line below says so too, because
  * then messages may be missed. It also says so if the Guardian's storage does not open. Other apps' widgets
  * do not go here. It needs no permission: Android tells any app when the next alarm clock goes off.
  */
@@ -40,12 +41,17 @@ final class InfoStrip {
         strip = home.findViewById(R.id.info_strip);
         alarm = home.findViewById(R.id.info_alarm);
         services = home.findViewById(R.id.info_services);
-        for (int label : new int[] {R.string.guardian, R.string.assistant, R.string.librarian,
-                R.string.spare_place}) {
-            View place = home.getLayoutInflater().inflate(R.layout.service_place, services, false);
-            ((TextView) place.findViewById(R.id.service_name)).setText(label);
-            services.addView(place);
-        }
+        View guardian = addPlace(R.string.guardian, R.string.not_set_up);
+        guardian.setBackgroundResource(R.drawable.place_press);
+        guardian.setMinimumHeight(Math.round(48 * home.getResources().getDisplayMetrics().density));
+        guardian.setOnClickListener(view -> {
+            if (strip.isShown()) { // Not after a swipe that has just shut the panel.
+                home.startActivity(new Intent(home, GuardianActivity.class));
+            }
+        });
+        addPlace(R.string.assistant, R.string.comes_later);
+        addPlace(R.string.librarian, R.string.comes_later);
+        addPlace(0, 0).setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
         warning = home.findViewById(R.id.guardian_warning);
         warning.setOnClickListener(view -> home.startActivity(new Intent(home,
                 shown == GuardianState.Status.ASLEEP ? GuardianActivity.class : StorageActivity.class)));
@@ -55,6 +61,21 @@ final class InfoStrip {
         TextClock day = home.findViewById(R.id.info_date);
         day.setFormat12Hour(date);
         day.setFormat24Hour(date);
+    }
+
+    /** Adds a place for a service, grey, with these words. Zero is for none. */
+    private View addPlace(int name, int status) {
+        View place = home.getLayoutInflater().inflate(R.layout.service_place, services, false);
+        ((TextView) place.findViewById(R.id.service_name)).setText(name == 0 ? "" : home.getString(name));
+        ((TextView) place.findViewById(R.id.service_status)).setText(
+                status == 0 ? "" : home.getString(status));
+        services.addView(place);
+        return place;
+    }
+
+    /** The Guardian's place takes touches for its tap, so it hands the panel its swipes. */
+    void passSwipesTo(SwipeListener.Gestures panel) {
+        services.getChildAt(0).setOnTouchListener(new SwipeListener(home, false, panel));
     }
 
     /** Shows or hides the strip. The alarm is read again each time it is shown. */

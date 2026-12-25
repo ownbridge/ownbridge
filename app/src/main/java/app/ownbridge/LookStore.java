@@ -156,7 +156,7 @@ final class LookStore {
     }
 
     int pinnedRows() {
-        return GridPlan.clampRows(saved.getInt("pinnedRows", GridPlan.MIN_ROWS));
+        return GridPlan.clampRows(saved.getInt("pinnedRows", GridPlan.STANDARD_ROWS));
     }
 
     void setPinnedRows(int rows) {
@@ -164,7 +164,7 @@ final class LookStore {
     }
 
     int mostUsedRows() {
-        return GridPlan.clampRows(saved.getInt("mostUsedRows", GridPlan.MIN_ROWS));
+        return GridPlan.clampRows(saved.getInt("mostUsedRows", GridPlan.STANDARD_ROWS));
     }
 
     void setMostUsedRows(int rows) {

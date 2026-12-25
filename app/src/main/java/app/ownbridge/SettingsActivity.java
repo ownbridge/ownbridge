@@ -189,10 +189,12 @@ public final class SettingsActivity extends LookedActivity {
                 }));
         content.addView(columnsRow(R.string.apps_per_row, look.columns(), look::setColumns));
         content.addView(rowsRow(R.string.pinned_rows, look.pinnedRows(), look::setPinnedRows,
-                getString(R.string.pinned_rows_summary, look.pinnedCapacity())));
+                look.pinnedRows() == 0 ? getString(R.string.pinned_rows_none)
+                        : getString(R.string.pinned_rows_summary, look.pinnedCapacity())));
         content.addView(rowsRow(R.string.most_used_rows, look.mostUsedRows(),
                 look::setMostUsedRows,
-                getString(R.string.most_used_rows_summary, look.mostUsedCapacity())));
+                look.mostUsedRows() == 0 ? getString(R.string.most_used_rows_none)
+                        : getString(R.string.most_used_rows_summary, look.mostUsedCapacity())));
     }
 
     private void addDrawer() {

@@ -338,6 +338,11 @@ public class HomeActivity extends LookedActivity {
     }
 
     /** For the tests on the virtual phone. */
+    AppMenu appMenu() {
+        return appMenu;
+    }
+
+    /** For the tests. */
     PanelCarry panelCarry() {
         return carry;
     }
