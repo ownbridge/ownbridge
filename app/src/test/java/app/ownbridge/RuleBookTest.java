@@ -34,6 +34,8 @@ public class RuleBookTest {
         /** How many changes still work, or -1 for all. Once it has stopped, everything after it fails too. */
         int stopAfter = -1;
         boolean stopHavingDoneIt;
+        /** So many reads fail from now on, as when a file cannot be read for a moment. */
+        int badReads;
 
         private void change(Runnable change) throws StoreException {
             boolean stop = stopAfter == 0;
@@ -54,7 +56,11 @@ public class RuleBookTest {
         }
 
         @Override
-        public byte[] get(String name) {
+        public byte[] get(String name) throws StoreException {
+            if (badReads > 0) {
+                badReads--;
+                throw new StoreException("cannot read");
+            }
             byte[] value = all.get(name);
             return value == null ? null : value.clone();
         }
@@ -272,6 +278,56 @@ public class RuleBookTest {
         }
         assertEquals(RuleBook.State.LOST, store.open(false).state());
         assertEquals("also once the rest is empty", RuleBook.State.LOST, store.open(true).state());
+    }
+
+    /** One bad moment looks like damage. Starting again then must not wipe what is still there. */
+    @Test
+    public void oneFailedReadCostsTheOwnerNothing() throws Exception {
+        store.all.put(RuleBook.OLD_LIST, oldList("work", Long.MAX_VALUE));
+        for (int bad = 1; bad <= 2; bad++) {
+            store.badReads = bad;
+            RuleBook book = store.open(false);
+            assertNull(book.rules());
+            store.badReads = 0;
+            book.startAgain();
+            assertTrue(book.rules().leavesOut("work"));
+        }
+        assertEquals(Collections.singleton(GUARDED), store.all.keySet());
+
+        store.badReads = 1; // Now it is the guarded settings themselves.
+        RuleBook book = store.open(false);
+        assertEquals(RuleBook.State.NOT_TRUSTED, book.state());
+        book.lookAgainUnlessKnown();
+        book.lookIfNeeded();
+        assertTrue(book.rules().leavesOut("work"));
+    }
+
+    @Test
+    public void aMoveThatDidNotFitIsFinishedLater() throws Exception {
+        store.all.put(RuleBook.OLD_LIST, oldList("work", Long.MAX_VALUE));
+        store.stopAfter = 0;
+        RuleBook book = store.open(false);
+        store.stopAfter = -1;
+        book.finishTheMove();
+        assertEquals(Collections.singleton(GUARDED), store.all.keySet());
+        assertTrue(book.rules().leavesOut("work"));
+    }
+
+    @Test
+    public void savedRulesWithALevelAChatCannotHaveAreRefused() throws Exception {
+        byte[] good = some().bytes();
+        for (LogEntry.Level level : new LogEntry.Level[] {LogEntry.Level.LEFT_ALONE, LogEntry.Level.DIGEST}) {
+            byte[] bad = good.clone();
+            bad[bad.length - 1] = (byte) level.ordinal();
+            bad[bad.length - 2] = 0; // One person.
+            boolean refused = false;
+            try {
+                GuardianRules.read(bad);
+            } catch (IOException right) {
+                refused = true;
+            }
+            assertTrue(refused);
+        }
     }
 
     // ---- Trust ----------------------------------------------------------------------------

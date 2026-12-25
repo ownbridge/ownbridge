@@ -74,6 +74,8 @@ final class NoticeReader {
         }
         notice.lasting |= (inside.flags
                 & (Notification.FLAG_ONGOING_EVENT | Notification.FLAG_FOREGROUND_SERVICE)) != 0;
+        notice.mustStay = inside.fullScreenIntent != null
+                || (inside.flags & (Notification.FLAG_NO_CLEAR | Notification.FLAG_INSISTENT)) != 0;
     }
 
     /** @param shortcut what Android knows a conversation by, or null */
@@ -84,6 +86,7 @@ final class NoticeReader {
         }
         notice.lasting |= style.endsWith("MediaStyle") || style.endsWith("MediaCustomViewStyle")
                 || extras.getInt(Notification.EXTRA_PROGRESS_MAX) > 0;
+        notice.mustStay |= extras.getBoolean(Notification.EXTRA_PROGRESS_INDETERMINATE);
         if (notice.kind != Notice.Kind.OTHER) {
             return; // Its words are not kept, so they are not read either.
         }
@@ -96,12 +99,33 @@ final class NoticeReader {
             CharSequence[] lines = extras.getCharSequenceArray(Notification.EXTRA_TEXT_LINES);
             notice.text = lines == null || lines.length == 0 ? "" : cut(lines[0], LONGEST);
         }
+        readBehind(notice, extras);
         notice.chat = cut(extras.getCharSequence(Notification.EXTRA_CONVERSATION_TITLE), LONGEST_NAME);
         notice.group = extras.getBoolean(Notification.EXTRA_IS_GROUP_CONVERSATION);
         readMessages(notice, extras);
         if (!notice.messages.isEmpty() || notice.category.equals(Notification.CATEGORY_MESSAGE)) {
             notice.chatId = Notice.chatIdOf(notice.app, shortcut);
         }
+    }
+
+    /** The owner can unfold these on the screen, so a code in them counts too. */
+    private static void readBehind(Notice notice, Bundle extras) {
+        StringBuilder behind = new StringBuilder();
+        for (String name : new String[] {Notification.EXTRA_BIG_TEXT, Notification.EXTRA_TITLE_BIG,
+                Notification.EXTRA_SUB_TEXT, Notification.EXTRA_SUMMARY_TEXT}) {
+            CharSequence words = extras.getCharSequence(name);
+            notice.mustStay |= words != null && words.length() > LONGEST;
+            behind.append(cut(words, LONGEST)).append('\n');
+        }
+        CharSequence[] lines = extras.getCharSequenceArray(Notification.EXTRA_TEXT_LINES);
+        if (lines != null) {
+            notice.mustStay |= lines.length > MOST_MESSAGES;
+            for (int i = 0; i < Math.min(lines.length, MOST_MESSAGES); i++) {
+                notice.mustStay |= lines[i] != null && lines[i].length() > LONGEST_NAME;
+                behind.append(cut(lines[i], LONGEST_NAME)).append('\n');
+            }
+        }
+        notice.behind = behind.toString();
     }
 
     private static void readMessages(Notice notice, Bundle extras) {
@@ -123,7 +147,9 @@ final class NoticeReader {
                     cut(each.getText(), LONGEST), each.getTimestamp(), isOwner(sender, owner));
             signs += message.sender.length() + message.text.length();
             notice.messages.add(0, message);
+            notice.mustStay |= each.getText() != null && each.getText().length() > LONGEST;
         }
+        notice.mustStay |= notice.messages.size() < packed.length;
     }
 
     /**

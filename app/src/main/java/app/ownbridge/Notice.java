@@ -46,6 +46,10 @@ final class Notice {
     boolean secret;
     /** Its app made it in a way that could not be read. */
     boolean notUnderstood;
+    /** Not all of it was read, or it asks for attention in a special way. So it must not be hidden. */
+    boolean mustStay;
+    /** Words in it that are not in the log, but that may give away a login code. */
+    String behind = "";
     /** It was already there when the Guardian woke. */
     boolean late;
 

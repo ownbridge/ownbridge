@@ -56,6 +56,8 @@ final class GuardianLog {
     /** The marks of the messages that the log of an erased store saw. None of their words. */
     private static List<Long> before = Collections.emptyList();
     private static long tidiedAt;
+    /** When the owner's rules were last looked for while they were not known. */
+    private static long lookedForRulesAt;
     private static boolean saveIsPlanned;
     /** The keys of summaries that wait, with how often, and those that went away meanwhile. */
     private static final Map<String, Integer> SUMMARIES = new HashMap<>();
@@ -72,7 +74,7 @@ final class GuardianLog {
         List<LogEntry> entries = Collections.emptyList();
         /** What the owner decided, or null if that is not known. */
         GuardianRules rules = GuardianRules.NONE;
-        /** Why they are not known, or that they are. */
+        /** Why they are not known, or that they are. If nobody could look now, {@link #trouble} says why. */
         RuleBook.State rulesState = RuleBook.State.KNOWN;
         int over;
         int damagedPages;
@@ -204,13 +206,7 @@ final class GuardianLog {
             opened[0] = true;
             log.countOver(TURNED_AWAY.getAndSet(0));
             long erasedAt = erasedAt(context, now);
-            for (LogEntry each : sorter.sort(notice, log.book().rules(), now)) {
-                if (log.mayLog(each, erasedAt, now)) {
-                    log.add(each);
-                } else {
-                    log.skip(each);
-                }
-            }
+            log.addAll(sorter.sort(notice, log.book().rules(), now), erasedAt, now);
         });
         if (!opened[0]) {
             TURNED_AWAY.incrementAndGet(); // It is lost, and counted once the store opens again.
@@ -261,6 +257,9 @@ final class GuardianLog {
                 look.rulesState = RuleBook.State.LOST;
             }
             if (wasStarted(app)) {
+                look.rules = null; // Until they were seen. The store may not open.
+                look.rulesState = RuleBook.State.LOOK_AGAIN;
+                lookedForRulesAt = 0; // The owner is looking, so look now.
                 if (log != null && log.hasUnsaved() || !saveTrouble.isEmpty()) {
                     save(app);
                 }
@@ -430,8 +429,14 @@ final class GuardianLog {
         long now = System.currentTimeMillis();
         if (wasStarted(context) && Math.abs(now - tidiedAt) >= TIDY_EVERY_MS) {
             tidiedAt = now;
-            withCare(context, log -> log.tidy(now));
+            withCare(context, log -> {
+                log.tidy(now);
+                log.book().finishTheMove();
+            });
             tidyTrouble = trouble;
+            if (!trouble.isEmpty()) {
+                tidiedAt = now - TIDY_EVERY_MS + TRY_AGAIN_AFTER_MS;
+            }
         }
     }
 
@@ -451,6 +456,11 @@ final class GuardianLog {
                 log = opened;
                 store = now;
                 saved(context).edit().putBoolean(STARTED, true).commit();
+            }
+            if (log.book().rules() == null
+                    && Math.abs(System.currentTimeMillis() - lookedForRulesAt) >= TRY_AGAIN_AFTER_MS) {
+                lookedForRulesAt = System.currentTimeMillis();
+                log.book().lookAgainUnlessKnown();
             }
             log.book().lookIfNeeded(); // If nobody can tell how the rules stand, nothing is done at all.
             work.on(log);

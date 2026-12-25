@@ -468,6 +468,28 @@ public class GuardianLogTest {
         assertTrue(read(builder().setProgress(100, 5, false).build()).lasting);
     }
 
+    @Test
+    public void whatIsNotReadInFullOrAsksForAttentionMustStay() {
+        assertFalse(read(builder().setContentTitle("Sale").setContentText("Now").build()).mustStay);
+        String wide = new String(new char[3000]).replace("\0", "w");
+        Person bob = new Person.Builder().setName("Bob").build();
+        Notification.MessagingStyle many = new Notification.MessagingStyle(
+                new Person.Builder().setName("Me").build());
+        for (int i = 0; i < 20; i++) {
+            many.addMessage(wide, i, bob);
+        }
+        assertTrue("cut short", read(builder().setStyle(many).build()).mustStay);
+        Notification noClear = builder().build();
+        noClear.flags |= Notification.FLAG_NO_CLEAR;
+        assertTrue(read(noClear).mustStay);
+        assertTrue(read(builder().setProgress(0, 0, true).build()).mustStay);
+        Notice unfold = read(builder().setContentText("New message").setStyle(
+                new Notification.BigTextStyle().bigText("Your code is 482913")).build());
+        assertTrue(unfold.behind.contains("482913"));
+        Notice lines = read(builder().setStyle(new Notification.InboxStyle().addLine("one").addLine("two")).build());
+        assertTrue(lines.behind.contains("two"));
+    }
+
     /** Any app can post these. None may cause a fault, or that app could put the Guardian to sleep. */
     @Test
     public void notificationsMadeToCauseAFaultCauseNone() {

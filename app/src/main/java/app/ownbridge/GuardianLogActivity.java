@@ -106,7 +106,7 @@ public final class GuardianLogActivity extends LookedActivity {
         if (look.rulesState == RuleBook.State.NOT_TRUSTED) {
             top.addView(rows.action(R.string.guardian_rules_old, getString(R.string.guardian_rules_old_summary),
                     () -> startActivity(new Intent(this, StorageActivity.class))));
-        } else if (look.rules == null) {
+        } else if (look.rulesState == RuleBook.State.LOST) {
             top.addView(rows.action(R.string.guardian_rules_lost,
                     getString(R.string.guardian_rules_lost_summary), this::confirmStartAgain));
         }
@@ -216,7 +216,9 @@ public final class GuardianLogActivity extends LookedActivity {
                 .setMessage(R.string.guardian_rules_lost_message)
                 .setNegativeButton(android.R.string.cancel, null)
                 .setPositiveButton(R.string.guardian_rules_start_again, (dialog, which) ->
-                        GuardianLog.startRulesAgain(this, told(this, this::refresh)))
+                        OwnerCheck.ask(this, R.string.guardian_rules, R.string.guarded_prompt_subtitle,
+                                () -> GuardianLog.startRulesAgain(this, told(this, this::refresh)),
+                                told(this, this::refresh)))
                 .show());
     }
 

@@ -68,8 +68,13 @@ public class NoticeRulesTest {
     }
 
     @Test
-    public void twoOtherPeopleMakeAGroupEvenIfTheAppDoesNotSaySo() {
-        for (LogEntry each : entries(chat(false, from("Anna", "one", NOW), from("Bob", "two", NOW)))) {
+    public void twoOtherPeopleInAChatWithANameMakeAGroupEvenIfTheAppDoesNotSaySo() {
+        Notice two = chat(false, from("Anna", "one", NOW), from("Bob", "two", NOW));
+        for (LogEntry each : entries(two)) {
+            assertEquals("one person with a new name looks the same", LogEntry.Level.SHOW, each.level);
+        }
+        two.chat = "Dads";
+        for (LogEntry each : entries(two)) {
             assertEquals(LogEntry.Level.DIGEST, each.level);
         }
     }
@@ -293,6 +298,21 @@ public class NoticeRulesTest {
         secret.secret = true;
         assertFalse(hidden(secret, hiding()));
         assertEquals("not even which chat", 0, first(secret, hiding()).chatId);
+        Notice stays = bob();
+        stays.mustStay = true;
+        assertFalse(hidden(stays, hiding()));
+        Notice guessed = chat(false, from("Ann", "one", NOW - 9), from("Bob", "two", NOW - 8));
+        guessed.chat = "Dads";
+        assertFalse("its app does not say that it is a group", hidden(guessed, hiding()));
+        assertFalse("one too old for the log", hidden(group(from("Bob", "old", NOW - NoticeRules.KEEP_MS - 1),
+                from("Bob", "one", NOW - 9)), hiding()));
+        Notice unfold = notice("social", "Bank", "New message");
+        unfold.behind = "Your code is 482913";
+        assertFalse(hidden(unfold, hiding()));
+        assertEquals(LogEntry.Withheld.CODE, only(unfold).withheld);
+        Notice chat = bob();
+        chat.behind = "Your code is 482913";
+        assertFalse(hidden(chat, hiding()));
         Notice summary = bob();
         summary.summary = true;
         assertFalse(hidden(summary, hiding()));

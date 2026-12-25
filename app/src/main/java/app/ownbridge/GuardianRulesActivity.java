@@ -13,7 +13,6 @@ import android.view.WindowInsets;
 import android.view.WindowManager;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
-import android.widget.Toast;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -81,6 +80,12 @@ public final class GuardianRulesActivity extends LookedActivity {
     }
 
     @Override
+    protected void onStart() {
+        super.onStart();
+        ownerIsHere = false; // Also if an answer came after the page was left.
+    }
+
+    @Override
     protected void onStop() {
         ownerIsHere = false;
         super.onStop();
@@ -107,7 +112,8 @@ public final class GuardianRulesActivity extends LookedActivity {
             content.addView(rows.action(R.string.guardian_rules_unknown,
                     getString(R.string.guardian_rules_unknown_summary),
                     () -> startActivity(new Intent(this, GuardianLogActivity.class))));
-        } else {
+        }
+        if (look.rules != null) {
             showChats(look, names);
             showApps(look.rules, names);
         }
@@ -176,8 +182,9 @@ public final class GuardianRulesActivity extends LookedActivity {
         for (int i = 0; i < levels.size(); i++) {
             words[i + 1] = getString(GuardianLogActivity.wordFor(levels.get(i)));
         }
-        int now = chosen == null ? 0 : levels.indexOf(chosen.level) + 1;
-        CoveredTaps.guard(new AlertDialog.Builder(this)
+        // None is marked if the chat has a level that it could not get now, so any choice still counts.
+        int now = chosen == null ? 0 : levels.contains(chosen.level) ? levels.indexOf(chosen.level) + 1 : -1;
+        AlertDialog question = new AlertDialog.Builder(this)
                 .setTitle(name)
                 .setSingleChoiceItems(words, now, (dialog, which) -> {
                     dialog.dismiss();
@@ -188,7 +195,10 @@ public final class GuardianRulesActivity extends LookedActivity {
                     }
                 })
                 .setNegativeButton(android.R.string.cancel, null)
-                .show());
+                .create();
+        question.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE); // It has the name in it.
+        question.show();
+        CoveredTaps.guard(question);
     }
 
     private void change(GuardianLog.RuleChange change) {
@@ -199,11 +209,6 @@ public final class GuardianRulesActivity extends LookedActivity {
         OwnerCheck.ask(this, R.string.guardian_rules, R.string.guarded_prompt_subtitle, () -> {
             ownerIsHere = true;
             GuardianLog.changeRules(this, change, GuardianLogActivity.told(this, this::refresh));
-        }, why -> {
-            if (!isDestroyed()) {
-                Toast.makeText(this, why, Toast.LENGTH_LONG).show();
-                refresh();
-            }
-        });
+        }, GuardianLogActivity.told(this, this::refresh));
     }
 }

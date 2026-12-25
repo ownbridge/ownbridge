@@ -16,7 +16,9 @@ import java.util.Arrays;
  * back later changes nothing.
  *
  * <p>A key store that does not answer for a moment is not the same as rules that are lost. So that is never
- * remembered as an answer: it throws, and the next one to ask looks again.
+ * remembered as an answer: it throws, and the next one to ask looks again. A file that could not be read
+ * once looks like one that is damaged. So nothing is ever started again without a fresh look, and whoever
+ * uses this looks again now and then as long as the rules are not known.
  *
  * <p>Plain Java. For one thread.
  */
@@ -86,6 +88,21 @@ final class RuleBook {
         }
     }
 
+    /** That the rules are not known may have passed. If they are known, nothing happens. */
+    void lookAgainUnlessKnown() {
+        if (state != State.KNOWN) {
+            lookAgain();
+        }
+    }
+
+    /** Tries again to move the old list, if the phone was too full for it before. */
+    void finishTheMove() throws StoreException {
+        lookIfNeeded();
+        if (toBeMoved) {
+            save(rules);
+        }
+    }
+
     void change(GuardianRules next) throws StoreException {
         lookIfNeeded();
         if (state != State.KNOWN) {
@@ -98,6 +115,7 @@ final class RuleBook {
 
     /** The owner starts again without any rules. Does nothing if the rules are known after all. */
     void startAgain() throws StoreException {
+        lookAgain(); // What was found before may have been one bad moment, and this cannot be undone.
         lookIfNeeded();
         if (state != State.KNOWN) {
             save(GuardianRules.NONE); // Refused by the guarded settings if those are not trusted.

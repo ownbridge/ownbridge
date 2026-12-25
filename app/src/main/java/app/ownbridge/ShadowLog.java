@@ -80,7 +80,10 @@ final class ShadowLog {
     private List<LogEntry> lines = new ArrayList<>();
     private int bytes;
     private boolean unsaved;
-    /** The messages that were seen before, by their mark. The one not seen for longest goes first. */
+    /**
+     * The messages that were seen before, by their mark, and whether the log kept them. The one not seen
+     * for longest goes first.
+     */
     private final Map<Long, Boolean> known = new LinkedHashMap<Long, Boolean>(16, 0.75f, true) {
         @Override
         protected boolean removeEldestEntry(Map.Entry<Long, Boolean> eldest) {
@@ -121,7 +124,7 @@ final class ShadowLog {
         }
         pages.put(page.number, page);
         for (LogEntry each : found) {
-            remember(each);
+            remember(each, true);
             today.merge(dayOf(each), 1, Integer::sum);
         }
         if (newest == null || page.number > newest.number) {
@@ -162,7 +165,7 @@ final class ShadowLog {
 
     /** It is not logged, and not later either when its app posts it again. */
     void skip(LogEntry entry) {
-        remember(entry);
+        remember(entry, false);
     }
 
     /** The marks of the messages that were seen, for the log that takes the place of this one. */
@@ -171,27 +174,57 @@ final class ShadowLog {
     }
 
     void rememberMarks(List<Long> marks) {
-        marks.forEach(mark -> known.put(mark, true));
+        marks.forEach(mark -> known.put(mark, false));
     }
 
-    private void remember(LogEntry entry) {
-        known.put(entry.mark, true);
+    private void remember(LogEntry entry, boolean kept) {
+        known.put(entry.mark, kept);
         if (!entry.hasTime()) {
-            known.put(entry.markWithoutTime, true);
+            known.put(entry.markWithoutTime, kept);
         }
     }
 
+    /** Whether the log kept this message when it saw it before. Null if it did not see it. */
+    private Boolean keptBefore(LogEntry entry) {
+        Boolean kept = known.get(entry.mark);
+        return kept != null || entry.hasTime() ? kept : known.get(entry.markWithoutTime);
+    }
+
     // ---- Adding ---------------------------------------------------------------------------
+
+    /**
+     * Adds the lines of one notification. It can only be hidden as a whole, so if one of its messages is
+     * not in the log, none of them is marked as one that would be hidden.
+     *
+     * @param erasedAt when the log was last erased, or 0
+     */
+    void addAll(List<LogEntry> entries, long erasedAt, long now) throws StoreException {
+        boolean all = true;
+        int fresh = 0;
+        for (LogEntry each : entries) {
+            Boolean kept = keptBefore(each);
+            all &= mayLog(each, erasedAt, now) && (kept == null || kept);
+            fresh += kept == null ? 1 : 0;
+        }
+        all &= entries.isEmpty()
+                || today.getOrDefault(dayOf(entries.get(0)), 0) + fresh <= MOST_A_DAY;
+        for (LogEntry each : entries) {
+            if (mayLog(each, erasedAt, now)) {
+                add(all ? each : each.with(LogEntry.Hiding.NO));
+            } else {
+                skip(each);
+            }
+        }
+    }
 
     /**
      * Adds a line, unless the message was seen before or its app is over its number for the day. It is
      * saved at the next {@link #save}.
      */
     void add(LogEntry entry) throws StoreException {
-        boolean seen = known.containsKey(entry.mark)
-                || !entry.hasTime() && known.containsKey(entry.markWithoutTime);
-        remember(entry);
-        if (seen) {
+        Boolean kept = keptBefore(entry);
+        remember(entry, kept != null && kept);
+        if (kept != null) {
             return;
         }
         if (newest == null || lines.size() >= LINES_A_PAGE || bytes >= BYTES_A_PAGE) {
@@ -211,6 +244,7 @@ final class ShadowLog {
             return;
         }
         today.merge(dayOf(entry), 1, Integer::sum);
+        remember(entry, true);
         lines.add(entry);
         bytes += entry.size();
         newest.count(lines);

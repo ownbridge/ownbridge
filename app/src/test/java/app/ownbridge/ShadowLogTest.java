@@ -266,13 +266,7 @@ public class ShadowLogTest {
         for (Notice.Message each : messages) {
             notice.messages.add(each);
         }
-        for (LogEntry each : NoticeRules.entries(notice, GuardianRules.NONE, posted + 1)) {
-            if (log.mayLog(each, erasedAt, posted + 1)) {
-                log.add(each);
-            } else {
-                log.skip(each);
-            }
-        }
+        log.addAll(NoticeRules.entries(notice, GuardianRules.NONE, posted + 1), erasedAt, posted + 1);
     }
 
     @Test
@@ -484,6 +478,64 @@ public class ShadowLogTest {
     public void rulesThatAreStillThereCountAlsoIfTheyWereThoughtLost() throws Exception {
         leaveOut("work", true, NOW);
         assertEquals(Collections.singletonList("work"), open(memory, true).book().rules().leftOutApps());
+    }
+
+    private static List<LogEntry> group(int from, int to) {
+        List<LogEntry> lines = new ArrayList<>();
+        for (int i = from; i < to; i++) {
+            lines.add(entry("chat", "line " + i, NOW + i).inChat(5, true).with(LogEntry.Hiding.WOULD_BE));
+        }
+        return lines;
+    }
+
+    private long marked() {
+        return log.newestFirst(NOW).stream().filter(each -> each.hiding != LogEntry.Hiding.NO).count();
+    }
+
+    /** A notification is hidden as a whole, so all of it must be in the log. */
+    @Test
+    public void nothingIsMarkedIfAMessageOfItIsNotInTheLog() throws Exception {
+        log.addAll(group(0, 3), NOW + 1, NOW + 9); // One of before the log was erased.
+        assertEquals(1, log.newestFirst(NOW).size());
+        log.addAll(group(0, 4), 0, NOW + 9); // It was seen and not kept, so it still is not there.
+        assertEquals(0, marked());
+        log.addAll(group(2, 5), 0, NOW + 9); // These are all there, or new.
+        assertEquals(1, marked());
+
+        leaveOut("chat", true, NOW);
+        leaveOut("chat", false, NOW + 5);
+        log.addAll(group(5, 7), 0, NOW + 9);
+        assertEquals(1, marked());
+        assertEquals(4, log.newestFirst(NOW).size());
+    }
+
+    @Test
+    public void nothingIsMarkedIfTheDayIsFull() throws Exception {
+        for (int i = 0; i < ShadowLog.MOST_A_DAY - 1; i++) {
+            log.add(entry("chat", "before " + i, NOW));
+        }
+        log.addAll(group(0, 2), 0, NOW + 9);
+        assertEquals(ShadowLog.MOST_A_DAY, log.newestFirst(NOW).size());
+        assertEquals(0, marked());
+    }
+
+    @Test
+    public void pagesWithoutAnyRulesMeanThatTheRulesAreLost() throws Exception {
+        log.add(entry("a", "one", NOW));
+        log.save();
+        for (byte[] page : new byte[][] {memory.all.get("log.page.0"), new byte[] {1}}) {
+            Memory made = new Memory();
+            made.all.put("log.page.0", page);
+            assertEquals(RuleBook.State.LOST, open(made, false).book().state());
+        }
+    }
+
+    @Test
+    public void aLineLoggedAtAnotherTimeKeepsItsChatAndMark() {
+        LogEntry moved = group(0, 1).get(0).loggedAt(7);
+        assertEquals(5, moved.chatId);
+        assertTrue(moved.group);
+        assertEquals(LogEntry.Hiding.WOULD_BE, moved.hiding);
     }
 
     /** Pages as 0.3.96 left them. Their lines say nothing about chats, and none is lost. */

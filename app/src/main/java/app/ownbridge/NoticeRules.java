@@ -40,6 +40,7 @@ final class NoticeRules {
                 || all == LogEntry.Withheld.ALARM) {
             LogEntry.Withheld why = all != LogEntry.Withheld.NOTHING ? all
                     : LoginCodes.mayHold(notice.text, notice.title)
+                            || LoginCodes.mayHold(notice.behind, notice.title)
                             || LoginCodes.mayHold(notice.title) // Here the title may be the code.
                             ? LogEntry.Withheld.CODE : LogEntry.Withheld.NOTHING;
             String line = why == LogEntry.Withheld.NOTHING ? firstLine(notice.text) : "";
@@ -52,10 +53,11 @@ final class NoticeRules {
             }
             return marked(notice, entries, rules, entries.isEmpty());
         }
-        boolean somethingIsMissing = false;
+        boolean somethingIsMissing = LoginCodes.mayHold(notice.behind, notice.title);
         boolean group = isGroup(notice);
         for (Notice.Message each : notice.messages) {
             if (each.sent >= EARLIEST && each.sent < now - KEEP_MS) {
+                somethingIsMissing = true;
                 continue; // It would be too old for the log.
             }
             LogEntry entry = entryOf(notice, each, group, all, rules, now);
@@ -71,7 +73,8 @@ final class NoticeRules {
     /**
      * Marks the lines if the notification would be hidden by the owner's rules. It can only be hidden as a
      * whole, so all that others wrote in it must be for the digest, and all of it must be in the log. If
-     * there is any doubt it is not hidden.
+     * there is any doubt it is not hidden. Whether the log really keeps all of it is for the log to say,
+     * see {@link ShadowLog#addAll}.
      */
     private static List<LogEntry> marked(Notice notice, List<LogEntry> entries, GuardianRules rules,
             boolean somethingIsMissing) {
@@ -94,9 +97,12 @@ final class NoticeRules {
 
     /** Clearly a chat, an advert or a social notice, and by itself: no summary, and nothing that lasts. */
     private static boolean isOfAKindToHide(Notice notice) {
+        boolean chat = !notice.messages.isEmpty() || notice.category.equals("msg");
         return notice.kind == Notice.Kind.OTHER && !notice.summary && !notice.lasting && !notice.notUnderstood
-                && !notice.secret && (!notice.messages.isEmpty() || notice.category.equals("msg")
-                || notice.category.equals("promo") || notice.category.equals("social"));
+                && !notice.secret && !notice.mustStay
+                // Only if its app says that it is a group. What we make of it ourselves can be wrong.
+                && (chat ? notice.group
+                        : notice.category.equals("promo") || notice.category.equals("social"));
     }
 
     /** Not even a number is kept about the chat if its app wants none of it seen. */
@@ -187,7 +193,10 @@ final class NoticeRules {
         }
     }
 
-    /** Its app says so, or more than one other person wrote in it. */
+    /**
+     * Its app says so, or the chat has a name of its own and more than one other person wrote in it.
+     * Without such a name it can be one person, whose name was changed between two messages.
+     */
     private static boolean isGroup(Notice notice) {
         Set<String> others = new HashSet<>();
         for (Notice.Message each : notice.messages) {
@@ -195,7 +204,7 @@ final class NoticeRules {
                 others.add(each.sender);
             }
         }
-        return notice.group || others.size() > 1;
+        return notice.group || !notice.chat.trim().isEmpty() && others.size() > 1;
     }
 
     /** The first line with something on it. */

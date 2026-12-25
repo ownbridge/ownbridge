@@ -123,11 +123,15 @@ public final class GuardianAppsActivity extends LookedActivity {
             content.addView(rows.note(getString(R.string.guardian_log_trouble, look.trouble)));
         } else if (look.rules == null) {
             content.addView(rows.note(getString(R.string.guardian_rules_unknown_summary)));
-        } else {
+        }
+        if (look.rules != null) {
             names.forEach((app, name) ->
                 content.addView(rows.toggle(name, !look.rules.leavesOut(app), logged -> {
                     if (logged) {
-                        GuardianLog.leaveOut(this, app, false, false,
+                        // Its words are kept from now on, so only the owner may say so.
+                        OwnerCheck.ask(this, R.string.guardian_log_apps, R.string.guarded_prompt_subtitle,
+                                () -> GuardianLog.leaveOut(this, app, false, false,
+                                        GuardianLogActivity.told(this, this::refresh)),
                                 GuardianLogActivity.told(this, this::refresh));
                     } else {
                         GuardianLogActivity.askToLeaveOut(this, app, name, this::refresh);

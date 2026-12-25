@@ -367,7 +367,7 @@
     <string name="guardian_log_erase_message">Every line is erased for good. The Guardian goes on with new messages.</string>
     <string name="guardian_rules">Rules</string>
     <string name="guardian_rules_summary">Which apps the Guardian may hide something of later, and the level of each chat.</string>
-    <string name="guardian_rules_intro">Nothing is hidden yet. For now these rules only show in the log, so you can see what would have been hidden.\n\nTo change a rule, OwnBridge asks for your fingerprint, face or screen lock, once for each visit to this page.</string>
+    <string name="guardian_rules_intro">Nothing is hidden yet. For now these rules only show in the log, so you can see what would have been hidden.\n\nIf your phone has a screen lock, OwnBridge asks for it, or for your fingerprint or face, before you change a rule. Once for each visit to this page.</string>
     <string name="section_rules_chats">Chats</string>
     <string name="rules_chats_note">The chats in the log, newest first. Usually a group is for the digest, and a chat with one person is shown. Only what is for the digest can be hidden, so a group you must not miss needs another level.\n\nThe names are chosen by other people. A chat without a mark of its own from Android is not here, and follows its app.</string>
     <string name="rules_chats_none">No chats in the log yet. They appear here when a message comes in.</string>
@@ -385,8 +385,8 @@
     <string name="guardian_rules_lost_summary">The Guardian\'s rules, with the list of apps you left out of the log, cannot be read. Until you start them again the Guardian keeps no words of any app. Tap to start again.</string>
     <string name="guardian_rules_lost_message">The Guardian starts again without rules. Every app is then logged. Switch off the ones you do not want straight after.</string>
     <string name="guardian_rules_start_again">Start again</string>
-    <string name="guardian_rules_old">The rules may be an old copy</string>
-    <string name="guardian_rules_old_summary">So they are not in use, and the Guardian keeps no words of any app. Tap to open Storage, and decide there under Safety settings.</string>
+    <string name="guardian_rules_old">The rules cannot be trusted</string>
+    <string name="guardian_rules_old_summary">They may be an old copy, or gone or damaged. So they are not in use, and the Guardian keeps no words of any app. Tap to open Storage, and decide there under Safety settings.</string>
     <string name="leave_out_title">Stop logging “%1$s”?</string>
     <string name="leave_out_message">Nothing new of it goes into the log, and its rules are taken away. You can also erase what is in the log already.</string>
     <string name="leave_out_keep">Stop</string>
