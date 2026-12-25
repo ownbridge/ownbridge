@@ -51,7 +51,9 @@ final class PrivateStore {
         /** Made, and open for the rest of its minute. */
         OPEN,
         /** Made, but its key is gone or unusable. It can only be erased and made again. */
-        BROKEN
+        BROKEN,
+        /** Made, but the phone cannot say whether the key is there. That may pass. */
+        NOT_SURE
     }
 
     /** What happens when the owner is asked. Always called on the main thread. */
@@ -77,17 +79,18 @@ final class PrivateStore {
     }
 
     State state() {
-        try {
-            boolean made = new File(folder, "data.key").isFile();
-            if (!made) {
-                return secure() ? State.OFF : State.NEEDS_SCREEN_LOCK;
-            }
-            if (!LockedKeys.exists(alias)) {
+        boolean made = new File(folder, "data.key").isFile();
+        if (!made) {
+            return secure() ? State.OFF : State.NEEDS_SCREEN_LOCK;
+        }
+        switch (LockedKeys.troubleWith(alias)) {
+            case GONE:
                 return State.BROKEN;
-            }
-            return session.isOpen(SystemClock.elapsedRealtime()) ? State.OPEN : State.LOCKED;
-        } catch (StoreException unreachable) {
-            return State.BROKEN;
+            case NOT_SURE:
+                return State.NOT_SURE;
+            case NONE:
+            default:
+                return session.isOpen(SystemClock.elapsedRealtime()) ? State.OPEN : State.LOCKED;
         }
     }
 
@@ -188,15 +191,18 @@ final class PrivateStore {
                 }
             });
         } catch (GeneralSecurityException | StoreException | RuntimeException failed) {
-            // Includes a key that Android has invalidated, found when the cipher is made ready.
-            asked.stopped(activity.getString(R.string.private_key_unusable));
+            // Android can also say that the key is unusable only now, when the cipher is made ready. Any
+            // other fault may pass, and is no reason to tell the owner to erase the store.
+            asked.stopped(activity.getString(LockedKeys.madeUnusable(failed)
+                    ? R.string.private_key_unusable : R.string.private_not_sure));
         }
     }
 
     /**
      * Erases the hardware key first, then the data key and the records. With the hardware key gone
      * the data key cannot be unwrapped, so everything is unreadable at once, even if a file then
-     * refuses to delete (security review, A5). Asking again finishes the job.
+     * refuses to delete (security review, A5). If the phone does not say that the key is gone, it stops there,
+     * with the files still in place. Asking again finishes the job.
      */
     void erase() throws StoreException {
         session.close();
@@ -233,7 +239,7 @@ final class PrivateStore {
             }
             LockedKeys.delete(alias);
         } catch (StoreException ignored) {
-            // Nothing more can be done here. The Storage page will show it as broken.
+            // Nothing more can be done here. The Storage page shows what is wrong.
         }
     }
 

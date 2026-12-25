@@ -3,7 +3,7 @@
 package app.ownbridge;
 
 /**
- * What is wrong with the working store, as far as anyone can tell. It matters which: what is in a store
+ * What is wrong with a locked store, as far as anyone can tell. It matters which: what is in a store
  * whose key is gone is lost, but a phone that is only busy will open it again later. Erasing it then would
  * throw away what was still good.
  *
@@ -24,6 +24,18 @@ enum StoreTrouble {
 
         /** Whether it has the store's key. Must fail, and not say no, if it cannot tell. */
         boolean haveOurs() throws StoreException;
+    }
+
+    /** For a store that has not been opened yet: all is well as long as its key is there. */
+    static StoreTrouble ofTheKey(Keys keys) {
+        try {
+            if (keys.haveOurs()) {
+                return NONE;
+            }
+        } catch (StoreException noAnswer) {
+            return NOT_SURE;
+        }
+        return of(keys);
     }
 
     /** For a store that did not open. */

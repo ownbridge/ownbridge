@@ -169,6 +169,10 @@ public final class StorageActivity extends LookedActivity {
                     refresh();
                 }));
                 break;
+            case NOT_SURE:
+                content.addView(rows.action(R.string.private_store,
+                        getString(R.string.private_not_sure), this::refresh));
+                break;
             case BROKEN:
             default:
                 content.addView(rows.note(getString(R.string.private_broken)));

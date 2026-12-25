@@ -8,6 +8,7 @@
       - no clipboard. Other apps and the keyboard can read it.
       - every PendingIntent is immutable, so the app that receives it cannot change it.
       - every text field asks the keyboard not to learn from what is typed.
+      - no containsAlias. Android also says no there when its key store is only in trouble.
 
   check_rules.py parts <exported.txt> <manifest dump>
       Compares the app parts that other apps can start with the list in exported.txt. The dump is what
@@ -39,6 +40,8 @@ FORBIDDEN = (
     (re.compile(r'\bClipboardManager\b|\bCLIPBOARD_SERVICE\b|"clipboard"'), 'uses the clipboard'),
     (re.compile(r'\bFLAG_MUTABLE\b'), 'makes a PendingIntent that others can change'),
     (re.compile(r'\bRECEIVER_EXPORTED\b'), 'listens to other apps in code, where exported.txt does not see it'),
+    (re.compile(r'\.(?:containsAlias|isKeyEntry)\s*\('),
+     'asks for a key in a way that also says no when the key store is in trouble (see SureKeys)'),
     (re.compile(r'\bSearchView\b'), 'uses a SearchView, whose text field cannot be checked'),
 )
 
