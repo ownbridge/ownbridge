@@ -41,8 +41,8 @@ final class GuardianLog {
     private static final String SAVED = "guardian";
     private static final String STARTED = "log.started";
     private static final String ERASED_AT = "log.erased.at";
-    /** The owner started the store again because it did not open. Which apps to leave out went with it. */
-    private static final String CHOICES_LOST = "log.choices.lost";
+    /** The owner started the store again because it did not open. The Guardian's rules went with it. */
+    private static final String RULES_LOST = "log.choices.lost";
 
     private static final ScheduledExecutorService WORK = Executors.newSingleThreadScheduledExecutor();
     /** How many notifications of each app are waiting to be looked at. */
@@ -70,8 +70,10 @@ final class GuardianLog {
     /** What the page shows. */
     static final class Look {
         List<LogEntry> entries = Collections.emptyList();
-        List<String> leftOutApps = Collections.emptyList();
-        boolean choicesAreKnown = true;
+        /** What the owner decided, or null if that is not known. */
+        GuardianRules rules = GuardianRules.NONE;
+        /** Why they are not known, or that they are. */
+        RuleBook.State rulesState = RuleBook.State.KNOWN;
         int over;
         int damagedPages;
         String trouble = "";
@@ -80,6 +82,11 @@ final class GuardianLog {
     /** Work on the log that the store can refuse. */
     private interface Work {
         void on(ShadowLog log) throws StoreException;
+    }
+
+    /** Makes new rules of the ones there are. */
+    interface RuleChange {
+        GuardianRules to(GuardianRules rules) throws StoreException;
     }
 
     /** Work on the store itself. */
@@ -197,7 +204,7 @@ final class GuardianLog {
             opened[0] = true;
             log.countOver(TURNED_AWAY.getAndSet(0));
             long erasedAt = erasedAt(context, now);
-            for (LogEntry each : sorter.sort(notice, log.choicesAreKnown(), now)) {
+            for (LogEntry each : sorter.sort(notice, log.book().rules(), now)) {
                 if (log.mayLog(each, erasedAt, now)) {
                     log.add(each);
                 } else {
@@ -249,15 +256,18 @@ final class GuardianLog {
         WORK.execute(() -> {
             Look look = new Look();
             tidyNow(app);
-            look.choicesAreKnown = !choicesWereLost(app);
+            if (rulesWereLost(app)) {
+                look.rules = null;
+                look.rulesState = RuleBook.State.LOST;
+            }
             if (wasStarted(app)) {
                 if (log != null && log.hasUnsaved() || !saveTrouble.isEmpty()) {
                     save(app);
                 }
                 withCare(app, log -> {
                     look.entries = log.newestFirst(System.currentTimeMillis());
-                    look.leftOutApps = log.leftOutApps();
-                    look.choicesAreKnown = log.choicesAreKnown();
+                    look.rules = log.book().rules();
+                    look.rulesState = log.book().state();
                     look.over = log.over() + TURNED_AWAY.get();
                     look.damagedPages = log.damagedPages();
                 });
@@ -275,15 +285,41 @@ final class GuardianLog {
     static void leaveOut(Context context, String app, boolean out, boolean eraseToo,
             Consumer<String> done) {
         change(context, log -> {
-            log.leaveOut(app, out, System.currentTimeMillis());
+            RuleBook book = log.book();
+            book.change(known(book).withLeftOut(app, out, System.currentTimeMillis()));
             if (eraseToo) {
                 log.eraseApp(app);
             }
         }, done);
     }
 
-    static void startChoicesAgain(Context context, Consumer<String> done) {
-        change(context, ShadowLog::startChoicesAgain, done);
+    /** Changes the owner's rules. The caller must have checked that it is the owner who asks. */
+    static void changeRules(Context context, RuleChange change, Consumer<String> done) {
+        change(context, log -> {
+            RuleBook book = log.book();
+            book.change(change.to(known(book)));
+        }, done);
+    }
+
+    /** For rules that are lost. If they are known after all, they stay as they are. */
+    static void startRulesAgain(Context context, Consumer<String> done) {
+        change(context, log -> log.book().startAgain(), done);
+    }
+
+    /** The owner settled the safety settings on the Storage page, and the rules are among them. */
+    static void rulesWereSettled() {
+        WORK.execute(() -> {
+            if (log != null) {
+                log.book().lookAgain();
+            }
+        });
+    }
+
+    private static GuardianRules known(RuleBook book) throws StoreException {
+        if (book.rules() == null) {
+            throw new StoreException("The Guardian's rules are not known. Look at its log first");
+        }
+        return book.rules();
     }
 
     static void erase(Context context, Consumer<String> done) {
@@ -328,7 +364,7 @@ final class GuardianLog {
                 tidyTrouble = "";
                 erasing.run(); // First of all, also if the phone is too full to write anything down.
                 rememberErased(app);
-                saved(app).edit().putBoolean(STARTED, false).putBoolean(CHOICES_LOST, false).commit();
+                saved(app).edit().putBoolean(STARTED, false).putBoolean(RULES_LOST, false).commit();
                 return null;
             }).get();
         } catch (ExecutionException failed) {
@@ -341,8 +377,8 @@ final class GuardianLog {
 
     /**
      * The owner starts the working store again because it does not open. The log goes on in the new one, but
-     * keeps no words until the owner has settled which apps to leave out: that list is lost, and an app
-     * that was on it must not be logged again unasked. Waits until it is done, so not for the main thread.
+     * keeps no words until the owner has started the rules again: those are lost, and an app
+     * that was left out must not be logged again unasked. Waits until it is done, so not for the main thread.
      *
      * @return false if the store opens after all. Then nothing is erased
      */
@@ -351,12 +387,12 @@ final class GuardianLog {
         try {
             return WORK.submit(() -> {
                 // Before the erasing, or a stop in between would lose it.
-                boolean lostBefore = choicesWereLost(app);
-                if (!saved(app).edit().putBoolean(CHOICES_LOST, true).commit()) {
+                boolean lostBefore = rulesWereLost(app);
+                if (!saved(app).edit().putBoolean(RULES_LOST, true).commit()) {
                     throw new StoreException("Nothing is erased. The phone cannot write, and may be full");
                 }
                 if (!LockedStorage.working(app).startAgain()) {
-                    saved(app).edit().putBoolean(CHOICES_LOST, lostBefore).commit();
+                    saved(app).edit().putBoolean(RULES_LOST, lostBefore).commit();
                     return false;
                 }
                 before = log == null ? before : log.marks();
@@ -406,19 +442,21 @@ final class GuardianLog {
     private static void with(Context context, Work work) {
         try {
             // Asked for anew each time, because after erasing there is another store.
-            Records now = LockedStorage.working(context).records();
+            WorkingStore working = LockedStorage.working(context);
+            Records now = working.records();
             if (log == null || store != now) {
-                ShadowLog opened = new ShadowLog(now, choicesWereLost(context));
+                ShadowLog opened = new ShadowLog(now, working.guarded(), rulesWereLost(context));
                 opened.rememberMarks(before);
                 before = Collections.emptyList();
                 log = opened;
                 store = now;
                 saved(context).edit().putBoolean(STARTED, true).commit();
             }
+            log.book().lookIfNeeded(); // If nobody can tell how the rules stand, nothing is done at all.
             work.on(log);
             trouble = "";
-            if (log.choicesAreKnown() && choicesWereLost(context)) {
-                saved(context).edit().putBoolean(CHOICES_LOST, false).apply(); // The owner settled it.
+            if (log.book().rules() != null && rulesWereLost(context)) {
+                saved(context).edit().putBoolean(RULES_LOST, false).apply(); // The owner settled it.
             }
         } catch (StoreException refused) {
             trouble = refused.getMessage();
@@ -442,8 +480,8 @@ final class GuardianLog {
         return saved(context).getBoolean(STARTED, false);
     }
 
-    private static boolean choicesWereLost(Context context) {
-        return saved(context).getBoolean(CHOICES_LOST, false);
+    private static boolean rulesWereLost(Context context) {
+        return saved(context).getBoolean(RULES_LOST, false);
     }
 
     private static void rememberErased(Context context) throws StoreException {

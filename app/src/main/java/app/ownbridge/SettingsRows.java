@@ -84,7 +84,12 @@ final class SettingsRows {
 
     /** A row that does something when tapped. */
     View action(int title, String summary, Runnable onTap) {
-        LinearLayout row = row(context.getString(title), summary);
+        return action(context.getString(title), summary, onTap);
+    }
+
+    /** The same, for a name that is not one of our own words. */
+    View action(String title, String summary, Runnable onTap) {
+        LinearLayout row = row(title, summary);
         row.setOnClickListener(view -> onTap.run());
         return row;
     }
@@ -99,7 +104,7 @@ final class SettingsRows {
         return toggle(name, "", on, changed);
     }
 
-    private View toggle(String title, String summary, boolean on, Consumer<Boolean> changed) {
+    View toggle(String title, String summary, boolean on, Consumer<Boolean> changed) {
         LinearLayout row = row(title, summary);
         Switch flip = new Switch(context);
         flip.setChecked(on);

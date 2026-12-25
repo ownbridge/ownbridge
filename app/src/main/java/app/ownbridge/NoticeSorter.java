@@ -41,12 +41,14 @@ final class NoticeSorter {
     /**
      * The lines for the log. A message that was logged before is among them: the log itself knows
      * those, also after a restart. Anything else comes once, and again only when its words change.
+     *
+     * @param rules what the owner decided, or null if that is not known
      */
-    List<LogEntry> sort(Notice notice, boolean wordsAllowed, long now) {
+    List<LogEntry> sort(Notice notice, GuardianRules rules, long now) {
         if (notice.summary && othersInPack(notice)) {
             return new ArrayList<>(); // The others in the pack say it all.
         }
-        List<LogEntry> entries = NoticeRules.entries(notice, wordsAllowed, now);
+        List<LogEntry> entries = NoticeRules.entries(notice, rules, now);
         int said = 0;
         for (LogEntry each : entries) {
             said = 31 * (31 * said + each.who.hashCode()) + each.line.hashCode();

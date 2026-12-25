@@ -175,7 +175,8 @@ public class GuardianLogTest {
                 Guardian.status(context));
 
         assertTrue(GuardianLog.startStoreAgain(context));
-        assertFalse("the owner is asked at once, not after the first message", look().choicesAreKnown);
+        assertEquals("the owner is asked at once, not after the first message", RuleBook.State.LOST,
+                look().rulesState);
         post("Secret_title", "log-lost", "Of_an_app_left_out");
         until("it does not go on", () -> fromShell().size() == 1);
         LogEntry kept = fromShell().get(0);
@@ -183,12 +184,12 @@ public class GuardianLogTest {
         assertEquals("", kept.line + kept.who + kept.sender);
 
         LockedStorage.restart();
-        assertFalse("also when the app starts again", look().choicesAreKnown);
-        assertEquals("", change(done -> GuardianLog.startChoicesAgain(context, done)));
+        assertNull("also when the app starts again", look().rules);
+        assertEquals("", change(done -> GuardianLog.startRulesAgain(context, done)));
         post("Title", "log-settled", "After_settling");
         until("words are not kept again", () -> lines("After_settling") == 1);
         LockedStorage.restart();
-        assertTrue(look().choicesAreKnown);
+        assertNotNull(look().rules);
     }
 
     @Test
@@ -199,7 +200,7 @@ public class GuardianLogTest {
         LockedStorage.restart();
         assertFalse(GuardianLog.startStoreAgain(context));
         assertEquals(1, lines("Still_good"));
-        assertTrue(look().choicesAreKnown);
+        assertNotNull(look().rules);
     }
 
     @Test
@@ -243,7 +244,192 @@ public class GuardianLogTest {
         return there[0];
     }
 
+    // ---- The owner's rules ---------------------------------------------------------------
+
+    private static final String SOMEBODY = "com.somebody";
+    private static final long DADS = Notice.chatIdOf(SOMEBODY, "dads@group");
+
+    /** A message in a group, as Android would hand it over. */
+    private void inTheGroup(String words) {
+        Person bob = new Person.Builder().setName("Bob").setKey("bob").build();
+        Notification group = builder().setCategory(Notification.CATEGORY_MESSAGE).setShortcutId("dads@group")
+                .setStyle(new Notification.MessagingStyle(new Person.Builder().setName("Me").setKey("me").build())
+                        .setConversationTitle("Dads").setGroupConversation(true)
+                        .addMessage(words, System.currentTimeMillis(), bob)).build();
+        Guardian.connectedNow().onNotificationPosted(posted(group, Process.myUserHandle()));
+    }
+
+    private LogEntry lineWith(String words) throws InterruptedException {
+        for (LogEntry each : GuardianLog.settled(context)) {
+            if (each.line.equals(words)) {
+                return each;
+            }
+        }
+        throw new AssertionError("not in the log: " + words);
+    }
+
+    private String rule(GuardianLog.RuleChange change) throws InterruptedException {
+        return change(done -> GuardianLog.changeRules(context, change, done));
+    }
+
+    private static GuardianRules.Chat dads(LogEntry.Level level) {
+        return new GuardianRules.Chat(SOMEBODY, DADS, "Dads", true, level);
+    }
+
+    @Test
+    public void theRulesShowInTheLogAndAreThereAfterARestart() throws Exception {
+        awake();
+        inTheGroup("before");
+        assertEquals(LogEntry.Hiding.NO, lineWith("before").hiding);
+        assertEquals(DADS, lineWith("before").chatId);
+        assertEquals("", rule(rules -> rules.withMayHide(SOMEBODY, true)));
+        inTheGroup("may hide");
+        assertEquals(LogEntry.Hiding.WOULD_BE, lineWith("may hide").hiding);
+        assertEquals("", rule(rules -> rules.withChat(dads(LogEntry.Level.BUZZ))));
+
+        LockedStorage.restart();
+        inTheGroup("buzz");
+        assertEquals(LogEntry.Level.BUZZ, lineWith("buzz").level);
+        assertEquals(LogEntry.Hiding.NO, lineWith("buzz").hiding);
+        assertTrue(look().rules.mayHide(SOMEBODY));
+        assertEquals(LogEntry.Hiding.WOULD_BE, lineWith("may hide").hiding);
+        assertEquals(GuardedRecords.State.GOOD,
+                LockedStorage.working(context).guarded().standing().state);
+    }
+
+    /** What a phone has that comes from 0.3.96: a list of its own, and no guarded settings. */
+    @Test
+    public void theOldListOfAppsIsMovedToTheRules() throws Exception {
+        java.io.ByteArrayOutputStream bytes = new java.io.ByteArrayOutputStream();
+        java.io.DataOutputStream out = new java.io.DataOutputStream(bytes);
+        out.writeByte(1);
+        out.writeInt(1);
+        out.writeUTF(SHELL);
+        out.writeLong(Long.MAX_VALUE);
+        LockedStorage.working(context).records().put(RuleBook.OLD_LIST, bytes.toByteArray());
+        LockedStorage.restart();
+        GuardianLog.settled(context);
+        assertEquals(java.util.Collections.singletonList(SHELL), look().rules.leftOutApps());
+        assertNull(LockedStorage.working(context).records().get(RuleBook.OLD_LIST));
+        assertEquals(GuardedRecords.State.GOOD,
+                LockedStorage.working(context).guarded().standing().state);
+        awake();
+        int before = Guardian.seen();
+        post("Work", "log-moved", "Not_for_the_log");
+        until("it was not seen", () -> Guardian.seen() > before);
+        assertTrue(fromShell().isEmpty());
+    }
+
+    @Test
+    public void anOldCopyOfTheRulesIsNotUsedUntilTheOwnerSettlesIt() throws Exception {
+        awake();
+        assertEquals("", rule(rules -> rules.withMayHide(SOMEBODY, true)));
+        byte[] before = LockedStorage.working(context).records().get(WorkingStore.GUARDED);
+        assertEquals("", rule(rules -> rules.withMayHide(SOMEBODY, false)));
+        LockedStorage.working(context).records().put(WorkingStore.GUARDED, before);
+        LockedStorage.restart();
+
+        inTheGroup("while it is not settled");
+        for (LogEntry each : GuardianLog.settled(context)) {
+            assertEquals(LogEntry.Hiding.NO, each.hiding);
+            assertFalse(each.hasWords());
+        }
+        assertEquals(RuleBook.State.NOT_TRUSTED, look().rulesState);
+        try (ActivityScenario<GuardianLogActivity> page = ActivityScenario.launch(GuardianLogActivity.class)) {
+            until("the log does not say so", () -> {
+                boolean[] there = new boolean[1];
+                page.onActivity(activity -> there[0] = saying(activity.findViewById(R.id.guardian_log_list),
+                        activity.getString(R.string.guardian_rules_old)) != null);
+                return there[0];
+            });
+        }
+
+        GuardedRecords guarded = LockedStorage.working(context).guarded();
+        assertTrue(guarded.accept(guarded.standing()));
+        GuardianLog.rulesWereSettled();
+        assertTrue(look().rules.mayHide(SOMEBODY));
+        inTheGroup("settled");
+        assertEquals(LogEntry.Hiding.WOULD_BE, lineWith("settled").hiding);
+    }
+
+    @Test
+    public void thePageOfRulesShowsChatsAndAppsAndChangesThem() throws Exception {
+        awake();
+        inTheGroup("one");
+        GuardianLog.settled(context);
+        try (ActivityScenario<GuardianRulesActivity> page =
+                ActivityScenario.launch(GuardianRulesActivity.class)) {
+            until("the chat is not there", () -> rulesSay(page, "“Dads”"));
+            page.onActivity(activity -> assertTrue((activity.getWindow().getAttributes().flags
+                    & WindowManager.LayoutParams.FLAG_SECURE) != 0));
+            tapRule(page, SOMEBODY);
+            until("the switch did nothing", () -> look().rules.mayHide(SOMEBODY));
+            until("the page does not say so",
+                    () -> rulesSay(page, context.getString(R.string.rules_may_hide)));
+        }
+    }
+
+    /** With a screen lock, nothing changes until the owner has shown who it is, and then once is enough. */
+    @Test
+    public void changingARuleAsksForTheOwnerFirst() throws Exception {
+        awake();
+        inTheGroup("one");
+        GuardianLog.settled(context);
+        shell("locksettings set-pin 1234");
+        try (ActivityScenario<GuardianRulesActivity> page =
+                ActivityScenario.launch(GuardianRulesActivity.class)) {
+            until("the chat is not there", () -> rulesSay(page, "“Dads”"));
+            tapRule(page, SOMEBODY);
+            SystemClock.sleep(3000);
+            assertFalse("changed without asking", look().rules.mayHide(SOMEBODY));
+            shell("input keyevent KEYCODE_BACK");
+            SystemClock.sleep(2000);
+            assertFalse("changed although the owner said no", look().rules.mayHide(SOMEBODY));
+
+            tapRule(page, SOMEBODY);
+            SystemClock.sleep(3000);
+            shell("input text 1234");
+            shell("input keyevent KEYCODE_ENTER");
+            until("the owner was not believed", () -> look().rules.mayHide(SOMEBODY));
+            until("the page does not say so",
+                    () -> rulesSay(page, context.getString(R.string.rules_may_hide)));
+            tapRule(page, SOMEBODY);
+            until("asked twice in one visit", () -> !look().rules.mayHide(SOMEBODY));
+        } finally {
+            shell("locksettings clear --old 1234");
+        }
+    }
+
+    private static boolean rulesSay(ActivityScenario<GuardianRulesActivity> page, String words) {
+        boolean[] there = new boolean[1];
+        page.onActivity(activity -> there[0] =
+                saying(activity.findViewById(R.id.guardian_rules_content), words) != null);
+        return there[0];
+    }
+
+    private static void tapRule(ActivityScenario<GuardianRulesActivity> page, String name) {
+        page.onActivity(activity -> {
+            // The row holds the words, and the words hold the name.
+            View words = (View) saying(activity.findViewById(R.id.guardian_rules_content), name).getParent();
+            assertTrue(((View) words.getParent()).performClick());
+        });
+    }
+
     // ---- What is read out of a notification ----------------------------------------------
+
+    @Test
+    public void aChatIsKnownByAndroidsIdAndOnlyIfItIsAChat() {
+        Notice chat = read(builder().setCategory(Notification.CATEGORY_MESSAGE).setShortcutId("x")
+                .setContentTitle("Anna").setContentText("Hello").build());
+        assertEquals(Notice.chatIdOf(SOMEBODY, "x"), chat.chatId);
+        assertEquals(0, read(builder().setCategory(Notification.CATEGORY_MESSAGE)
+                .setContentTitle("Anna").setContentText("Hello").build()).chatId);
+        assertEquals("an advert is no chat", 0, read(builder().setCategory(Notification.CATEGORY_PROMO)
+                .setShortcutId("x").setContentTitle("Sale").setContentText("Now").build()).chatId);
+        assertEquals("a call is none either", 0, read(builder().setCategory(Notification.CATEGORY_CALL)
+                .setShortcutId("x").setContentTitle("Anna").build()).chatId);
+    }
+
 
     @Test
     public void everyMessageInAChatIsReadAndTheOwnersAreKnown() {
@@ -459,7 +645,7 @@ public class GuardianLogTest {
     private static Notice read(Notification notification) {
         Notice notice = NoticeReader.read(posted(notification, Process.myUserHandle()), false);
         assertNotNull(notice);
-        NoticeRules.entries(notice, true, System.currentTimeMillis());
+        NoticeRules.entries(notice, GuardianRules.NONE, System.currentTimeMillis());
         return notice;
     }
 

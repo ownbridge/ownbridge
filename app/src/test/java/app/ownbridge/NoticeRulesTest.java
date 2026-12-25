@@ -36,7 +36,7 @@ public class NoticeRulesTest {
     }
 
     private static List<LogEntry> entries(Notice notice) {
-        return NoticeRules.entries(notice, true, NOW);
+        return NoticeRules.entries(notice, GuardianRules.NONE, NOW);
     }
 
     private static LogEntry only(Notice notice) {
@@ -116,7 +116,7 @@ public class NoticeRulesTest {
     @Test
     public void noWordsAreKeptIfTheOwnersChoicesAreNotKnown() {
         for (LogEntry each : NoticeRules.entries(
-                chat(false, from("Anna", "one", NOW), from("Anna", "two", NOW - 1)), false, NOW)) {
+                chat(false, from("Anna", "one", NOW), from("Anna", "two", NOW - 1)), null, NOW)) {
             assertFalse(each.hasWords());
             assertEquals(LogEntry.Withheld.CHOICES_UNREADABLE, each.withheld);
         }
@@ -215,5 +215,126 @@ public class NoticeRulesTest {
         assertEquals(LogEntry.LONGEST_NAME, entry.who.codePointCount(0, entry.who.length()));
         assertEquals(LogEntry.LONGEST_LINE, entry.line.codePointCount(0, entry.line.length()));
         assertTrue(entry.line, entry.line.startsWith("ab c"));
+    }
+
+    // ---- The owner's rules ---------------------------------------------------------------
+
+    private static final long DADS = Notice.chatIdOf("com.chat", "dads");
+
+    private static Notice group(Notice.Message... messages) {
+        Notice group = chat(true, messages);
+        group.chatId = DADS;
+        return group;
+    }
+
+    private static Notice bob() {
+        return group(from("Bob", "one", NOW - 9));
+    }
+
+    private static GuardianRules hiding() throws StoreException {
+        return GuardianRules.NONE.withMayHide("com.chat", true);
+    }
+
+    private static GuardianRules hidingWith(LogEntry.Level level) throws StoreException {
+        return hiding().withChat(new GuardianRules.Chat("com.chat", DADS, "Dads", true, level));
+    }
+
+    private static LogEntry first(Notice notice, GuardianRules rules) {
+        return NoticeRules.entries(notice, rules, NOW).get(0);
+    }
+
+    private static boolean hidden(Notice notice, GuardianRules rules) {
+        List<LogEntry> entries = NoticeRules.entries(notice, rules, NOW);
+        boolean any = false;
+        for (LogEntry each : entries) {
+            assertNotEquals("nothing is hidden yet", LogEntry.Hiding.HIDDEN, each.hiding);
+            assertFalse("the owner's own", each.own && each.hiding != LogEntry.Hiding.NO);
+            any |= each.hiding == LogEntry.Hiding.WOULD_BE;
+        }
+        for (LogEntry each : entries) {
+            assertTrue("all or nothing", !any || each.own || each.hiding == LogEntry.Hiding.WOULD_BE);
+        }
+        return any;
+    }
+
+    @Test
+    public void onlyWhatIsForTheDigestOfAnAppThatMayHideWouldBeHidden() throws Exception {
+        assertTrue(hidden(bob(), hiding()));
+        assertTrue(hidden(group(from("Bob", "one", NOW - 9), new Notice.Message("", "me", NOW - 8, true)),
+                hiding()));
+        assertTrue(hidden(notice("promo", "Sale", "Now"), hiding()));
+        assertTrue(hidden(notice("social", "Sale", "Now"), hiding()));
+
+        assertFalse("only log", hidden(bob(), GuardianRules.NONE));
+        assertFalse("rules not known", hidden(bob(), null));
+        assertFalse("one person", hidden(chat(false, from("Anna", "one", NOW - 9)), hiding()));
+        assertFalse("not clearly an advert", hidden(notice("recommendation", "Film", "Now"), hiding()));
+        assertFalse(hidden(notice("email", "Sale", "Now"), hiding()));
+        assertFalse(hidden(notice("", "Sale", "Now"), hiding()));
+        assertFalse("only the owner's own", hidden(group(new Notice.Message("", "me", NOW, true)), hiding()));
+    }
+
+    @Test
+    public void whatMustNeverBeMissedWouldNotBeHidden() throws Exception {
+        assertFalse("a code among others", hidden(group(from("Bob", "one", NOW - 9),
+                from("Bank", "Your code is 482913", NOW - 8)), hiding()));
+        Notice odd = group(from("", "", NOW - 9), from("Bob", "one", NOW - 8));
+        odd.title = "";
+        assertFalse("something the log cannot show", hidden(odd, hiding()));
+        for (Notice.Kind kind : new Notice.Kind[] {Notice.Kind.CALL, Notice.Kind.MISSED_CALL, Notice.Kind.ALARM}) {
+            Notice call = bob();
+            call.kind = kind;
+            assertFalse(hidden(call, hiding()));
+        }
+        Notice lasting = bob();
+        lasting.lasting = true;
+        assertFalse(hidden(lasting, hiding()));
+        Notice secret = bob();
+        secret.secret = true;
+        assertFalse(hidden(secret, hiding()));
+        assertEquals("not even which chat", 0, first(secret, hiding()).chatId);
+        Notice summary = bob();
+        summary.summary = true;
+        assertFalse(hidden(summary, hiding()));
+    }
+
+    @Test
+    public void aChatGetsTheLevelTheOwnerChose() throws Exception {
+        GuardianRules buzz = hidingWith(LogEntry.Level.BUZZ);
+        assertEquals(LogEntry.Level.BUZZ, first(bob(), buzz).level);
+        assertEquals(DADS, first(bob(), buzz).chatId);
+        assertFalse(hidden(bob(), buzz));
+
+        Notice sameName = bob();
+        sameName.chatId = Notice.chatIdOf("com.chat", "someone who calls himself Dads");
+        assertEquals("a name proves nothing", LogEntry.Level.DIGEST, first(sameName, buzz).level);
+        sameName.chatId = 0;
+        assertEquals(LogEntry.Level.DIGEST, first(sameName, buzz).level);
+
+        Notice call = bob();
+        call.kind = Notice.Kind.CALL;
+        assertEquals(LogEntry.Level.RING, first(call, hidingWith(LogEntry.Level.DIGEST)).level);
+    }
+
+    /** A chat with one person has no good place to wait, whatever it was when the owner chose. */
+    @Test
+    public void aMessageFromOnePersonNeverGetsTheDigest() throws Exception {
+        GuardianRules digest = hidingWith(LogEntry.Level.DIGEST);
+        Notice person = chat(false, from("Anna", "one", NOW - 9));
+        person.chatId = DADS;
+        assertEquals(LogEntry.Level.SHOW, first(person, digest).level);
+        assertFalse(hidden(person, digest));
+        Notice plain = notice("msg", "Anna", "one");
+        plain.chatId = DADS;
+        assertEquals(LogEntry.Level.SHOW, first(plain, digest).level);
+    }
+
+    @Test
+    public void aChatIsKnownByItsAppAndIdOnly() {
+        assertEquals(0, Notice.chatIdOf("a", null));
+        assertEquals(0, Notice.chatIdOf("a", ""));
+        assertNotEquals(0, Notice.chatIdOf("a", " "));
+        assertEquals(Notice.chatIdOf("a", "1"), Notice.chatIdOf("a", "1"));
+        assertNotEquals(Notice.chatIdOf("a", "1"), Notice.chatIdOf("b", "1"));
     }
 }

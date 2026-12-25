@@ -12,6 +12,8 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
 
+import java.io.ByteArrayOutputStream;
+import java.io.DataOutputStream;
 import java.io.File;
 import java.nio.file.Files;
 import java.util.ArrayList;
@@ -25,6 +27,7 @@ import java.util.TreeMap;
 public class ShadowLogTest {
     private static final long NOW = NoticeRulesTest.NOW;
     private static final long DAY = NoticeRules.DAY_MS;
+    private static final String GUARDED = "guarded-settings";
 
     @Rule
     public TemporaryFolder temp = new TemporaryFolder();
@@ -32,6 +35,7 @@ public class ShadowLogTest {
     /** Records in memory, which can be damaged, and which can be full. */
     private static final class Memory implements Records {
         final Map<String, byte[]> all = new TreeMap<>();
+        final GuardedRecords guarded = new GuardedRecords(this, new TestCounter(), GUARDED);
         final List<String> written = new ArrayList<>();
         boolean full;
 
@@ -70,9 +74,27 @@ public class ShadowLogTest {
     private ShadowLog log;
 
     @Before
-    public void setUp() {
+    public void setUp() throws Exception {
         memory = new Memory();
-        log = new ShadowLog(memory);
+        restart();
+    }
+
+    private static ShadowLog open(Memory memory, boolean rulesWereLost) throws StoreException {
+        return new ShadowLog(memory, memory.guarded, rulesWereLost);
+    }
+
+    private static boolean known(ShadowLog log) {
+        return log.book().state() == RuleBook.State.KNOWN && log.book().rules() != null;
+    }
+
+    private void leaveOut(String app, boolean out, long now) throws StoreException {
+        log.book().change(log.book().rules().withLeftOut(app, out, now));
+    }
+
+    /** As the owner can on the Storage page, when the safety settings are not trusted. */
+    private static void startTheSafetySettingsAgain(Memory memory) throws StoreException {
+        memory.all.remove(GUARDED);
+        assertTrue(memory.guarded.startAgain(memory.guarded.standing()));
     }
 
     private static LogEntry entry(String app, String line, long at) {
@@ -87,8 +109,8 @@ public class ShadowLogTest {
         return lines;
     }
 
-    private void restart() {
-        log = new ShadowLog(memory);
+    private void restart() throws StoreException {
+        log = open(memory, false);
     }
 
     @Test
@@ -113,13 +135,15 @@ public class ShadowLogTest {
     public void itWorksInTheRealStoreToo() throws Exception {
         File folder = temp.newFolder("store");
         byte[] key = KeyEnvelope.newDataKey();
-        log = new ShadowLog(new RecordFiles(folder, "working", key));
+        RecordFiles files = new RecordFiles(folder, "working", key);
+        GuardedRecords guarded = new GuardedRecords(files, new TestCounter(), GUARDED);
+        log = new ShadowLog(files, guarded, false);
         log.add(entry("a", "a stranger's words", NOW));
         log.save();
         for (File file : folder.listFiles()) {
             assertFalse(new String(Files.readAllBytes(file.toPath()), "ISO-8859-1").contains("stranger"));
         }
-        assertEquals(1, new ShadowLog(new RecordFiles(folder, "working", key)).newestFirst(NOW).size());
+        assertEquals(1, new ShadowLog(files, guarded, false).newestFirst(NOW).size());
     }
 
     @Test
@@ -199,7 +223,7 @@ public class ShadowLogTest {
 
     @Test
     public void eraseLeavesNoPageAndKeepsTheChoices() throws Exception {
-        log.leaveOut("work", true, NOW);
+        leaveOut("work", true, NOW);
         for (int i = 0; i < 1000; i++) {
             log.add(entry("app" + i, "line", NOW));
         }
@@ -207,10 +231,10 @@ public class ShadowLogTest {
         memory.all.put("log.page.40", new byte[] {9});
         restart();
         log.erase();
-        assertEquals(Collections.singleton(ShadowLog.CHOICES), memory.all.keySet());
+        assertEquals(Collections.singleton(GUARDED), memory.all.keySet());
         assertFalse(log.hasUnsaved());
         restart();
-        assertEquals(Collections.singletonList("work"), log.leftOutApps());
+        assertEquals(Collections.singletonList("work"), log.book().rules().leftOutApps());
         log.add(entry("a", "goes on", NOW));
         assertEquals(1, log.newestFirst(NOW).size());
     }
@@ -242,7 +266,7 @@ public class ShadowLogTest {
         for (Notice.Message each : messages) {
             notice.messages.add(each);
         }
-        for (LogEntry each : NoticeRules.entries(notice, true, posted + 1)) {
+        for (LogEntry each : NoticeRules.entries(notice, GuardianRules.NONE, posted + 1)) {
             if (log.mayLog(each, erasedAt, posted + 1)) {
                 log.add(each);
             } else {
@@ -335,23 +359,23 @@ public class ShadowLogTest {
     @Test
     public void whatCameWithoutATimeWhileAnAppWasLeftOutStaysOut() throws Exception {
         Notice.Message work = NoticeRulesTest.from("Boss", "for work", 0);
-        log.leaveOut("chat", true, NOW);
+        leaveOut("chat", true, NOW);
         post(NOW + 1, false, 0, work);
-        log.leaveOut("chat", false, NOW + 2);
+        leaveOut("chat", false, NOW + 2);
         post(NOW + 1000, false, 0, work, NoticeRulesTest.from("Boss", "later", 0));
         assertEquals(Collections.singletonList("later"), lines(log, NOW));
     }
 
     @Test
     public void aClockThatWasAheadDoesNotStopAnAppForAYear() throws Exception {
-        log.leaveOut("a", false, NOW + 365 * DAY);
+        leaveOut("a", false, NOW + 365 * DAY);
         assertTrue(may(NOW));
     }
 
     @Test
     public void theMarksGoOnInTheNextStore() throws Exception {
         post(NOW, false, 0, NoticeRulesTest.from("Anna", "one", 0));
-        ShadowLog next = new ShadowLog(new Memory());
+        ShadowLog next = open(new Memory(), false);
         next.rememberMarks(log.marks());
         log = next;
         post(NOW + 1000, false, 0, NoticeRulesTest.from("Anna", "one", 0));
@@ -360,17 +384,18 @@ public class ShadowLogTest {
 
     @Test
     public void aLostListOfAppsStaysLostUntilTheOwnerSettlesIt() throws Exception {
-        log.leaveOut("work", true, NOW);
+        leaveOut("work", true, NOW);
         log.add(entry("a", "one", NOW));
         log.save();
-        memory.all.remove(ShadowLog.CHOICES);
+        startTheSafetySettingsAgain(memory);
         restart();
+        assertEquals(RuleBook.State.LOST, log.book().state());
         log.erase();
         restart();
-        assertFalse(log.choicesAreKnown());
-        log.startChoicesAgain();
+        assertFalse(known(log));
+        log.book().startAgain();
         restart();
-        assertTrue(log.choicesAreKnown());
+        assertTrue(known(log));
     }
 
     @Test
@@ -408,63 +433,99 @@ public class ShadowLogTest {
     @Test
     public void whatCameWhileAnAppWasLeftOutStaysOut() throws Exception {
         assertTrue(may(NOW));
-        log.leaveOut("a", true, NOW);
+        leaveOut("a", true, NOW);
         assertFalse(may(NOW + 5));
         restart();
         assertFalse(may(NOW + 5));
-        log.leaveOut("a", false, NOW + 10);
+        leaveOut("a", false, NOW + 10);
         restart();
         assertFalse(may(NOW + 5));
         assertTrue(may(NOW + 11));
-        assertTrue(log.leftOutApps().isEmpty());
+        assertTrue(log.book().rules().leftOutApps().isEmpty());
     }
 
     @Test
-    public void ifTheChoicesAreGoneOrDamagedTheyAreNotKnown() throws Exception {
+    public void theRulesAreKeptBeforeTheFirstPage() throws Exception {
         log.add(entry("a", "one", NOW));
         log.save();
-        assertEquals("the choices come first", ShadowLog.CHOICES, memory.written.get(0));
-        byte[] choices = memory.all.remove(ShadowLog.CHOICES);
+        assertEquals(GUARDED, memory.written.get(0));
+        assertEquals("log.page.0", memory.written.get(1));
+        startTheSafetySettingsAgain(memory);
         restart();
-        assertFalse(log.choicesAreKnown());
-        for (int cut = 0; cut < choices.length; cut++) {
-            memory.all.put(ShadowLog.CHOICES, Arrays.copyOf(choices, cut));
-            restart();
-            assertFalse(log.choicesAreKnown());
-        }
+        assertFalse(known(log));
         try {
-            log.leaveOut("a", true, NOW);
-            fail("the list would look whole again");
+            log.book().change(GuardianRules.NONE);
+            fail("the rules would look whole again");
         } catch (StoreException right) {
-            // Only the owner can start it anew.
+            // Only the owner can start them again.
         }
-        log.startChoicesAgain();
-        restart();
-        assertTrue(log.choicesAreKnown());
+        assertEquals("the log itself is still there", 1, log.newestFirst(NOW).size());
     }
 
     @Test
     public void aNewStoreAfterALostOneKeepsNoWordsUntilTheOwnerSettlesIt() throws Exception {
         Memory made = new Memory();
-        assertFalse(new ShadowLog(made, true).choicesAreKnown());
-        assertFalse("also when the app starts again", new ShadowLog(made, false).choicesAreKnown());
-        new ShadowLog(made, true).startChoicesAgain();
-        assertTrue(new ShadowLog(made, true).choicesAreKnown());
+        assertFalse(known(open(made, true)));
+        assertFalse("also when the app starts again", known(open(made, false)));
+        open(made, true).book().startAgain();
+        assertTrue(known(open(made, true)));
     }
 
     @Test
-    public void aFullPhoneDoesNotMakeALostListLookKnown() throws Exception {
+    public void aFullPhoneDoesNotMakeLostRulesLookKnown() throws Exception {
         Memory made = new Memory();
         made.full = true;
-        assertFalse(new ShadowLog(made, true).choicesAreKnown());
+        assertFalse(known(open(made, true)));
         made.full = false;
-        assertFalse(new ShadowLog(made, true).choicesAreKnown());
+        assertFalse(known(open(made, true)));
     }
 
     @Test
-    public void aListThatIsStillThereCountsAlsoIfItWasThoughtLost() throws Exception {
-        log.leaveOut("work", true, NOW);
-        assertEquals(Collections.singletonList("work"), new ShadowLog(memory, true).leftOutApps());
+    public void rulesThatAreStillThereCountAlsoIfTheyWereThoughtLost() throws Exception {
+        leaveOut("work", true, NOW);
+        assertEquals(Collections.singletonList("work"), open(memory, true).book().rules().leftOutApps());
+    }
+
+    /** Pages as 0.3.96 left them. Their lines say nothing about chats, and none is lost. */
+    @Test
+    public void aLogFromBeforeTheRulesOpensAndGoesOn() throws Exception {
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        DataOutputStream out = new DataOutputStream(bytes);
+        out.writeByte(1);
+        out.writeLong(1);
+        out.writeInt(5);
+        out.writeInt(1);
+        for (String each : new String[] {"chat", "Dads", "Bob", "two 😀", "msg"}) {
+            out.writeUTF(each);
+        }
+        out.writeByte(3);
+        out.writeByte(0);
+        out.writeBoolean(false);
+        out.writeBoolean(true);
+        for (long each : new long[] {NOW + 1, NOW - 7, 3, 4}) {
+            out.writeLong(each);
+        }
+        Memory before = new Memory();
+        before.all.put("log.page.0", bytes.toByteArray());
+        before.all.put(RuleBook.OLD_LIST, RuleBookTest.oldList("work", Long.MAX_VALUE));
+        log = open(before, false);
+        assertEquals(0, log.damagedPages());
+        assertEquals(5, log.over());
+        assertEquals(Collections.singletonList("work"), log.book().rules().leftOutApps());
+        log.add(entry("a", "after the update", NOW + 2).inChat(77, true).with(LogEntry.Hiding.WOULD_BE));
+        log.save();
+        log = open(before, false);
+        List<LogEntry> all = log.newestFirst(NOW);
+        assertEquals(2, all.size());
+        assertEquals(77, all.get(0).chatId);
+        assertTrue(all.get(0).group);
+        assertEquals(LogEntry.Hiding.WOULD_BE, all.get(0).hiding);
+        assertEquals("two 😀", all.get(1).line);
+        assertEquals("Bob", all.get(1).sender);
+        assertEquals(LogEntry.Level.DIGEST, all.get(1).level);
+        assertEquals(4, all.get(1).markWithoutTime);
+        assertEquals(0, all.get(1).chatId);
+        assertEquals(LogEntry.Hiding.NO, all.get(1).hiding);
     }
 
     @Test
@@ -473,7 +534,7 @@ public class ShadowLogTest {
         log.add(entry("b", "two", NOW));
         log.eraseApp("a");
         restart();
-        assertTrue(log.choicesAreKnown());
+        assertTrue(known(log));
         assertEquals(Collections.singletonList("two"), lines(log, NOW));
     }
 
@@ -528,16 +589,16 @@ public class ShadowLogTest {
         for (int i = 0; i < 20; i++) {
             log.add(entry("app" + i, "line " + i, NOW));
         }
-        log.leaveOut("x", true, NOW);
+        leaveOut("x", true, NOW);
         log.save();
         byte[] page = memory.all.get("log.page.0");
-        byte[] choices = memory.all.get(ShadowLog.CHOICES);
+        byte[] rules = memory.all.get(GUARDED);
         Random random = new Random(7);
         int refused = 0;
         for (int round = 0; round < 5_000; round++) {
             memory.all.put("log.page.0", harm(page, random));
-            memory.all.put(ShadowLog.CHOICES, harm(choices, random));
-            ShadowLog read = new ShadowLog(memory);
+            memory.all.put(GUARDED, random.nextBoolean() ? rules : harm(rules, random));
+            ShadowLog read = open(memory, false);
             read.newestFirst(NOW);
             read.over();
             read.add(entry("a", "after", NOW));
@@ -560,6 +621,9 @@ public class ShadowLogTest {
     public void hostileNotificationsCannotBreakItOrGetPastItsLimits() throws Exception {
         Random random = new Random(11);
         NoticeSorter sorter = new NoticeSorter();
+        int marked = 0;
+        GuardianRules rules = GuardianRules.NONE.withMayHide("app1", true).withMayHide("app2", true)
+                .withChat(new GuardianRules.Chat("app1", 1, "a", true, LogEntry.Level.BUZZ));
         for (int round = 0; round < 20_000; round++) {
             Notice notice = new Notice("app" + random.nextInt(5), "key" + random.nextInt(50),
                     NOW - random.nextInt(1000));
@@ -573,6 +637,8 @@ public class ShadowLogTest {
             notice.title = words(random);
             notice.text = words(random);
             notice.chat = words(random);
+            notice.chatId = random.nextInt(4);
+            notice.group = random.nextBoolean();
             for (int i = random.nextInt(6); i > 0; i--) {
                 notice.messages.add(new Notice.Message(words(random), words(random),
                         random.nextBoolean() ? NOW - random.nextInt(9999) : random.nextLong(),
@@ -580,8 +646,14 @@ public class ShadowLogTest {
             }
             boolean secret = notice.secret || notice.notUnderstood
                     || notice.kind != Notice.Kind.OTHER;
-            for (LogEntry each : sorter.sort(notice, true, NOW)) {
-                assertFalse(secret && each.hasWords());
+            for (LogEntry each : sorter.sort(notice, rules, NOW)) {
+                assertFalse(secret && (each.hasWords() || each.chatId != 0));
+                if (each.hiding != LogEntry.Hiding.NO) {
+                    assertTrue(rules.mayHide(each.app) && each.level == LogEntry.Level.DIGEST && !each.own
+                            && each.withheld == LogEntry.Withheld.NOTHING && each.hasWords());
+                    assertFalse(secret || notice.lasting || notice.summary);
+                    marked++;
+                }
                 assertTrue(each.line.codePointCount(0, each.line.length()) <= LogEntry.LONGEST_LINE);
                 assertFalse(each.line.contains("\n") || each.who.contains("\u202E"));
                 log.add(each);
@@ -598,6 +670,7 @@ public class ShadowLogTest {
         log.newestFirst(NOW).forEach(each -> perApp.merge(each.app, 1, Integer::sum));
         perApp.values().forEach(many -> assertTrue(many <= ShadowLog.MOST_A_DAY));
         assertTrue(log.over() > 0);
+        assertTrue("" + marked, marked > 100);
     }
 
     private static String words(Random random) {

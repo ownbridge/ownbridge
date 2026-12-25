@@ -30,11 +30,12 @@ final class NoticeRules {
      * The lines for the log: one for each message in it, or one for the whole. None if there is
      * nothing in it to see.
      *
-     * @param wordsAllowed false if it is not known which apps the owner wants left out
+     * @param rules what the owner decided, or null if that is not known. Then no words are kept, because
+     *     nobody can tell which apps the owner wants left out, and nothing may be hidden
      */
-    static List<LogEntry> entries(Notice notice, boolean wordsAllowed, long now) {
+    static List<LogEntry> entries(Notice notice, GuardianRules rules, long now) {
         List<LogEntry> entries = new ArrayList<>();
-        LogEntry.Withheld all = withheld(notice, wordsAllowed);
+        LogEntry.Withheld all = withheld(notice, rules != null);
         if (notice.messages.isEmpty() || all == LogEntry.Withheld.CALL
                 || all == LogEntry.Withheld.ALARM) {
             LogEntry.Withheld why = all != LogEntry.Withheld.NOTHING ? all
@@ -43,28 +44,68 @@ final class NoticeRules {
                             ? LogEntry.Withheld.CODE : LogEntry.Withheld.NOTHING;
             String line = why == LogEntry.Withheld.NOTHING ? firstLine(notice.text) : "";
             LogEntry entry = new LogEntry(notice.app, notice.title, "", line, category(notice),
-                    level(notice), why, false, notice.late, now, notice.posted,
-                    LogEntry.markOf(notice.app, "whole", line, "" + notice.posted), 0);
+                    level(notice, rules), why, false, notice.late, now, notice.posted,
+                    LogEntry.markOf(notice.app, "whole", line, "" + notice.posted), 0)
+                    .inChat(chatOf(notice, all), notice.group);
             if (why != LogEntry.Withheld.NOTHING || entry.hasWords()) {
                 entries.add(entry);
             }
-            return entries;
+            return marked(notice, entries, rules, entries.isEmpty());
         }
+        boolean somethingIsMissing = false;
         boolean group = isGroup(notice);
         for (Notice.Message each : notice.messages) {
             if (each.sent >= EARLIEST && each.sent < now - KEEP_MS) {
                 continue; // It would be too old for the log.
             }
-            LogEntry entry = entryOf(notice, each, group, all, now);
+            LogEntry entry = entryOf(notice, each, group, all, rules, now);
             if (entry.withheld != LogEntry.Withheld.NOTHING || entry.hasWords()) {
                 entries.add(entry);
+            } else {
+                somethingIsMissing = true;
             }
+        }
+        return marked(notice, entries, rules, somethingIsMissing);
+    }
+
+    /**
+     * Marks the lines if the notification would be hidden by the owner's rules. It can only be hidden as a
+     * whole, so all that others wrote in it must be for the digest, and all of it must be in the log. If
+     * there is any doubt it is not hidden.
+     */
+    private static List<LogEntry> marked(Notice notice, List<LogEntry> entries, GuardianRules rules,
+            boolean somethingIsMissing) {
+        if (rules == null || somethingIsMissing || !rules.mayHide(notice.app) || !isOfAKindToHide(notice)) {
+            return entries;
+        }
+        boolean fromOthers = false;
+        for (LogEntry each : entries) {
+            fromOthers |= !each.own;
+            if (each.withheld != LogEntry.Withheld.NOTHING
+                    || !each.own && each.level != LogEntry.Level.DIGEST) {
+                return entries;
+            }
+        }
+        if (fromOthers) {
+            entries.replaceAll(each -> each.own ? each : each.with(LogEntry.Hiding.WOULD_BE));
         }
         return entries;
     }
 
+    /** Clearly a chat, an advert or a social notice, and by itself: no summary, and nothing that lasts. */
+    private static boolean isOfAKindToHide(Notice notice) {
+        return notice.kind == Notice.Kind.OTHER && !notice.summary && !notice.lasting && !notice.notUnderstood
+                && !notice.secret && (!notice.messages.isEmpty() || notice.category.equals("msg")
+                || notice.category.equals("promo") || notice.category.equals("social"));
+    }
+
+    /** Not even a number is kept about the chat if its app wants none of it seen. */
+    private static long chatOf(Notice notice, LogEntry.Withheld all) {
+        return all == LogEntry.Withheld.NOTHING ? notice.chatId : 0;
+    }
+
     private static LogEntry entryOf(Notice notice, Notice.Message message, boolean group,
-            LogEntry.Withheld all, long now) {
+            LogEntry.Withheld all, GuardianRules rules, long now) {
         String chat = !notice.chat.isEmpty() ? notice.chat
                 : !notice.title.isEmpty() ? notice.title : message.sender;
         LogEntry.Withheld why = all != LogEntry.Withheld.NOTHING ? all
@@ -87,10 +128,21 @@ final class NoticeRules {
                 && message.sender.trim().isEmpty() && notice.messages.size() == 1;
         boolean trusted = usable && !hidden && message.sent <= notice.posted + CLOCKS_DIFFER_MS;
         LogEntry.Level level = message.own ? LogEntry.Level.LEFT_ALONE
-                : group ? LogEntry.Level.DIGEST : LogEntry.Level.SHOW;
+                : chatLevel(notice, group, rules);
         return new LogEntry(notice.app, chat, group && !message.own ? sender : "", line,
                 category(notice), level, why, message.own, notice.late, now,
-                trusted ? Math.min(message.sent, notice.posted) : notice.posted, mark, trusted ? 0 : withoutTime);
+                trusted ? Math.min(message.sent, notice.posted) : notice.posted, mark, trusted ? 0 : withoutTime)
+                .inChat(chatOf(notice, all), group);
+    }
+
+    /** What the owner chose for this chat, or else what is usual. */
+    private static LogEntry.Level chatLevel(Notice notice, boolean group, GuardianRules rules) {
+        LogEntry.Level usual = usualLevel(group);
+        return rules == null ? usual : rules.levelOf(notice.app, notice.chatId, group, usual);
+    }
+
+    static LogEntry.Level usualLevel(boolean group) {
+        return group ? LogEntry.Level.DIGEST : LogEntry.Level.SHOW;
     }
 
     /** Only Android's own words, because the page shows it among ours and an app can write anything. */
@@ -116,7 +168,7 @@ final class NoticeRules {
     }
 
     /** For one without messages in it. What is not known for sure is left alone. */
-    private static LogEntry.Level level(Notice notice) {
+    private static LogEntry.Level level(Notice notice, GuardianRules rules) {
         if (notice.kind == Notice.Kind.CALL || notice.kind == Notice.Kind.ALARM) {
             return LogEntry.Level.RING;
         }
@@ -125,7 +177,7 @@ final class NoticeRules {
         }
         switch (notice.category) {
             case "msg":
-                return notice.group ? LogEntry.Level.DIGEST : LogEntry.Level.SHOW;
+                return chatLevel(notice, notice.group, rules);
             case "promo":
             case "social":
             case "recommendation":

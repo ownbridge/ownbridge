@@ -39,11 +39,12 @@ final class NoticeReader {
             notice.summary = (inside.flags & Notification.FLAG_GROUP_SUMMARY) != 0;
             notice.secret = inside.visibility == Notification.VISIBILITY_SECRET;
             if (inside.extras != null) {
-                readWords(notice, inside.extras);
+                readWords(notice, inside.extras, inside.getShortcutId());
             }
         } catch (RuntimeException | StackOverflowError made) {
             notice.notUnderstood = true;
             notice.messages.clear();
+            notice.chatId = 0;
         }
         return notice;
     }
@@ -75,7 +76,8 @@ final class NoticeReader {
                 & (Notification.FLAG_ONGOING_EVENT | Notification.FLAG_FOREGROUND_SERVICE)) != 0;
     }
 
-    private static void readWords(Notice notice, Bundle extras) {
+    /** @param shortcut what Android knows a conversation by, or null */
+    private static void readWords(Notice notice, Bundle extras, String shortcut) {
         String style = text(extras, Notification.EXTRA_TEMPLATE);
         if (style.endsWith("$CallStyle") && notice.kind == Notice.Kind.OTHER) {
             notice.kind = Notice.Kind.CALL;
@@ -97,6 +99,9 @@ final class NoticeReader {
         notice.chat = cut(extras.getCharSequence(Notification.EXTRA_CONVERSATION_TITLE), LONGEST_NAME);
         notice.group = extras.getBoolean(Notification.EXTRA_IS_GROUP_CONVERSATION);
         readMessages(notice, extras);
+        if (!notice.messages.isEmpty() || notice.category.equals(Notification.CATEGORY_MESSAGE)) {
+            notice.chatId = Notice.chatIdOf(notice.app, shortcut);
+        }
     }
 
     private static void readMessages(Notice notice, Bundle extras) {

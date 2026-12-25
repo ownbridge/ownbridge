@@ -11,7 +11,7 @@ public class NoticeSorterTest {
     private final NoticeSorter sorter = new NoticeSorter();
 
     private int lines(Notice notice) {
-        return sorter.sort(notice, true, NOW).size();
+        return sorter.sort(notice, GuardianRules.NONE, NOW).size();
     }
 
     @Test

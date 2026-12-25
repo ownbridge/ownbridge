@@ -103,9 +103,12 @@ public final class GuardianLogActivity extends LookedActivity {
         if (look.over > 0) {
             top.addView(rows.note(getString(R.string.guardian_log_over, look.over)));
         }
-        if (!look.choicesAreKnown) {
-            top.addView(rows.action(R.string.guardian_log_choices_lost,
-                    getString(R.string.guardian_log_choices_lost_summary), this::confirmStartAgain));
+        if (look.rulesState == RuleBook.State.NOT_TRUSTED) {
+            top.addView(rows.action(R.string.guardian_rules_old, getString(R.string.guardian_rules_old_summary),
+                    () -> startActivity(new Intent(this, StorageActivity.class))));
+        } else if (look.rules == null) {
+            top.addView(rows.action(R.string.guardian_rules_lost,
+                    getString(R.string.guardian_rules_lost_summary), this::confirmStartAgain));
         }
         String[] filters = new String[LogEntry.Level.values().length + 1];
         filters[0] = getString(R.string.guardian_log_all);
@@ -117,6 +120,8 @@ public final class GuardianLogActivity extends LookedActivity {
             only = picked == 0 ? null : LogEntry.Level.values()[picked - 1];
             render();
         }));
+        top.addView(rows.action(R.string.guardian_rules, getString(R.string.guardian_rules_summary),
+                () -> startActivity(new Intent(this, GuardianRulesActivity.class))));
         top.addView(rows.action(R.string.guardian_log_apps, getString(R.string.guardian_log_apps_summary),
                 () -> startActivity(new Intent(this, GuardianAppsActivity.class))));
         top.addView(rows.action(R.string.guardian_log_refresh, "", this::refresh));
@@ -207,11 +212,11 @@ public final class GuardianLogActivity extends LookedActivity {
 
     private void confirmStartAgain() {
         CoveredTaps.guard(new AlertDialog.Builder(this)
-                .setTitle(R.string.guardian_log_choices_lost)
-                .setMessage(R.string.guardian_log_choices_message)
+                .setTitle(R.string.guardian_rules_lost)
+                .setMessage(R.string.guardian_rules_lost_message)
                 .setNegativeButton(android.R.string.cancel, null)
-                .setPositiveButton(R.string.guardian_log_choices_yes, (dialog, which) ->
-                        GuardianLog.startChoicesAgain(this, told(this, this::refresh)))
+                .setPositiveButton(R.string.guardian_rules_start_again, (dialog, which) ->
+                        GuardianLog.startRulesAgain(this, told(this, this::refresh)))
                 .show());
     }
 
@@ -296,6 +301,10 @@ public final class GuardianLogActivity extends LookedActivity {
             }
             if (entry.late) {
                 about.append(" · ").append(getString(R.string.log_late));
+            }
+            if (entry.hiding != LogEntry.Hiding.NO) {
+                about.append(" · ").append(getString(entry.hiding == LogEntry.Hiding.HIDDEN
+                        ? R.string.log_hidden : R.string.log_would_be_hidden));
             }
             if (entry.withheld != LogEntry.Withheld.NOTHING) {
                 about.append(" · ").append(getString(wordFor(entry.withheld)));

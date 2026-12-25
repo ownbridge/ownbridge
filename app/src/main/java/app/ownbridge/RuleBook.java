@@ -1,0 +1,203 @@
+// Copyright 2026 Benjamin Sanchez and the OwnBridge contributors.
+// SPDX-License-Identifier: Apache-2.0
+package app.ownbridge;
+
+import java.io.IOException;
+import java.util.Arrays;
+
+/**
+ * Where the {@link GuardianRules} are kept: in the guarded settings, so that an old copy put back is
+ * noticed. As long as nobody knows what the owner decided there are no rules at all, not even empty ones.
+ * Then nothing may be hidden, and no words may be logged.
+ *
+ * <p>Up to 0.3.96 the list of apps to leave out was a record of its own. It is moved here once: written,
+ * read back, and only then removed. If that is cut short, the old list still counts, and the next start
+ * does it again. It counts only as long as there never were guarded settings, so a copy of it that is put
+ * back later changes nothing.
+ *
+ * <p>A key store that does not answer for a moment is not the same as rules that are lost. So that is never
+ * remembered as an answer: it throws, and the next one to ask looks again.
+ *
+ * <p>Plain Java. For one thread.
+ */
+final class RuleBook {
+    /** The name of the rules among the guarded settings. */
+    static final String RULES = "guardian.rules";
+    /** The record that the list of apps to leave out had up to 0.3.96. */
+    static final String OLD_LIST = "log.choices";
+
+    enum State {
+        KNOWN,
+        /** There were rules, and they are gone or cannot be read. The owner has to start them again. */
+        LOST,
+        /** What is there may be an old copy. The owner has to settle that on the Storage page first. */
+        NOT_TRUSTED,
+        /** Nobody has been able to look since something went wrong or changed. */
+        LOOK_AGAIN
+    }
+
+    private final Records records;
+    private final GuardedRecords guarded;
+    /** There is nothing else in the store, so that there are no rules yet means nothing. */
+    private final boolean storeIsNew;
+    private State state = State.LOOK_AGAIN;
+    private GuardianRules rules;
+    /** False if there are no rules in the store yet, not even empty ones. */
+    private boolean kept;
+    /** They still have to be moved out of the old list. */
+    private boolean toBeMoved;
+
+    /** Throws if the store cannot say how things stand right now. */
+    RuleBook(Records records, GuardedRecords guarded, boolean storeIsNew) throws StoreException {
+        this.records = records;
+        this.guarded = guarded;
+        this.storeIsNew = storeIsNew;
+        lookIfNeeded();
+    }
+
+    State state() {
+        return state;
+    }
+
+    /** The rules, or null if they are not known. */
+    GuardianRules rules() {
+        return rules;
+    }
+
+    /** Something else changed the guarded settings, so what is known here no longer counts. */
+    void lookAgain() {
+        state = State.LOOK_AGAIN;
+        rules = null;
+    }
+
+    /** Looks how things stand if that is not known. Throws if it still cannot be told. */
+    void lookIfNeeded() throws StoreException {
+        if (state != State.LOOK_AGAIN) {
+            return;
+        }
+        look();
+        if (toBeMoved) {
+            try {
+                save(rules);
+            } catch (StoreException notNow) {
+                // The old list is still there and still counts, unless save() found that nobody can tell.
+                lookIfNeededWithoutMoving();
+            }
+        }
+    }
+
+    void change(GuardianRules next) throws StoreException {
+        lookIfNeeded();
+        if (state != State.KNOWN) {
+            throw new StoreException(state == State.NOT_TRUSTED
+                    ? "The Guardian's rules may be an old copy. Open Settings, Storage to look at them"
+                    : "The Guardian's rules cannot be read");
+        }
+        save(next);
+    }
+
+    /** The owner starts again without any rules. Does nothing if the rules are known after all. */
+    void startAgain() throws StoreException {
+        lookIfNeeded();
+        if (state != State.KNOWN) {
+            save(GuardianRules.NONE); // Refused by the guarded settings if those are not trusted.
+        }
+    }
+
+    /** Before anything else goes in the store. Without this, new rules would later look like lost ones. */
+    void keep() throws StoreException {
+        lookIfNeeded();
+        if (state == State.KNOWN && !kept) {
+            save(rules);
+        }
+    }
+
+    // ---- Inside ---------------------------------------------------------------------------
+
+    private void lookIfNeededWithoutMoving() throws StoreException {
+        if (state == State.LOOK_AGAIN) {
+            look();
+        }
+    }
+
+    /** Only looks, and changes nothing but a mark for rules that are lost. */
+    private void look() throws StoreException {
+        lookAgain();
+        toBeMoved = false;
+        kept = false;
+        GuardedRecords.Standing standing = guarded.standing();
+        if (!standing.trusted()) {
+            state = State.NOT_TRUSTED;
+            return;
+        }
+        byte[] saved = guarded.get(RULES);
+        if (saved != null) {
+            try {
+                know(GuardianRules.read(saved), true);
+                removeOldList();
+            } catch (IOException fromANewerOne) {
+                state = State.LOST;
+            }
+        } else if (standing.state == GuardedRecords.State.EMPTY) {
+            lookAtOldList();
+        } else {
+            state = State.LOST; // The owner started the guarded settings again, on the Storage page.
+        }
+    }
+
+    private void lookAtOldList() {
+        try {
+            byte[] old = records.get(OLD_LIST);
+            if (old != null) {
+                know(GuardianRules.fromOldList(old), true);
+                toBeMoved = true;
+            } else if (storeIsNew) {
+                know(GuardianRules.NONE, false);
+            } else {
+                state = State.LOST;
+                // A mark that will not read as a list. Otherwise it would look as if there never was one,
+                // once the rest of the store is empty too.
+                records.put(OLD_LIST, new byte[0]);
+            }
+        } catch (StoreException | IOException broken) {
+            state = State.LOST;
+        }
+    }
+
+    private void know(GuardianRules found, boolean inTheStore) {
+        rules = found;
+        kept = inTheStore;
+        state = State.KNOWN;
+    }
+
+    /**
+     * If this throws, the rules are what they were, or nobody knows and the next one to ask looks again.
+     * A change can be saved although saving said that it failed, so the store has the last word.
+     */
+    private void save(GuardianRules next) throws StoreException {
+        byte[] bytes = next.bytes();
+        StoreException trouble = null;
+        try {
+            guarded.put(RULES, bytes);
+        } catch (StoreException failed) {
+            trouble = failed;
+        }
+        try {
+            look();
+        } catch (StoreException noAnswer) {
+            throw trouble != null ? trouble : noAnswer;
+        }
+        if (state != State.KNOWN || toBeMoved || !Arrays.equals(bytes, rules.bytes())) {
+            throw trouble != null ? trouble : new StoreException("The Guardian's rules were not saved");
+        }
+    }
+
+    /** It is of no use any more, and does no harm if it stays. The next start tries again. */
+    private void removeOldList() {
+        try {
+            records.remove(OLD_LIST);
+        } catch (StoreException later) {
+            // Guarded settings go before it.
+        }
+    }
+}

@@ -223,6 +223,11 @@ guardian() {
   adb shell cat /sdcard/ui.xml | grep -oE 'text="[^"]+"' | head -40
   tap_text "Apps to log"; sleep 3; adb shell uiautomator dump /sdcard/ui.xml >/dev/null
   adb shell cat /sdcard/ui.xml | grep -oE 'text="[^"]+"' | head -12
+  back
+  # The page of rules blocks pictures too, for the names of chats. What it says is printed as well.
+  tap_text "Rules"; shot 8-guardian-rules-must-be-black 3
+  adb shell uiautomator dump /sdcard/ui.xml >/dev/null
+  adb shell cat /sdcard/ui.xml | grep -oE 'text="[^"]+"' | head -30
   adb shell input keyevent KEYCODE_HOME; sleep 2; back
   adb shell cmd notification disallow_listener "$listener"
 }
