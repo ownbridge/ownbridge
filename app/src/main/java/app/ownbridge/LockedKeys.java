@@ -59,8 +59,8 @@ final class LockedKeys {
     }
 
     /**
-     * Whether the phone can still give us this key. Fails if that cannot be told. A key that Android has made
-     * unusable for good, as it does when the screen lock goes, counts as not there.
+     * Whether the phone can still give us this key. Fails if that cannot be told. It also fails for a key that
+     * is there but that Android has made unusable, because Android does not say here which of the two it is.
      */
     static boolean have(String alias) throws StoreException {
         return SURE.has(alias);
@@ -153,14 +153,7 @@ final class LockedKeys {
     private static final class ThisPhone implements SureKeys.Phone {
         @Override
         public boolean has(String alias) throws StoreException {
-            try {
-                return find(alias) != null;
-            } catch (StoreException failed) {
-                if (madeUnusable(failed)) {
-                    return false;
-                }
-                throw failed;
-            }
+            return find(alias) != null;
         }
 
         @Override
@@ -187,7 +180,7 @@ final class LockedKeys {
         }
     }
 
-    /** Whether this fault says that Android has made the key unusable for good. */
+    /** Whether this fault, from using a key, says that Android has made the key unusable for good. */
     static boolean madeUnusable(Throwable fault) {
         for (Throwable each = fault; each != null; each = each.getCause()) {
             if (each instanceof KeyPermanentlyInvalidatedException) {

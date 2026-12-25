@@ -194,7 +194,7 @@ final class PrivateStore {
             // Android can also say that the key is unusable only now, when the cipher is made ready. Any
             // other fault may pass, and is no reason to tell the owner to erase the store.
             asked.stopped(activity.getString(LockedKeys.madeUnusable(failed)
-                    ? R.string.private_key_unusable : R.string.private_not_sure));
+                    ? R.string.private_key_unusable : R.string.private_busy));
         }
     }
 

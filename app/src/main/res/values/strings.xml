@@ -86,6 +86,7 @@
     <string name="private_lock_now">Lock it now</string>
     <string name="private_broken">Its key is gone, so it cannot open. This happens if the screen lock is removed. Erase locked storage below, then turn it on again. What was in it is lost.</string>
     <string name="private_not_sure">It does not open right now. This may pass. Tap to try again. If that does not help, restart the phone. If it never opens again, all that is left is to erase locked storage below.</string>
+    <string name="private_busy">It does not open right now. Try again.</string>
     <string name="private_prompt_title">Open the private store</string>
     <string name="private_prompt_subtitle">OwnBridge asks you before it opens things only you may read.</string>
     <string name="private_cannot_turn_on">The private store cannot be turned on right now.</string>

@@ -104,7 +104,12 @@ public final class StorageActivity extends LookedActivity {
                     found.workingSummary += " "
                             + getString(R.string.working_store_unreadable, listing.unreadable);
                 }
-                found.guarded = working.guarded().standing();
+                try {
+                    found.guarded = working.guarded().standing();
+                } catch (StoreException noCounter) {
+                    // The store itself opens, so only the line about the safety settings stays away.
+                    found.workingSummary += " " + noCounter.getMessage();
+                }
             } catch (StoreException broken) {
                 found.workingSummary = getString(R.string.working_store_failed,
                         broken.getMessage());
@@ -368,13 +373,20 @@ public final class StorageActivity extends LookedActivity {
 
     private void erase() {
         BACKGROUND.execute(() -> {
+            // Each on its own, so that trouble with one store does not keep the other.
+            StoreException trouble = null;
             try {
                 GuardianLog.whileStill(this, working::erase);
-                owner.erase();
-                showOutcome(getString(R.string.storage_erased));
             } catch (StoreException failed) {
-                showOutcome(getString(R.string.storage_check_failed, failed.getMessage()));
+                trouble = failed;
             }
+            try {
+                owner.erase();
+            } catch (StoreException failed) {
+                trouble = trouble == null ? failed : trouble;
+            }
+            showOutcome(trouble == null ? getString(R.string.storage_erased)
+                    : getString(R.string.storage_check_failed, trouble.getMessage()));
             StoreWatch.look(this); // Also if this page is gone by now.
         });
     }
