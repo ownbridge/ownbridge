@@ -114,7 +114,10 @@ public final class GuardianActivity extends LookedActivity {
                     () -> startActivity(new Intent(this, StorageActivity.class))));
         }
         News news = newsNow(status);
-        if (news == News.RULES_LOST) {
+        if (news == News.LOG_STOPPED) {
+            content.addView(rows.action(R.string.guardian_log_stopped, getString(R.string.news_log_stopped),
+                    () -> startActivity(new Intent(this, GuardianLogActivity.class))));
+        } else if (news == News.RULES_LOST) {
             content.addView(rows.action(R.string.guardian_rules_lost, getString(R.string.news_rules_lost),
                     () -> startActivity(new Intent(this, GuardianLogActivity.class))));
         } else if (news == News.RULES_NOT_TRUSTED) {
@@ -139,7 +142,7 @@ public final class GuardianActivity extends LookedActivity {
 
     /** The same as the box above the pinned apps, so the two never say different things. */
     private News newsNow(GuardianState.Status status) {
-        return News.of(status, StoreWatch.last(), GuardianLog.followRules(this));
+        return InfoStrip.newsNow(this, status);
     }
 
     /** The word for a status. Used above the pinned apps too. */

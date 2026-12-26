@@ -4,6 +4,7 @@ package app.ownbridge;
 
 import android.app.Activity;
 import android.app.AlarmManager;
+import android.content.Context;
 import android.content.Intent;
 import android.text.format.DateFormat;
 import android.view.View;
@@ -20,8 +21,9 @@ import java.util.Locale;
  * alarm. Below that, each of OwnBridge's services has a place for its status. Only the Guardian is
  * built, and a tap on its place opens its page. The Assistant and the Librarian are grey and say that they
  * come later. The last place is a ring without words, kept free. Below them is a box for what OwnBridge has to
- * tell, such as that the Guardian is asleep (see {@link News}). It stays blank when there is nothing. Other
- * apps' widgets do not go here. It needs no permission: Android tells any app when the next alarm clock goes off.
+ * tell, such as that the Guardian is asleep (see {@link News}). When there is
+ * nothing it says so in a softer colour, and "All quiet" only if everything is known to be well. Other apps' widgets
+ * do not go here. It needs no permission: Android tells any app when the next alarm clock goes off.
  */
 final class InfoStrip {
     private static final long LOOK_AGAIN_MS = 1000;
@@ -54,7 +56,7 @@ final class InfoStrip {
         addPlace(0, 0).setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
         newsBox = home.findViewById(R.id.news);
         newsBox.setOnClickListener(view -> {
-            if (strip.isShown() && news != News.NONE) {
+            if (strip.isShown() && news.isTrouble()) {
                 home.startActivity(new Intent(home, pageFor(news)));
             }
         });
@@ -100,7 +102,7 @@ final class InfoStrip {
     private void followGuardian() {
         StoreWatch.follow(home);
         GuardianState.Status now = Guardian.status(home);
-        News newest = News.of(now, StoreWatch.last(), GuardianLog.followRules(home));
+        News newest = newsNow(home, now);
         if (now != shown || newest != news) {
             shown = now;
             news = newest;
@@ -117,23 +119,36 @@ final class InfoStrip {
         strip.postDelayed(lookAgain, LOOK_AGAIN_MS);
     }
 
-    /** Blank, it is one line high, cannot be tapped and is not read out. */
+    /** What to tell now. The Guardian's page asks this too, so the two never say different things. */
+    static News newsNow(Context context, GuardianState.Status status) {
+        LogWatch.State log = GuardianLog.follow(context);
+        return News.of(status, StoreWatch.last(), StoreWatch.looked(), log, GuardianLog.rulesNow());
+    }
+
+    /** Without trouble it is one line high, has no box round it and cannot be tapped. */
     private void showNews() {
-        boolean blank = news == News.NONE;
-        newsBox.setText(blank ? "" : home.getString(wordsFor(news)));
-        newsBox.setCompoundDrawablesRelativeWithIntrinsicBounds(blank ? 0 : R.drawable.light_attention, 0, 0, 0);
-        newsBox.setMinimumHeight(Math.round((blank ? 32 : 48) * home.getResources().getDisplayMetrics().density));
-        newsBox.setClickable(!blank);
-        newsBox.setImportantForAccessibility(blank ? View.IMPORTANT_FOR_ACCESSIBILITY_NO
-                : View.IMPORTANT_FOR_ACCESSIBILITY_YES);
+        boolean trouble = news.isTrouble();
+        newsBox.setText(wordsFor(news));
+        newsBox.setTextColor(home.getColor(trouble ? R.color.text : R.color.hint));
+        // Without the box, or it looks like a second place to search.
+        newsBox.setBackgroundResource(trouble ? R.drawable.search_box : 0);
+        newsBox.setCompoundDrawablesRelativeWithIntrinsicBounds(trouble ? R.drawable.light_attention : 0, 0, 0, 0);
+        newsBox.setMinimumHeight(Math.round((trouble ? 48 : 32) * home.getResources().getDisplayMetrics().density));
+        newsBox.setClickable(trouble);
     }
 
     private static int wordsFor(News news) {
         switch (news) {
+            case NONE:
+                return R.string.news_none;
+            case ALL_QUIET:
+                return R.string.news_all_quiet;
             case ASLEEP:
                 return R.string.guardian_asleep_warning;
             case STORE_TROUBLE:
                 return R.string.store_trouble_warning;
+            case LOG_STOPPED:
+                return R.string.news_log_stopped;
             case RULES_LOST:
                 return R.string.news_rules_lost;
             case RULES_NOT_TRUSTED:
@@ -146,6 +161,7 @@ final class InfoStrip {
         switch (news) {
             case ASLEEP:
                 return GuardianActivity.class;
+            case LOG_STOPPED:
             case RULES_LOST:
                 return GuardianLogActivity.class;
             case STORE_TROUBLE:

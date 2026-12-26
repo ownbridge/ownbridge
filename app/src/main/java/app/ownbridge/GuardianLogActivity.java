@@ -33,6 +33,8 @@ import java.util.Map;
  * words stand between quotes in lines of their own, as plain text, so they cannot pass for ours.
  */
 public final class GuardianLogActivity extends LookedActivity {
+    private static final long NO_ANSWER_AFTER_MS = 5_000;
+
     private final Handler main = new Handler(Looper.getMainLooper());
     private final Map<String, String> appNames = new HashMap<>();
 
@@ -40,6 +42,8 @@ public final class GuardianLogActivity extends LookedActivity {
     private LinearLayout top;
     private Lines lines;
     private GuardianLog.Look look = new GuardianLog.Look();
+    private final Runnable noAnswer = this::sayNoAnswer;
+    private boolean unanswered;
     /** Only this level is shown, or null for all. */
     private LogEntry.Level only;
 
@@ -80,12 +84,24 @@ public final class GuardianLogActivity extends LookedActivity {
     }
 
     private void refresh() {
+        main.removeCallbacks(noAnswer);
+        main.postDelayed(noAnswer, NO_ANSWER_AFTER_MS);
         GuardianLog.look(this, found -> main.post(() -> {
+            main.removeCallbacks(noAnswer);
+            unanswered = false;
             if (!isDestroyed()) {
                 look = found;
                 render();
             }
         }));
+    }
+
+    /** The phone's key store can hang, and then nobody else would say why nothing comes. */
+    private void sayNoAnswer() {
+        if (!isDestroyed()) {
+            unanswered = true;
+            render();
+        }
     }
 
     // ---- The top of the page --------------------------------------------------------------
@@ -94,6 +110,9 @@ public final class GuardianLogActivity extends LookedActivity {
         top.removeAllViews();
         top.addView(rows.title(R.string.guardian_log, this::finish));
         top.addView(rows.note(getString(R.string.guardian_log_intro)));
+        if (unanswered) {
+            top.addView(rows.note(getString(R.string.guardian_log_no_answer)));
+        }
         if (!look.trouble.isEmpty()) {
             top.addView(rows.note(getString(R.string.guardian_log_trouble, look.trouble)));
         }

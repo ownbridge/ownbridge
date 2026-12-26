@@ -30,6 +30,11 @@ final class LockedStorage {
         working = null;
     }
 
+    /** For tests: the same, with a store that the test made. */
+    static synchronized void restartWith(WorkingStore made) {
+        working = made;
+    }
+
     static synchronized PrivateStore owner(Context context) {
         if (owner == null) {
             owner = new PrivateStore(context.getApplicationContext(), PrivateStore.LEVEL);

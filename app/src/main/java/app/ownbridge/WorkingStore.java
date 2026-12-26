@@ -39,9 +39,14 @@ final class WorkingStore {
 
     /** {@code name} tells this store from another with a different name, for tests. */
     WorkingStore(Context context, String name) {
+        this(context, name, new KeyStoreCounter("ownbridge." + name + ".count."));
+    }
+
+    /** For tests, which can give it a counter that fails. */
+    WorkingStore(Context context, String name, UpCounter counter) {
         folder = new File(context.getFilesDir(), "locked/" + name);
         alias = "ownbridge." + name + ".key";
-        counter = new KeyStoreCounter("ownbridge." + name + ".count.");
+        this.counter = counter;
     }
 
     /** The name the hardware key goes by, for tests. */

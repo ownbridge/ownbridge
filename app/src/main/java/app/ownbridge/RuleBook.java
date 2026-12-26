@@ -173,7 +173,11 @@ final class RuleBook {
         }
     }
 
-    /** Only looks, and changes nothing but a mark for rules that are lost. */
+    /**
+     * Looks how things stand. The owner's rules stay as they are, but three things can be written: the guarded
+     * settings finish a change that was cut short, the old list goes once the rules are safely in their new
+     * place, and rules that are lost get a mark.
+     */
     private void look() throws StoreException {
         lookAgain();
         oldListUnread = false;

@@ -140,8 +140,8 @@
                 android:baselineAligned="false"
                 android:orientation="horizontal" />
 
-            <!-- What OwnBridge has to tell, in its own words (see News). Blank and one line high when there is
-                 nothing. A tap opens the page that it is about. -->
+            <!-- What OwnBridge has to tell, in its own words (see News). One line, without the box round it, when
+                 there is nothing. A tap on trouble opens the page that it is about. -->
             <TextView
                 android:id="@+id/news"
                 android:layout_width="match_parent"

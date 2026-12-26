@@ -41,6 +41,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /** The Guardian's log on a virtual phone, with Android's real notifications and real key store. */
 @RunWith(AndroidJUnit4.class)
@@ -226,7 +227,7 @@ public class GuardianLogTest {
             HelpTest.leadsTo(GuardianLogActivity.class, home, activity -> activity.findViewById(R.id.news));
             assertEquals("", change(done -> GuardianLog.startRulesAgain(context, done)));
             Waits.until(home, "the warning stays", activity ->
-                    ((TextView) activity.findViewById(R.id.news)).getText().length() == 0
+                    saying(activity.findViewById(R.id.news), activity.getString(R.string.news_all_quiet)) != null
                             && saying(activity.findViewById(R.id.info_services), "Awake") != null);
         }
     }
@@ -344,7 +345,7 @@ public class GuardianLogTest {
         }
         assertEquals(RuleBook.State.NOT_TRUSTED, look().rulesState);
         until("home does not hear of it",
-                () -> GuardianLog.followRules(context) == RuleBook.State.NOT_TRUSTED);
+                () -> GuardianLog.rulesNow() == RuleBook.State.NOT_TRUSTED);
         try (ActivityScenario<GuardianLogActivity> page = ActivityScenario.launch(GuardianLogActivity.class)) {
             until("the log does not say so", () -> {
                 boolean[] there = new boolean[1];
@@ -358,7 +359,7 @@ public class GuardianLogTest {
         assertTrue(guarded.accept(guarded.standing()));
         GuardianLog.rulesWereSettled();
         assertTrue(look().rules.mayHide(SOMEBODY));
-        until("home still says so", () -> GuardianLog.followRules(context) == RuleBook.State.KNOWN);
+        until("home still says so", () -> GuardianLog.rulesNow() == RuleBook.State.KNOWN);
         inTheGroup("settled");
         assertEquals(LogEntry.Hiding.WOULD_BE, lineWith("settled").hiding);
     }
@@ -628,13 +629,109 @@ public class GuardianLogTest {
         }
     }
 
+    // ---- A log that stops ------------------------------------------------------------------
+
+    /** The store opens, so {@link StoreWatch} finds nothing wrong, but nobody can tell how the rules stand. */
+    @Test
+    public void homeSaysThatTheLogStoppedWhenTheCounterFails() throws Exception {
+        awake();
+        GuardianLog.settled(context); // Makes the store.
+        AtomicBoolean fails = new AtomicBoolean(true);
+        UpCounter real = new KeyStoreCounter("ownbridge." + WorkingStore.LEVEL + ".count.");
+        LockedStorage.restartWith(new WorkingStore(context, WorkingStore.LEVEL, new UpCounter() {
+            @Override
+            public Mark read() throws StoreException {
+                if (fails.get()) {
+                    throw new StoreException("made by the test");
+                }
+                return real.read();
+            }
+
+            @Override
+            public void raise(Mark to) throws StoreException {
+                real.raise(to);
+            }
+
+            @Override
+            public void clear() throws StoreException {
+                real.clear();
+            }
+        }));
+        try {
+            stopsAndGoesOn(() -> fails.set(false));
+        } finally {
+            LockedStorage.restart();
+        }
+    }
+
+    /** As on a full phone: what is there can be read, and nothing can be written. */
+    @Test
+    public void homeSaysThatTheLogStoppedWhenNothingCanBeSaved() throws Exception {
+        awake();
+        GuardianLog.settled(context); // Makes the store.
+        java.io.File folder = new java.io.File(context.getFilesDir(), "locked/" + WorkingStore.LEVEL);
+        assertTrue(folder.setWritable(false));
+        try {
+            stopsAndGoesOn(() -> assertTrue(folder.setWritable(true)));
+            until("the line was not saved after all", () -> lines("While_it_failed") == 1);
+        } finally {
+            folder.setWritable(true);
+        }
+    }
+
+    /** A key store that hangs throws nothing, so only the missing answer shows it. */
+    @Test
+    public void homeSaysThatTheLogStoppedWhenItDoesNotAnswer() throws Exception {
+        awake();
+        CountDownLatch goOn = new CountDownLatch(1);
+        Thread hangs = new Thread(() -> {
+            try {
+                GuardianLog.whileStill(context, () -> {
+                    try {
+                        goOn.await();
+                    } catch (InterruptedException stopped) {
+                        Thread.currentThread().interrupt();
+                    }
+                });
+            } catch (StoreException notHere) {
+                throw new IllegalStateException(notHere);
+            }
+        });
+        hangs.start();
+        GuardianLog.askSoon();
+        try {
+            stopsAndGoesOn(goOn::countDown);
+        } finally {
+            goOn.countDown();
+            hangs.join();
+        }
+    }
+
+    /** Home warns, a tap leads to the log, and the warning goes when it works again. */
+    private void stopsAndGoesOn(Runnable repair) throws Exception {
+        post("Title", "log-stops", "While_it_failed");
+        try (ActivityScenario<HomeActivity> home = ActivityScenario.launch(HomeActivity.class)) {
+            home.onActivity(activity -> activity.findViewById(R.id.app_button).performClick());
+            assertTrue("no warning", Waits.within(home, 60_000, activity ->
+                    saying(activity.findViewById(R.id.news), activity.getString(R.string.news_log_stopped)) != null
+                            && saying(activity.findViewById(R.id.info_services), "Needs you") != null));
+            assertEquals("it is the log, not the store", StoreTrouble.NONE, StoreWatch.last());
+            HelpTest.leadsTo(GuardianLogActivity.class, home, activity -> activity.findViewById(R.id.news));
+            repair.run();
+            assertTrue("the warning stays", Waits.within(home, 90_000, activity ->
+                    saying(activity.findViewById(R.id.news), activity.getString(R.string.news_all_quiet)) != null
+                            && saying(activity.findViewById(R.id.info_services), "Awake") != null));
+        }
+    }
+
     /** Home asks often. That must not make a store, and a key, on a phone that has no log. */
     @Test
     public void askingHowTheRulesStandMakesNoStore() throws Exception {
         GuardianLog.rulesWereSettled(); // So that nobody knows, and it has to look.
         assertEquals("", change(done -> GuardianLog.erase(context, done))); // There is no log. This only waits.
-        assertEquals(RuleBook.State.LOOK_AGAIN, GuardianLog.followRules(context));
-        until("nobody could tell", () -> GuardianLog.followRules(context) == RuleBook.State.KNOWN);
+        assertEquals(RuleBook.State.LOOK_AGAIN, GuardianLog.rulesNow());
+        until("nobody could tell", () -> GuardianLog.follow(context) == LogWatch.State.WORKS
+                && GuardianLog.rulesNow() == RuleBook.State.KNOWN);
         GuardianLog.whileStill(context, () -> { }); // Waits until what was asked before is done.
         assertFalse(new java.io.File(context.getFilesDir(), "locked/" + WorkingStore.LEVEL + "/data.key").exists());
     }

@@ -21,13 +21,14 @@ import java.util.function.Consumer;
  * never wait for the store, and nothing is written while the store is being erased.
  *
  * <p>This class only passes things on to that thread. {@link NoticeQueue} has what the listener tells,
- * {@link OpenLog} the log itself, {@link RulesSeen} how the rules stand for the home screen, and
- * {@link LogNotes} what must be known also without the store.
+ * {@link OpenLog} the log itself, {@link LogWatch} and {@link RulesSeen} what the home screen
+ * should know, and {@link LogNotes} what must be known also without the store.
  */
 final class GuardianLog {
     private static final ScheduledExecutorService WORK = Executors.newSingleThreadScheduledExecutor();
     private static final RulesSeen RULES_SEEN = new RulesSeen();
-    private static final OpenLog LOG = new OpenLog(WORK, RULES_SEEN);
+    private static final LogWatch WATCH = new LogWatch();
+    private static final OpenLog LOG = new OpenLog(WORK, RULES_SEEN, WATCH);
     private static final NoticeQueue QUEUE = new NoticeQueue(WORK, LOG);
 
     /** What the page shows. */
@@ -157,30 +158,41 @@ final class GuardianLog {
         WORK.execute(() -> LOG.tidy(app));
     }
 
-    // ---- How the rules stand --------------------------------------------------------------
+    // ---- For the home screen --------------------------------------------------------------
+
+    /** How the Guardian's rules stood when somebody last looked. Quick. */
+    static RuleBook.State rulesNow() {
+        return RULES_SEEN.state();
+    }
 
     /**
-     * How the Guardian's rules stand, as far as is known, for the home screen while the owner can see it.
-     * Quick. If nobody has looked yet, or something was wrong, it has them looked at now and then.
+     * Whether the log works, as far as is known, for the home screen while the owner can see it. Quick. Once a
+     * minute at most it has the log and the rules looked at.
      */
-    static RuleBook.State followRules(Context context) {
-        if (RULES_SEEN.timeToAsk(SystemClock.elapsedRealtime())) {
+    static LogWatch.State follow(Context context) {
+        if (WATCH.timeToAsk(SystemClock.elapsedRealtime())) {
             Context app = context.getApplicationContext();
             WORK.execute(() -> {
                 try {
-                    LOG.lookAtRules(app);
+                    LOG.check(app);
                 } finally {
-                    RULES_SEEN.answered();
+                    WATCH.answered();
                 }
             });
         }
-        return RULES_SEEN.state();
+        return WATCH.state();
+    }
+
+    /** For tests: the next one to look at the home screen need not wait for the minute to pass. */
+    static void askSoon() {
+        WATCH.askSoon();
     }
 
     /** The owner settled the safety settings on the Storage page, and the rules are among them. */
     static void rulesWereSettled() {
         WORK.execute(() -> {
             RULES_SEEN.forget();
+            WATCH.askSoon();
             LOG.rulesMayHaveChanged();
         });
     }

@@ -28,6 +28,7 @@ final class OpenLog {
 
     private final ScheduledExecutorService thread;
     private final RulesSeen rulesSeen;
+    private final LogWatch watch;
 
     /** Null until it is needed, and after the store was erased. */
     private ShadowLog shadow;
@@ -46,9 +47,10 @@ final class OpenLog {
     /** What went wrong with removing what is too old, until that works again. */
     private String tidyTrouble = "";
 
-    OpenLog(ScheduledExecutorService thread, RulesSeen rulesSeen) {
+    OpenLog(ScheduledExecutorService thread, RulesSeen rulesSeen, LogWatch watch) {
         this.thread = thread;
         this.rulesSeen = rulesSeen;
+        this.watch = watch;
     }
 
     // ---- Doing something with it ----------------------------------------------------------
@@ -120,8 +122,10 @@ final class OpenLog {
         if (!trouble.isEmpty()) {
             saveTrouble = trouble;
         }
+        Context app = context.getApplicationContext();
+        tellWatch(app, saveTrouble.isEmpty());
         if (hasUnsaved()) {
-            planSave(context.getApplicationContext(), SAVE_AFTER_MS);
+            planSave(app, SAVE_AFTER_MS);
         }
     }
 
@@ -140,6 +144,7 @@ final class OpenLog {
         thread.schedule(() -> {
             saveIsPlanned = false;
             save(app);
+            tellWatch(app, saveTrouble.isEmpty());
             if (hasUnsaved()) {
                 planSave(app, TRY_AGAIN_AFTER_MS); // The phone may be full. The lines wait in memory.
             }
@@ -201,29 +206,46 @@ final class OpenLog {
         trouble = "";
         saveTrouble = "";
         tidyTrouble = "";
+        watch.saw(true); // What was wrong was wrong with the old one.
     }
 
-    // ---- How the rules stand --------------------------------------------------------------
+    // ---- How things stand, for the home screen --------------------------------------------
 
     /** Rules that are not known are looked for again at the next use, and not only after a while. */
     void lookForRulesNow() {
         lookedForRulesAt = 0;
     }
 
-    /** Looks how the rules stand, for {@link RulesSeen}. */
-    void lookAtRules(Context app) {
-        if (LogNotes.wasStarted(app)) {
+    /** Looks whether the log works and how the rules stand, for {@link LogWatch} and {@link RulesSeen}. */
+    void check(Context app) {
+        // If the very first line could not be kept there is no log yet, but there is trouble.
+        if (LogNotes.wasStarted(app) || !saveTrouble.isEmpty()) {
             lookForRulesNow();
             rulesSeen.lookBegins();
+            watch.lookBegins();
             try {
+                saveWhatWaits(app);
                 withCare(app, log -> { });
+                tellWatch(app, trouble.isEmpty() && saveTrouble.isEmpty());
             } finally {
                 rulesSeen.lookEnds();
+                watch.lookEnds();
             }
         } else {
             // Without a log no store need be opened, or even made, to tell.
             rulesSeen.noLogYet(LogNotes.rulesWereLost(app));
+            watch.saw(true);
         }
+    }
+
+    private void tellWatch(Context app, boolean works) {
+        if (watch.saw(works)) {
+            lookTwice(app);
+        }
+    }
+
+    private void lookTwice(Context app) {
+        thread.schedule(() -> check(app), LOOK_TWICE_AFTER_MS, TimeUnit.MILLISECONDS);
     }
 
     /** Something else changed the guarded settings, and the rules are among them. */
@@ -235,8 +257,7 @@ final class OpenLog {
 
     private void sawRules(Context context) {
         if (rulesSeen.saw(shadow.book().state())) {
-            Context app = context.getApplicationContext();
-            thread.schedule(() -> lookAtRules(app), LOOK_TWICE_AFTER_MS, TimeUnit.MILLISECONDS);
+            lookTwice(context.getApplicationContext());
         }
     }
 }

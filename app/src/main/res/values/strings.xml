@@ -352,6 +352,8 @@
     <string name="guardian_log_summary">What came in, and what the Guardian would have done with it.</string>
     <string name="guardian_log_intro">What the Guardian would have done with each message. It did none of it. It keeps the name, the time and the first line, for 7 days, on this phone. Work profile messages are left out. No words are kept of what an app marks as a call, an alarm or secret, or of what looks like a login code. It can miss one, such as a call that its app does not mark.\n\nThe words between quotes are from other people and apps. Tap a line to stop logging its app.</string>
     <string name="guardian_log_trouble">The log could not be read or written: %1$s. Newer messages may be missing.</string>
+    <string name="guardian_log_stopped">The log has stopped</string>
+    <string name="guardian_log_no_answer">The log does not answer. If it stays like this, restart the phone.</string>
     <string name="guardian_log_damaged">Parts of the log that will not open: %1$d.</string>
     <string name="guardian_log_over">Not in the log, because there were too many or the log would not open: %1$d. Repeats can count too.</string>
     <string name="guardian_log_empty">Nothing here yet.</string>
@@ -414,6 +416,10 @@
     <string name="withheld_not_understood">could not be understood, no words kept</string>
     <string name="guardian_no_page">This phone does not open that page from here. Look in the phone\'s settings for notification access.</string>
     <!-- News above the pinned apps, besides the two warnings about sleep and storage. Our own words only. -->
+    <!-- Not "nothing important came in": it only says how OwnBridge itself is. -->
+    <string name="news_all_quiet">All quiet</string>
+    <string name="news_none">No news</string>
+    <string name="news_log_stopped">The Guardian cannot keep its log right now. Your messages come in as always. Tap to look.</string>
     <string name="news_rules_lost">The Guardian\'s rules are lost, so it keeps no words of any app. Your messages come in as always. Tap to start the rules again.</string>
     <string name="news_rules_old">The Guardian\'s rules cannot be trusted, so they are not in use, and it keeps no words of any app. Your messages come in as always. Tap to decide.</string>
     <!-- The log in numbers. -->
@@ -445,10 +451,10 @@
     <string name="help_would_be_hidden">When it came in, your rules would have had it hidden: it is for the digest, and you allowed that for its app. It was not, because nothing is hidden yet.</string>
     <string name="help_status">What the status means</string>
     <string name="help_status_intro">The word and the light at the Guardian\'s place above your pinned apps. Green is good, orange needs you, and an empty ring means that it is not running. Whatever it says, your messages come in as always.</string>
-    <string name="help_awake">It sees new notifications. It keeps its log too, unless the box above your pinned apps says that something is wrong.</string>
+    <string name="help_awake">It sees new notifications. It keeps its log too, if the box above your pinned apps says \"All quiet\". That is about the Guardian itself, not about your messages. \"No news\" means that nothing is known to be wrong.</string>
     <string name="help_waking">Android is connecting it. This takes a few seconds.</string>
     <string name="help_asleep">It has access, but it does not see new messages. Tap the word on the Guardian\'s page to try again.</string>
-    <string name="help_needs_you">It is awake, but something about its storage or its rules is for you to settle. The box above your pinned apps says what, and opens the right page.</string>
+    <string name="help_needs_you">It is awake, but something about its storage, its log or its rules is for you to settle. The box above your pinned apps says what, and opens the right page.</string>
     <string name="help_switched_off">You took its access away, or Android did. It sees nothing.</string>
     <string name="help_not_set_up">It never had access, so it sees nothing.</string>
     <string name="help_stores">What the two stores are for</string>

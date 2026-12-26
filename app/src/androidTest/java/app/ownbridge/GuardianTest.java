@@ -143,7 +143,7 @@ public class GuardianTest {
             home.onActivity(Guardian::startOver);
             Waits.until(home, "the warning stays", activity ->
                     Guardian.status(activity) == GuardianState.Status.AWAKE
-                            && news(activity).isEmpty());
+                            && news(activity).equals(activity.getString(R.string.news_all_quiet)));
             assertEquals("Awake", place(home));
         }
     }
@@ -153,13 +153,14 @@ public class GuardianTest {
         return box.isShown() ? box.getText().toString() : "not shown";
     }
 
-    /** The box keeps its place when there is nothing to tell, and a tap does nothing. */
+    /** Without access nobody watches, so it must not say that all is quiet. A tap does nothing. */
     @Test
-    public void withoutNewsTheBoxIsThereAndBlank() {
+    public void withoutAccessTheBoxSaysNoNewsAndNotAllQuiet() {
         try (ActivityScenario<HomeActivity> home = ActivityScenario.launch(HomeActivity.class)) {
             home.onActivity(activity -> activity.findViewById(R.id.app_button).performClick());
             Waits.until(home, "the box is not there", activity ->
-                    activity.findViewById(R.id.news).getHeight() > 0 && news(activity).isEmpty());
+                    activity.findViewById(R.id.news).getHeight() > 0
+                            && news(activity).equals(activity.getString(R.string.news_none)));
             home.onActivity(activity -> {
                 assertFalse(activity.findViewById(R.id.news).isClickable());
                 activity.findViewById(R.id.app_button).performClick();

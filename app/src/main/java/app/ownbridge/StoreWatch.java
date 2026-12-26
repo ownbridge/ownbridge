@@ -36,6 +36,11 @@ final class StoreWatch {
         return last;
     }
 
+    /** Whether anyone has looked yet. */
+    static boolean looked() {
+        return looked;
+    }
+
     /** Whether the store was looked at, and nothing was wrong. */
     static boolean allWell() {
         return looked && last == StoreTrouble.NONE;
