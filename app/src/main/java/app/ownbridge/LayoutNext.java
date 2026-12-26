@@ -77,6 +77,14 @@ final class LayoutNext {
         look.put(LookStore.BAR_ORDER, String.join(",", file.order));
     }
 
+    /** How many apps can be pinned once this layout is in use. */
+    int pinnedPlaces() {
+        Object rows = look.get("pinnedRows");
+        Object columns = look.get("columns");
+        return GridPlan.capacity(rows == null ? GridPlan.STANDARD_ROWS : (Integer) rows,
+                columns == null ? LookStore.STANDARD_COLUMNS : (Integer) columns);
+    }
+
     private void makePins() {
         KeyList pinned = KeyList.parse("", PinStore.PINNED_LIMIT);
         for (LayoutFile.Part each : file.pinned) {

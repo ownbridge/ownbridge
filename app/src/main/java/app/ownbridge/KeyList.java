@@ -70,8 +70,9 @@ final class KeyList {
 
     /**
      * Like {@link #insertAt}, but the place counts in the keys on screen (shown), not in the whole
-     * list. The list can hold more than is shown: apps that are not on the phone right now. The shown keys take the new order and the others follow in their own order, so
-     * the key lands where the finger put it. False, and nothing changes, when it would not fit.
+     * list. The list can hold more than is shown: apps that are not on the phone right now. The
+     * shown keys take the new order and the others follow in their own order, so the key lands where
+     * the finger put it. False, and nothing changes, when it would not fit.
      */
     boolean insertAmong(List<String> shown, String key, int place) {
         List<String> next = order(shown, key, place);

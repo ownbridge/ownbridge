@@ -35,7 +35,9 @@ import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executor;
+import java.util.concurrent.TimeUnit;
 
 import javax.crypto.Cipher;
 import javax.crypto.SecretKey;
@@ -446,6 +448,11 @@ public class LockedStorageTest {
             stopped++;
             onMain &= Looper.myLooper() == Looper.getMainLooper();
         }
+
+        @Override
+        public void tooLate() {
+            throw new AssertionError("nobody passed a check here");
+        }
     }
 
     @Test
@@ -495,8 +502,10 @@ public class LockedStorageTest {
             });
             away.doIt();
             InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+            page.onActivity(activity -> { });
+            assertEquals("it asked, and did not clear up", 1, away.waiting.size());
             away.doIt();
-            page.onActivity(activity -> assertEquals("it asked anyway", 0, answers.opened + answers.stopped));
+            page.onActivity(activity -> assertEquals(0, answers.opened + answers.stopped));
             assertEquals("the store is as it was", PrivateStore.State.LOCKED, owners.state());
         }
     }
@@ -517,21 +526,23 @@ public class LockedStorageTest {
             try (ActivityScenario<StorageActivity> page =
                     ActivityScenario.launch(StorageActivity.class)) {
                 tapSafetySettings(page); // The page still answers, so the thread behind it lives.
-                page.onActivity(activity -> { });
             }
-            long end = SystemClock.uptimeMillis() + 20_000;
-            while (!LockedKeys.namesStartingWith("ownbridge.old-copy-check.").isEmpty()
-                    && SystemClock.uptimeMillis() < end) {
-                SystemClock.sleep(100);
-            }
+            waitForThePagesThread();
             assertTrue("a test was not finished",
                     LockedKeys.namesStartingWith("ownbridge.old-copy-check.").isEmpty());
             assertEquals("a test left records behind", 0,
                     LockedStorage.working(context).records().list().unreadable);
             assertTrue(LockedStorage.working(context).guarded().standing().trusted());
         } finally {
+            waitForThePagesThread(); // Or a test would go on in a store that is being erased.
             GuardianLog.whileStill(context, LockedStorage.working(context)::erase);
         }
+    }
+
+    private static void waitForThePagesThread() throws InterruptedException {
+        CountDownLatch done = new CountDownLatch(1);
+        StorageActivity.afterwards(done::countDown);
+        assertTrue("the page's thread hangs", done.await(60, TimeUnit.SECONDS));
     }
 
     /** Waits until the page shows the safety settings in order, and taps them. */

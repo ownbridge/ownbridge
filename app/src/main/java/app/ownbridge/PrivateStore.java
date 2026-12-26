@@ -15,6 +15,7 @@ import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
 import java.util.Arrays;
 import java.util.concurrent.Executor;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Supplier;
 
 import javax.crypto.Cipher;
@@ -63,6 +64,9 @@ final class PrivateStore {
         /** Whether the owner still has the page that asked in front. If not, nothing is asked or opened. */
         boolean stillThere();
 
+        /** The owner passed the check, but the page had gone, so the store did not open. */
+        void tooLate();
+
         /** The store is open now. Use {@link #records()}, which checks the minute on every call. */
         void opened();
 
@@ -77,8 +81,11 @@ final class PrivateStore {
     private final TimedRecords records;
     /** Only the main thread uses it. True until the key store has answered, so a second tap asks nothing. */
     private boolean preparing;
-    /** Goes up with each time the store is made. An older one that ends late must not undo a newer one. */
-    private volatile int making;
+    /**
+     * Goes up each time the store is made or erased. What was asked before that and ends after it must not
+     * touch the store that is there now.
+     */
+    private final AtomicInteger edition = new AtomicInteger();
 
     PrivateStore(Context context, String name) {
         this.context = context.getApplicationContext();
@@ -127,7 +134,7 @@ final class PrivateStore {
             if (state() != State.OFF) {
                 return stop(activity.getString(R.string.private_cannot_turn_on));
             }
-            int mine = ++making;
+            int mine = edition.incrementAndGet();
             byte[] dataKey = KeyEnvelope.newDataKey();
             Runnable giveUp = () -> {
                 undo(mine);
@@ -140,9 +147,9 @@ final class PrivateStore {
                 cipher.init(Cipher.ENCRYPT_MODE, wrapper);
             } catch (GeneralSecurityException | StoreException | RuntimeException failed) {
                 giveUp.run();
-                return stop(failed.getMessage());
+                return stop(wordsFor(failed));
             }
-            return new Ready(cipher, giveUp, checked -> {
+            return new Ready(mine, cipher, giveUp, checked -> {
                 checked.updateAAD(wrapText());
                 byte[] wrapped = checked.doFinal(dataKey);
                 KeyEnvelope.writeWhole(new File(folder, "data.key"),
@@ -159,6 +166,7 @@ final class PrivateStore {
             return;
         }
         prepare(activity, away, asked, () -> {
+            int mine = edition.get();
             if (state() != State.LOCKED) {
                 return stop(activity.getString(R.string.private_cannot_open));
             }
@@ -168,7 +176,7 @@ final class PrivateStore {
                 Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
                 cipher.init(Cipher.DECRYPT_MODE, wrapper,
                         new GCMParameterSpec(128, KeyEnvelope.nonceOf(blob)));
-                return new Ready(cipher, () -> { }, checked -> {
+                return new Ready(mine, cipher, () -> { }, checked -> {
                     checked.updateAAD(wrapText());
                     return checked.doFinal(KeyEnvelope.wrappedOf(blob));
                 });
@@ -188,6 +196,7 @@ final class PrivateStore {
      * with the files still in place. Asking again finishes the job.
      */
     void erase() throws StoreException {
+        edition.incrementAndGet();
         session.close();
         LockedKeys.delete(alias);
         File[] files = folder.listFiles();
@@ -215,13 +224,15 @@ final class PrivateStore {
 
     /** What the key store gave: a cipher that waits for the owner, or why there is none. */
     private static final class Ready {
+        final int edition;
         final Cipher cipher;
         /** Clears up if the owner does not pass the check. Not for the main thread. */
         final Runnable giveUp;
         final Finish finish;
         String why;
 
-        Ready(Cipher cipher, Runnable giveUp, Finish finish) {
+        Ready(int edition, Cipher cipher, Runnable giveUp, Finish finish) {
+            this.edition = edition;
             this.cipher = cipher;
             this.giveUp = giveUp;
             this.finish = finish;
@@ -229,7 +240,7 @@ final class PrivateStore {
     }
 
     private static Ready stop(String why) {
-        Ready none = new Ready(null, null, null);
+        Ready none = new Ready(0, null, null, null);
         none.why = why;
         return none;
     }
@@ -265,6 +276,11 @@ final class PrivateStore {
         }
     }
 
+    /** Not every fault has words of its own. */
+    private String wordsFor(Exception failed) {
+        return failed.getMessage() == null ? context.getString(R.string.private_busy) : failed.getMessage();
+    }
+
     private void askOwner(Activity activity, Executor away, Asked asked, Ready ready) {
         Executor main = activity.getMainExecutor();
         Result result = new Result() {
@@ -272,10 +288,13 @@ final class PrivateStore {
             public void passed(Cipher checked) {
                 away.execute(() -> {
                     try {
+                        if (ready.edition != edition.get()) {
+                            throw new StoreException(context.getString(R.string.private_busy));
+                        }
                         byte[] dataKey = ready.finish.with(checked);
-                        main.execute(() -> open(dataKey, asked));
+                        main.execute(() -> open(dataKey, ready.edition, asked));
                     } catch (GeneralSecurityException | StoreException | RuntimeException failed) {
-                        stopped(failed.getMessage());
+                        stopped(wordsFor(failed));
                     }
                 });
             }
@@ -293,14 +312,18 @@ final class PrivateStore {
         try {
             ask(activity, ready.cipher, result);
         } catch (RuntimeException notAsked) {
-            result.failed(notAsked.getMessage());
+            result.failed(wordsFor(notAsked));
         }
     }
 
     /** Only while the owner is there: the page locks the store when it goes, and this must not come after. */
-    private void open(byte[] dataKey, Asked asked) {
+    private void open(byte[] dataKey, int mine, Asked asked) {
         try {
-            if (asked.stillThere()) {
+            if (mine != edition.get()) {
+                asked.stopped(context.getString(R.string.private_busy)); // Erased a moment ago.
+            } else if (!asked.stillThere()) {
+                asked.tooLate();
+            } else {
                 session.open(dataKey, SystemClock.elapsedRealtime());
                 asked.opened();
             }
@@ -316,7 +339,7 @@ final class PrivateStore {
 
     /** Throws away a half-made store, so a cancelled turn-on leaves nothing behind. */
     private void undo(int mine) {
-        if (mine != making) {
+        if (mine != edition.get()) {
             return; // The key and the file are those of a newer one.
         }
         try {

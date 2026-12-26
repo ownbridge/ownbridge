@@ -244,7 +244,6 @@ public class HomeActivity extends LookedActivity {
         if (drawnWithApps) {
             settleLayout();
         }
-        appsAreFresh = false; // Read again when the owner comes back.
         apps.stop();
         carry.cancel();
         desk.stopEditing();
@@ -293,6 +292,11 @@ public class HomeActivity extends LookedActivity {
         return desk;
     }
 
+    /** For the tests on the virtual phone, which wait until the apps are read again. */
+    InstalledApps installedApps() {
+        return apps;
+    }
+
     /** For the tests on the virtual phone, which put icons on the desktop without the menu. */
     Desktop desktop() {
         return desktop;
@@ -318,7 +322,6 @@ public class HomeActivity extends LookedActivity {
         if (!store.hasBar()) {
             StarterBar.fill(this, apps.all(), store);
         }
-        appsAreFresh = true;
         dropPinsThatDoNotFit();
         redraw(); // The icons on the desktop can only be drawn once the apps are known.
         if (!drawnWithApps && !isDestroyed()) {
@@ -333,7 +336,7 @@ public class HomeActivity extends LookedActivity {
      * with an older one a pin could go for an app that is no longer there.
      */
     private void dropPinsThatDoNotFit() {
-        if (!resumed || !appsAreFresh || apps.all().isEmpty()) {
+        if (!resumed || !apps.areFresh() || apps.all().isEmpty()) {
             return;
         }
         KeyList pinned = store.pinned();
@@ -417,8 +420,6 @@ public class HomeActivity extends LookedActivity {
     }
 
     private boolean carryOn;
-    /** Whether the list of apps was read since home came to the front. */
-    private boolean appsAreFresh;
 
     private void carrying(boolean on) {
         carryOn = on;

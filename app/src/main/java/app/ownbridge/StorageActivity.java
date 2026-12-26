@@ -336,6 +336,11 @@ public final class StorageActivity extends LookedActivity {
             }
 
             @Override
+            public void tooLate() {
+                showOutcome(null); // The page may have been turned, and the new one must show how it is.
+            }
+
+            @Override
             public void opened() {
                 tell(getString(R.string.private_turned_on));
                 refresh();
@@ -354,6 +359,11 @@ public final class StorageActivity extends LookedActivity {
             @Override
             public boolean stillThere() {
                 return inSight;
+            }
+
+            @Override
+            public void tooLate() {
+                showOutcome(null); // The page may have been turned, and the new one must show how it is.
             }
 
             @Override
@@ -426,6 +436,11 @@ public final class StorageActivity extends LookedActivity {
                 Toast.makeText(this, words, Toast.LENGTH_LONG).show();
             }
         });
+    }
+
+    /** For the tests on the virtual phone: does this once all that was asked before is done. */
+    static void afterwards(Runnable work) {
+        BACKGROUND.execute(work);
     }
 
     private void open(Intent intent) {

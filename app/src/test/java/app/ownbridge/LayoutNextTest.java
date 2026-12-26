@@ -70,6 +70,17 @@ public class LayoutNextTest {
     }
 
     @Test
+    public void thePlacesForPinsAreThoseOfTheNewLayout() {
+        LayoutFile file = new LayoutFile();
+        assertEquals("the standard, not what the phone has now", 6, next(file).pinnedPlaces());
+        file.settings.put("columns", "4");
+        file.settings.put("pinnedRows", "2");
+        assertEquals(8, next(file).pinnedPlaces());
+        file.settings.put("pinnedRows", "0");
+        assertEquals(0, next(file).pinnedPlaces());
+    }
+
+    @Test
     public void tabsAreThoseOfTheFileAndANewOneNeverGetsAUsedNumber() {
         LayoutFile file = new LayoutFile();
         file.tabs.add(new TabBook.Own("T12", "Fishing", "FISH"));

@@ -9,7 +9,7 @@ The layout follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
 
 ### Changed
 
-- **A pin that you cannot see is not kept.** If you choose fewer rows for pinned, or fewer apps in a row, the pins that no longer fit are taken away when you go back to the home screen. With no rows, all of them. Settings tells you beforehand how many, and trying a number there costs nothing. An app that is not on the phone right now, for example during an update, keeps its pin as long as there is a place left for it.
+- **A pin that you cannot see is not kept.** If you choose fewer rows for pinned, or fewer apps in a row, the pins that no longer fit are taken away when you go back to the home screen. With no rows, all of them. Settings tells you beforehand how many, and trying a number there costs nothing. **When you update,** pins that are out of sight already go too. An app that is not on the phone right now, for example during an update, keeps its pin as long as there is a place left for it.
 - Hiding an app always takes its pin away.
 
 ### Fixed

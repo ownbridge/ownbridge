@@ -178,7 +178,8 @@ public class SettingsTest {
             look.setPinnedRows(2);
             home.moveToState(Lifecycle.State.RESUMED);
             assertEquals(12, waitForPlaces(home, 12));
-            SystemClock.sleep(1000); // The apps are read again by now.
+            Waits.until(home, "the apps were not read again", activity ->
+                    activity.installedApps().areFresh());
             assertEquals("changed and changed back", before, store.pinned().keys());
 
             home.moveToState(Lifecycle.State.CREATED);
