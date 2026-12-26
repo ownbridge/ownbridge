@@ -46,11 +46,33 @@ public class RulesSeenTest {
     }
 
     @Test
+    public void aSecondLookEndsWhenItIsOver() {
+        seen.saw(LOST);
+        seen.lookBegins();
+        seen.saw(KNOWN);
+        seen.lookEnds();
+        assertTrue("this is a first look again", seen.saw(LOST));
+        assertEquals(KNOWN, seen.state());
+    }
+
+    @Test
+    public void aDoubtIsForgottenWithTheRest() {
+        seen.saw(LOST);
+        seen.forget();
+        assertTrue("a new doubt", seen.saw(LOST));
+        seen.noLogYet(false);
+        assertTrue("a new doubt", seen.saw(LOST));
+        assertEquals(KNOWN, seen.state());
+    }
+
+    @Test
     public void onceToldAChangeOfTroubleNeedsNoSecondLook() {
         seen.noLogYet(true);
         assertEquals(LOST, seen.state());
         assertFalse(seen.saw(RuleBook.State.NOT_TRUSTED));
         assertEquals(RuleBook.State.NOT_TRUSTED, seen.state());
+        assertFalse(seen.saw(LOST));
+        assertEquals(LOST, seen.state());
     }
 
     @Test

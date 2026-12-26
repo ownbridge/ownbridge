@@ -658,7 +658,7 @@ public class GuardianLogTest {
             }
         }));
         try {
-            stopsAndGoesOn(() -> fails.set(false));
+            stopsAndGoesOn("While_the_counter_failed", () -> fails.set(false));
         } finally {
             LockedStorage.restart();
         }
@@ -672,8 +672,8 @@ public class GuardianLogTest {
         java.io.File folder = new java.io.File(context.getFilesDir(), "locked/" + WorkingStore.LEVEL);
         assertTrue(folder.setWritable(false));
         try {
-            stopsAndGoesOn(() -> assertTrue(folder.setWritable(true)));
-            until("the line was not saved after all", () -> lines("While_it_failed") == 1);
+            stopsAndGoesOn("While_it_was_full", () -> assertTrue(folder.setWritable(true)));
+            until("the line was not saved after all", () -> lines("While_it_was_full") == 1);
         } finally {
             folder.setWritable(true);
         }
@@ -700,16 +700,20 @@ public class GuardianLogTest {
         hangs.start();
         GuardianLog.askSoon();
         try {
-            stopsAndGoesOn(goOn::countDown);
+            stopsAndGoesOn("While_it_hung", goOn::countDown);
         } finally {
             goOn.countDown();
             hangs.join();
         }
     }
 
-    /** Home warns, a tap leads to the log, and the warning goes when it works again. */
-    private void stopsAndGoesOn(Runnable repair) throws Exception {
-        post("Title", "log-stops", "While_it_failed");
+    /**
+     * Home warns, a tap leads to the log, and the warning goes when it works again.
+     *
+     * @param words different for each test, because the log leaves out a message that it saw before
+     */
+    private void stopsAndGoesOn(String words, Runnable repair) throws Exception {
+        post("Title", "log-stops", words);
         try (ActivityScenario<HomeActivity> home = ActivityScenario.launch(HomeActivity.class)) {
             home.onActivity(activity -> activity.findViewById(R.id.app_button).performClick());
             assertTrue("no warning", Waits.within(home, 60_000, activity ->
