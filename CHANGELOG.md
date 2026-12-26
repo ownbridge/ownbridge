@@ -7,6 +7,12 @@ The layout follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
 
 ## [Unreleased]
 
+### Changed
+
+- The code behind the Guardian's log is split into smaller parts, so that it is easier to read and check. Nothing in it should work differently.
+
+## [0.3.109] - 2026-12-26
+
 ### Added
 
 - A box for news above the pinned apps, in the place of the old warning line. It is blank when there is nothing to tell. It shows one thing at a time, the worst first, always in OwnBridge's own words, and a tap opens the page that it is about.
