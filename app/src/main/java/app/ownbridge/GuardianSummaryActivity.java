@@ -4,7 +4,6 @@ package app.ownbridge;
 
 import android.content.Context;
 import android.content.Intent;
-import android.content.pm.PackageManager;
 import android.graphics.Insets;
 import android.os.Bundle;
 import android.os.Handler;
@@ -51,12 +50,10 @@ public final class GuardianSummaryActivity extends LookedActivity {
     @Override
     protected void onResume() {
         super.onResume();
-        GuardianLog.look(this, look -> {
-            // The names of the apps are asked for here, on the log's thread, because that is slow.
-            PackageManager phone = getPackageManager();
+        GuardianAppsActivity.findApps(this, (look, names) -> {
             LogSummary summary = new LogSummary(look.entries);
             String words = summary.all.lines == 0 ? ""
-                    : inWords(this, summary, look.over, app -> GuardianLogActivity.nameOf(phone, app));
+                    : inWords(this, summary, look, app -> names.getOrDefault(app, app));
             main.post(() -> {
                 if (!isDestroyed()) {
                     render(look, words);
@@ -73,7 +70,9 @@ public final class GuardianSummaryActivity extends LookedActivity {
             content.addView(rows.note(getString(R.string.guardian_log_trouble, look.trouble)));
         }
         if (words.isEmpty()) {
-            content.addView(rows.note(getString(R.string.guardian_log_empty)));
+            String missing = missing(this, look);
+            content.addView(rows.note(getString(R.string.guardian_log_empty)
+                    + (missing.isEmpty() ? "" : "\n" + missing)));
             return;
         }
         View share = rows.action(R.string.log_summary_share, getString(R.string.log_summary_share_summary),
@@ -88,19 +87,31 @@ public final class GuardianSummaryActivity extends LookedActivity {
     }
 
     private void share(String words) {
-        startActivity(Intent.createChooser(new Intent(Intent.ACTION_SEND).setType("text/plain")
-                .putExtra(Intent.EXTRA_TEXT, words), getString(R.string.log_summary_share)));
+        startActivity(Intent.createChooser(toShare(words), getString(R.string.log_summary_share)));
+    }
+
+    /** Only the text, and nothing about where it comes from. */
+    static Intent toShare(String words) {
+        return new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, words);
+    }
+
+    /** What the numbers leave out, or empty. */
+    private static String missing(Context context, GuardianLog.Look look) {
+        StringBuilder text = new StringBuilder();
+        add(context, text, R.string.log_summary_over, look.over);
+        add(context, text, R.string.log_summary_damaged, look.damagedPages);
+        return text.toString().trim();
     }
 
     /** The whole text, as it is shown and shared. */
-    static String inWords(Context context, LogSummary summary, int over, UnaryOperator<String> nameOf) {
+    static String inWords(Context context, LogSummary summary, GuardianLog.Look look,
+            UnaryOperator<String> nameOf) {
         StringBuilder text = new StringBuilder(context.getString(R.string.log_summary_top,
                 day(context, summary.first), day(context, summary.last)));
         text.append("\n\n").append(context.getString(R.string.log_summary_all)).append('\n');
         add(context, text, summary.all);
-        if (over > 0) {
-            text.append('\n').append(context.getString(R.string.log_summary_over, over));
-        }
+        add(context, text, R.string.log_summary_over, look.over);
+        add(context, text, R.string.log_summary_damaged, look.damagedPages);
         for (LogSummary.Counts each : summary.apps) {
             text.append("\n\n").append(context.getString(R.string.log_quoted,
                     OneLine.inQuotes(nameOf.apply(each.app)))).append('\n');

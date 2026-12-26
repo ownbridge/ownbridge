@@ -11,6 +11,7 @@ import static org.junit.Assert.assertTrue;
 import android.app.Notification;
 import android.app.Person;
 import android.content.Context;
+import android.content.Intent;
 import android.os.Bundle;
 import android.os.ParcelFileDescriptor;
 import android.os.Parcelable;
@@ -215,12 +216,14 @@ public class GuardianLogTest {
                             && saying(activity.findViewById(R.id.news),
                             activity.getString(R.string.store_trouble_warning)) != null
                             && saying(activity.findViewById(R.id.info_services), "Needs you") != null);
+            HelpTest.leadsTo(StorageActivity.class, home, activity -> activity.findViewById(R.id.news));
             assertTrue(GuardianLog.startStoreAgain(context));
             StoreWatch.look(context);
             // The rules went with the store, and that is the next thing to settle.
             Waits.until(home, "it does not say that the rules are lost", activity ->
                     saying(activity.findViewById(R.id.news), activity.getString(R.string.news_rules_lost)) != null
                             && saying(activity.findViewById(R.id.info_services), "Needs you") != null);
+            HelpTest.leadsTo(GuardianLogActivity.class, home, activity -> activity.findViewById(R.id.news));
             assertEquals("", change(done -> GuardianLog.startRulesAgain(context, done)));
             Waits.until(home, "the warning stays", activity ->
                     ((TextView) activity.findViewById(R.id.news)).getText().length() == 0
@@ -340,6 +343,8 @@ public class GuardianLogTest {
             assertFalse(each.hasWords());
         }
         assertEquals(RuleBook.State.NOT_TRUSTED, look().rulesState);
+        until("home does not hear of it",
+                () -> GuardianLog.followRules(context) == RuleBook.State.NOT_TRUSTED);
         try (ActivityScenario<GuardianLogActivity> page = ActivityScenario.launch(GuardianLogActivity.class)) {
             until("the log does not say so", () -> {
                 boolean[] there = new boolean[1];
@@ -353,6 +358,7 @@ public class GuardianLogTest {
         assertTrue(guarded.accept(guarded.standing()));
         GuardianLog.rulesWereSettled();
         assertTrue(look().rules.mayHide(SOMEBODY));
+        until("home still says so", () -> GuardianLog.followRules(context) == RuleBook.State.KNOWN);
         inTheGroup("settled");
         assertEquals(LogEntry.Hiding.WOULD_BE, lineWith("settled").hiding);
     }
@@ -365,6 +371,7 @@ public class GuardianLogTest {
         try (ActivityScenario<GuardianRulesActivity> page =
                 ActivityScenario.launch(GuardianRulesActivity.class)) {
             until("the chat is not there", () -> rulesSay(page, "“Dads”"));
+            HelpTest.opens(page, R.id.guardian_rules_content, HelpActivity.Subject.LEVELS, 1);
             page.onActivity(activity -> assertTrue((activity.getWindow().getAttributes().flags
                     & WindowManager.LayoutParams.FLAG_SECURE) != 0));
             tapRule(page, SOMEBODY);
@@ -621,6 +628,14 @@ public class GuardianLogTest {
         }
     }
 
+    /** Home asks often. That must not make a store, and a key, on a phone that has no log. */
+    @Test
+    public void askingHowTheRulesStandMakesNoStore() throws Exception {
+        until("nobody could tell", () -> GuardianLog.followRules(context) == RuleBook.State.KNOWN);
+        GuardianLog.whileStill(context, () -> { }); // Waits until what was asked before is done.
+        assertFalse(new java.io.File(context.getFilesDir(), "locked/" + WorkingStore.LEVEL + "/data.key").exists());
+    }
+
     /** What is shared must be numbers and names of apps. Nobody's words, whatever they are. */
     @Test
     public void theSummaryHasNobodysWordsOrNames() throws Exception {
@@ -628,7 +643,8 @@ public class GuardianLogTest {
         post("Secret_title", "sum-1", "Secret_words");
         post("Bank", "sum-2", "Your_code_is_482913");
         inTheGroup("Secret_in_the_group");
-        until("they were not logged", () -> GuardianLog.settled(context).size() >= 3);
+        until("they were not logged", () -> fromShell().size() >= 2
+                && GuardianLog.settled(context).stream().anyMatch(each -> each.app.equals(SOMEBODY)));
         List<LogEntry> entries = GuardianLog.settled(context);
         LogSummary summary = new LogSummary(entries);
         assertEquals(entries.size(), summary.all.lines);
@@ -658,6 +674,9 @@ public class GuardianLogTest {
                 }
             }
             assertFalse(text[0].contains("Secret") || text[0].contains("482913"));
+            Intent shared = GuardianSummaryActivity.toShare(text[0]);
+            assertEquals("what is shared is what is shown", text[0], shared.getStringExtra(Intent.EXTRA_TEXT));
+            assertEquals(1, shared.getExtras().size());
         }
     }
 

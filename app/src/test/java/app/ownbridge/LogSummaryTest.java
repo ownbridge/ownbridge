@@ -24,20 +24,22 @@ public class LogSummaryTest {
                 line("com.bank", LogEntry.Level.LEFT_ALONE, LogEntry.Withheld.CODE, 100),
                 line("com.chat", LogEntry.Level.SHOW, LogEntry.Withheld.NOTHING, 200),
                 line("com.chat", LogEntry.Level.DIGEST, LogEntry.Withheld.NOTHING, 250)
-                        .with(LogEntry.Hiding.HIDDEN)));
-        assertEquals(4, summary.all.lines);
-        assertEquals(2, summary.all.at(LogEntry.Level.DIGEST));
+                        .with(LogEntry.Hiding.HIDDEN),
+                line("com.chat", LogEntry.Level.DIGEST, LogEntry.Withheld.NOTHING, 260)
+                        .with(LogEntry.Hiding.WOULD_BE)));
+        assertEquals(5, summary.all.lines);
+        assertEquals(3, summary.all.at(LogEntry.Level.DIGEST));
         assertEquals(1, summary.all.at(LogEntry.Level.SHOW));
         assertEquals(1, summary.all.at(LogEntry.Level.LEFT_ALONE));
         assertEquals(0, summary.all.at(LogEntry.Level.RING));
-        assertEquals(1, summary.all.wouldBeHidden);
+        assertEquals(2, summary.all.wouldBeHidden);
         assertEquals(1, summary.all.hidden);
         assertEquals(1, summary.all.codes);
         assertEquals(100, summary.first);
         assertEquals(300, summary.last);
 
         assertEquals("the one with the most lines comes first", "com.chat", summary.apps.get(0).app);
-        assertEquals(3, summary.apps.get(0).lines);
+        assertEquals(4, summary.apps.get(0).lines);
         assertEquals(0, summary.apps.get(0).codes);
         assertEquals("com.bank", summary.apps.get(1).app);
         assertEquals(1, summary.apps.get(1).codes);

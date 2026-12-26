@@ -235,9 +235,9 @@ guardian() {
   tap_text "Apps to log"; sleep 3; adb shell uiautomator dump /sdcard/ui.xml >/dev/null
   adb shell cat /sdcard/ui.xml | grep -oE 'text="[^"]+"' | head -12
   back
-  # The page of rules blocks pictures too, for the names of chats. What it says is printed as well.
   # The numbers and the help hold nobody's words, so these are real pictures.
   tap_text "Summary"; shot 8-guardian-summary 3; back; sleep 1
+  # The page of rules blocks pictures too, for the names of chats. What it says is printed as well.
   tap_text "Rules"; shot 8-guardian-rules-must-be-black 3
   adb shell uiautomator dump /sdcard/ui.xml >/dev/null
   adb shell cat /sdcard/ui.xml | grep -oE 'text="[^"]+"' | head -30

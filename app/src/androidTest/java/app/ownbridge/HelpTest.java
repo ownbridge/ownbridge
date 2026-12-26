@@ -3,15 +3,16 @@
 package app.ownbridge;
 
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
+import android.app.Activity;
+import android.app.Instrumentation;
 import android.content.Context;
 import android.content.Intent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.ImageButton;
-import android.widget.ListView;
 import android.widget.TextView;
 
 import androidx.test.core.app.ActivityScenario;
@@ -20,6 +21,8 @@ import androidx.test.platform.app.InstrumentationRegistry;
 
 import org.junit.Test;
 import org.junit.runner.RunWith;
+
+import java.util.function.Function;
 
 /** The pages that say what our words mean, and the "?" beside those words. */
 @RunWith(AndroidJUnit4.class)
@@ -56,16 +59,33 @@ public class HelpTest {
     }
 
     @Test
-    public void theLogHasOneBesideItsFilterAndTheRowStillHasItsOwnTap() {
+    public void theLogHasOneBesideItsFilter() {
         try (ActivityScenario<GuardianLogActivity> page = ActivityScenario.launch(GuardianLogActivity.class)) {
-            page.onActivity(activity -> {
-                View top = ((ListView) activity.findViewById(R.id.guardian_log_list)).getAdapter()
-                        .getView(0, null, null);
-                assertEquals(1, questionMarks(top));
-                View mark = mark(top);
-                assertTrue(((View) mark.getParent()).hasOnClickListeners());
-                assertFalse(mark.getParent() == top);
-            });
+            opens(page, R.id.guardian_log_list, HelpActivity.Subject.LEVELS, 1);
+        }
+    }
+
+    /** Taps the first "?" on this page and checks that the right help comes. There must be this many of them. */
+    static <A extends Activity> void opens(ActivityScenario<A> page, int content,
+            HelpActivity.Subject subject, int marks) {
+        page.onActivity(activity -> assertEquals(marks, questionMarks(activity.findViewById(content))));
+        Activity help = leadsTo(HelpActivity.class, page, activity -> mark(activity.findViewById(content)));
+        assertEquals(subject.ordinal(), help.getIntent().getIntExtra("subject", -1));
+    }
+
+    /** Taps this and checks that this page comes. Closes it again. */
+    static <A extends Activity> Activity leadsTo(Class<? extends Activity> wanted, ActivityScenario<A> from,
+            Function<A, View> tapped) {
+        Instrumentation phone = InstrumentationRegistry.getInstrumentation();
+        Instrumentation.ActivityMonitor monitor = phone.addMonitor(wanted.getName(), null, false);
+        try {
+            from.onActivity(activity -> assertTrue(tapped.apply(activity).performClick()));
+            Activity opened = monitor.waitForActivityWithTimeout(Waits.LONG_MS);
+            assertNotNull(wanted.getSimpleName() + " did not open", opened);
+            phone.runOnMainSync(opened::finish);
+            return opened;
+        } finally {
+            phone.removeMonitor(monitor);
         }
     }
 

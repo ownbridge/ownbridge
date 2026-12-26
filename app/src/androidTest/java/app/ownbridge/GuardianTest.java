@@ -133,6 +133,8 @@ public class GuardianTest {
                     news(activity).equals(activity.getString(R.string.guardian_asleep_warning)));
             assertEquals("Asleep", place(home));
 
+            HelpTest.leadsTo(GuardianActivity.class, home, activity -> activity.findViewById(R.id.news));
+
             int before = Guardian.seen();
             shell("cmd notification post -t Title guardian-asleep Words");
             SystemClock.sleep(1000);
@@ -151,7 +153,7 @@ public class GuardianTest {
         return box.isShown() ? box.getText().toString() : "not shown";
     }
 
-    /** The box keeps its place when there is nothing to tell, so nothing jumps, and a tap does nothing. */
+    /** The box keeps its place when there is nothing to tell, and a tap does nothing. */
     @Test
     public void withoutNewsTheBoxIsThereAndBlank() {
         try (ActivityScenario<HomeActivity> home = ActivityScenario.launch(HomeActivity.class)) {
@@ -169,8 +171,7 @@ public class GuardianTest {
     @Test
     public void theQuestionMarkBesideTheStatusOpensItsHelp() {
         try (ActivityScenario<GuardianActivity> page = ActivityScenario.launch(GuardianActivity.class)) {
-            page.onActivity(activity -> assertEquals(1, HelpTest.questionMarks(
-                    activity.findViewById(R.id.guardian_content))));
+            HelpTest.opens(page, R.id.guardian_content, HelpActivity.Subject.STATUS, 1);
         }
     }
 

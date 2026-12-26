@@ -415,7 +415,7 @@
     <string name="guardian_no_page">This phone does not open that page from here. Look in the phone\'s settings for notification access.</string>
     <!-- News above the pinned apps, besides the two warnings about sleep and storage. Our own words only. -->
     <string name="news_rules_lost">The Guardian\'s rules are lost, so it keeps no words of any app. Your messages come in as always. Tap to start the rules again.</string>
-    <string name="news_rules_old">The Guardian\'s rules may be an old copy, so they are not in use. Your messages come in as always. Tap to decide.</string>
+    <string name="news_rules_old">The Guardian\'s rules cannot be trusted, so they are not in use, and it keeps no words of any app. Your messages come in as always. Tap to decide.</string>
     <!-- The log in numbers. -->
     <string name="log_summary">Summary</string>
     <string name="log_summary_summary">The log in numbers, without any words or names of people. You can share it.</string>
@@ -430,7 +430,8 @@
     <string name="log_summary_would">Would be hidden: %1$d</string>
     <string name="log_summary_hidden">Hidden: %1$d</string>
     <string name="log_summary_codes">Looked like a login code: %1$d</string>
-    <string name="log_summary_over">Not in the log: %1$d</string>
+    <string name="log_summary_over">Not in the log, because there were too many or it would not open: %1$d. Repeats can count too.</string>
+    <string name="log_summary_damaged">Parts of the log that will not open, so these numbers are too low: %1$d</string>
     <!-- Help, behind the "?". It must say what OwnBridge does today. -->
     <string name="help">What does this mean?</string>
     <string name="help_levels">What the levels mean</string>
@@ -441,10 +442,10 @@
     <string name="help_digest">Quiet, and kept together for later. For group chats, adverts and social notices. This is the only level that may be hidden once OwnBridge can do that.</string>
     <string name="help_left_alone">The Guardian does not judge it. For what you wrote yourself, and for everything it does not know, such as email.</string>
     <string name="help_would_be_hidden_title">Would be hidden</string>
-    <string name="help_would_be_hidden">Your rules would have it hidden, because it is for the digest and you allowed that for its app. It was not: nothing is hidden yet.</string>
+    <string name="help_would_be_hidden">When it came in, your rules would have had it hidden: it is for the digest, and you allowed that for its app. It was not, because nothing is hidden yet.</string>
     <string name="help_status">What the status means</string>
     <string name="help_status_intro">The word and the light at the Guardian\'s place above your pinned apps. Green is good, orange needs you, and an empty ring means that it is not running. Whatever it says, your messages come in as always.</string>
-    <string name="help_awake">It sees new notifications and keeps its log.</string>
+    <string name="help_awake">It sees new notifications. It keeps its log too, unless the box above your pinned apps says that something is wrong.</string>
     <string name="help_waking">Android is connecting it. This takes a few seconds.</string>
     <string name="help_asleep">It has access, but it does not see new messages. Tap the word on the Guardian\'s page to try again.</string>
     <string name="help_needs_you">It is awake, but something about its storage or its rules is for you to settle. The box above your pinned apps says what, and opens the right page.</string>
@@ -456,5 +457,5 @@
     <string name="help_safety_settings">The Guardian\'s rules, kept in the working store. If somebody puts back an old copy, OwnBridge notices and asks you first.</string>
     <string name="help_private_store">For what only you may read. It asks for your fingerprint, face or screen lock each time, and closes after a minute. There is nothing in it yet. If you take the screen lock off your phone, it can never be opened again.</string>
     <string name="help_key_title">Its key</string>
-    <string name="help_key">The key of each store is kept by the phone itself and cannot be copied out. StrongBox is a separate chip for that, and secure hardware is a protected part of the main one.</string>
+    <string name="help_key">The key of each store is kept by the phone itself. StrongBox is a separate chip for that, and secure hardware is a protected part of the main one. From those a key cannot be copied out. Software is weaker, and most phones do not need it.</string>
 </resources>
