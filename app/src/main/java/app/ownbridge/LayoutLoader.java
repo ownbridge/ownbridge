@@ -135,7 +135,7 @@ final class LayoutLoader {
         }
         parts.add(context.getString(R.string.layout_saved_holds, file.widgets.size(), file.icons.size(),
                 file.pinned.size(), file.tabs.size()));
-        int tooMany = file.pinned.size() - next.pinnedPlaces();
+        int tooMany = next.pinsTooMany();
         if (tooMany > 0) { // From an older OwnBridge, which kept pins that did not fit.
             parts.add(context.getString(R.string.pinned_rows_too_many, tooMany));
         }

@@ -340,7 +340,7 @@ final class PrivateStore {
     /** Throws away a half-made store, so a cancelled turn-on leaves nothing behind. */
     private void undo(int mine) {
         if (mine != edition.get()) {
-            return; // The key and the file are those of a newer one.
+            return; // It was erased or made again meanwhile. What is there now is not ours.
         }
         try {
             File file = new File(folder, "data.key");

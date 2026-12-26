@@ -70,14 +70,31 @@ public class LayoutNextTest {
     }
 
     @Test
-    public void thePlacesForPinsAreThoseOfTheNewLayout() {
+    public void pinsThatWillNotFitTheNewLayoutAreCounted() {
         LayoutFile file = new LayoutFile();
-        assertEquals("the standard, not what the phone has now", 6, next(file).pinnedPlaces());
+        for (int i = 0; i < 6; i++) {
+            file.pinned.add(app("app" + i));
+        }
+        assertEquals("six fit the standard, not what the phone has now", 0, next(file).pinsTooMany());
+        file.pinned.add(app("app6"));
+        assertEquals(1, next(file).pinsTooMany());
         file.settings.put("columns", "4");
         file.settings.put("pinnedRows", "2");
-        assertEquals(8, next(file).pinnedPlaces());
+        assertEquals(0, next(file).pinsTooMany());
         file.settings.put("pinnedRows", "0");
-        assertEquals(0, next(file).pinnedPlaces());
+        assertEquals(7, next(file).pinsTooMany());
+    }
+
+    @Test
+    public void aPinOfAProfileThatIsNotHereDoesNotCountAsTooMany() {
+        LayoutFile file = new LayoutFile();
+        for (int i = 0; i < 6; i++) {
+            file.pinned.add(app("app" + i));
+        }
+        file.pinned.add(new LayoutFile.Part(LayoutFile.MAIN + "-not-here", app("work").component));
+        LayoutNext next = next(file);
+        assertEquals(1, next.leftOut);
+        assertEquals(0, next.pinsTooMany());
     }
 
     @Test

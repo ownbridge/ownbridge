@@ -405,10 +405,13 @@ public class LockedStorageTest {
     /** Keeps what it is given until told to do it, as a key store that takes its time. */
     private static final class Later implements Executor {
         final List<Runnable> waiting = new ArrayList<>();
+        /** How much it was ever given. This does not depend on how quickly it is done. */
+        volatile int given;
 
         @Override
         public synchronized void execute(Runnable work) {
             waiting.add(work);
+            given++;
         }
 
         /** Does all of it, also what is added meanwhile, on this thread. */
@@ -466,7 +469,7 @@ public class LockedStorageTest {
                 owners.unlock(activity, away, answers); // An impatient second tap.
                 owners.turnOn(activity, away, answers);
             });
-            assertEquals("only the first tap asks", 1, away.waiting.size());
+            assertEquals("only the first tap asks", 1, away.given);
             assertEquals("no answer yet", 0, answers.opened + answers.stopped);
             away.doIt();
             InstrumentationRegistry.getInstrumentation().waitForIdleSync();
@@ -475,7 +478,7 @@ public class LockedStorageTest {
                 assertTrue(answers.onMain);
                 owners.unlock(activity, away, answers);
             });
-            assertEquals("after the answer a tap counts again", 1, away.waiting.size());
+            assertEquals("after the answer a tap counts again", 2, away.given);
             away.doIt();
         }
     }
@@ -503,7 +506,8 @@ public class LockedStorageTest {
             away.doIt();
             InstrumentationRegistry.getInstrumentation().waitForIdleSync();
             page.onActivity(activity -> { });
-            assertEquals("it asked, and did not clear up", 1, away.waiting.size());
+            assertEquals("it stopped for another reason", 0, answers.stopped);
+            assertEquals("it asked, and did not clear up", 2, away.given);
             away.doIt();
             page.onActivity(activity -> assertEquals(0, answers.opened + answers.stopped));
             assertEquals("the store is as it was", PrivateStore.State.LOCKED, owners.state());
