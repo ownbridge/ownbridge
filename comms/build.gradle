@@ -1,0 +1,57 @@
+// Copyright 2026 Benjamin Sanchez and the OwnBridge contributors.
+// SPDX-License-Identifier: Apache-2.0
+// Comms: the small app that goes online for OwnBridge. Everything here is as in app/build.gradle, and says why there.
+plugins { id 'com.android.application' }
+
+// GitHub passes these in. The defaults are for a build on someone's own computer.
+def buildNumber = (findProperty('buildNumber') ?: '1') as int
+def signingFile = System.getenv('OWNBRIDGE_SIGNING_FILE')
+
+android {
+    namespace 'app.ownbridge.comms'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'app.ownbridge.comms'
+        // Why these two, and when they go up: CONTRIBUTING.md, "Android versions".
+        minSdk 31
+        targetSdk 35
+        versionCode buildNumber
+        versionName "0.3.${buildNumber}"
+        testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
+    }
+    if (signingFile) {
+        signingConfigs {
+            throwaway {
+                storeFile file(signingFile)
+                storeType 'PKCS12'
+                storePassword System.getenv('OWNBRIDGE_SIGNING_PASSWORD')
+                keyAlias 'ownbridge'
+                keyPassword System.getenv('OWNBRIDGE_SIGNING_PASSWORD')
+            }
+        }
+    }
+    buildTypes {
+        debug {
+            if (signingFile) {
+                signingConfig signingConfigs.throwaway
+            }
+        }
+        release {
+            debuggable false
+            minifyEnabled false
+        }
+    }
+    // The form of what goes between the two apps. Both have the same copy.
+    sourceSets { main { java.srcDirs += rootProject.file('link/java') } }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+// The app itself uses no outside libraries. These only run the tests.
+dependencies {
+    testImplementation 'junit:junit:4.13.2'                       // EPL 1.0
+    androidTestImplementation 'androidx.test:runner:1.6.2'        // Apache 2.0
+    androidTestImplementation 'androidx.test.ext:junit:1.2.1'     // Apache 2.0
+}

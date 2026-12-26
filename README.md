@@ -20,6 +20,7 @@ We intend the core of official OwnBridge to stay open source. If that ever chang
 - Save the layout and settings to a readable file, on the phone or in cloud storage. Load one back after a look at what is in it, and undo that.
 - The Guardian can listen to your notifications, if you allow it in Android's settings. For now it hides nothing and changes nothing. It keeps a log of what it would have done with each one, with the name, the time and the first line, for 7 days, in locked storage on the phone. You can switch off any app and erase the log. You can also give it rules: in which apps it may hide something later, and another level for a chat. The log then shows what would have been hidden.
 - Locked storage (below). The Guardian's log is in it.
+- Comms, a second small app that goes online for OwnBridge (below). For now it is only a test with a made-up message.
 
 ## Coming next
 
@@ -29,7 +30,7 @@ The Guard (reads incoming mail and messages, flags scams), the assistant, and a 
 
 Android 12 or later. Official builds are on the Releases page, and every signed build is kept there.
 
-**Install and update with [Obtainium](https://github.com/ImranR98/Obtainium).** Add `https://github.com/ownbridge/ownbridge` in it and switch on "Include prereleases".
+**Install and update with [Obtainium](https://github.com/ImranR98/Obtainium).** Add `https://github.com/ownbridge/ownbridge` in it, switch on "Include prereleases", and put `^ownbridge-[0-9]` in "Filter APKs by regular expression". A release holds two apps, and that picks OwnBridge. Comms is the other one. You need it only to try the test with the AI.
 
 - **Why not just open the `.apk`?** Google Play Protect blocks apps that can read notifications when their file is opened from a browser, a messaging app or a file manager. That is about the kind of access, not about a fault it found in OwnBridge. We say so instead of hiding the access from that check. Through Obtainium it installed on the one phone we tried.
 - **To let the Guardian listen,** open its page from its drawer and follow the steps. If Android says "Controlled by restricted setting" or "App was denied access", open App info, tap the three dots at the top right, tap "Allow restricted settings", and try again.
@@ -84,6 +85,21 @@ Notifications are the first text from strangers that OwnBridge reads. The way it
 6. `LogSummary` counts the lines for each app and level, and `GuardianSummaryActivity` lets the owner share those numbers through Android's share screen. That is the only way anything from the log leaves locked storage. It takes no words, no names of people or chats, and not the kind of notification, because the app chooses that word. The names of the apps are in it, and the page says so.
 
 Each line says whether the owner or a stranger wrote it, so that later parts, such as an AI, never take a stranger's words for the owner's.
+
+## Two apps: the core and Comms
+
+The app that sees your notifications can never go online by itself. So there are two:
+
+- **The core** (`app`, OwnBridge itself) sees the notifications and has no internet permission. The build fails if it ever asks for it, or has network code. `ways-out.txt` lists the places where it asks another app to open an address, to search or to share.
+- **Comms** (`comms`) has the internet permission and no other, no access to notifications, and no icon. Its whole list is in `comms/permissions.txt`.
+
+How they talk (`link`, `CommsLink` in the core and `LinkService` in Comms): the core connects and asks, Comms answers and never starts anything in the core. With every message each checks that the other is signed with the same key as itself. The core does this on a thread of its own, with a time limit, so Comms can never hold up the home screen or the Guardian.
+
+`Door` is the only network code. It knows one address, `api.anthropic.com`, uses encrypted connections only, follows no redirects and sends at most 200 questions a day. That it goes nowhere else is our code and not something Android enforces. The owner's AI key is kept in Comms, locked by a key in Android's key store, and the core never sees it.
+
+**What is sent today:** one made-up message, when the owner taps the test or has switched on the test for a sleeping phone. There is no code yet that could send a real notification. Whoever puts in a key sends that message to Anthropic, under Anthropic's own terms.
+
+Both apps come from this repository and have the same signing key. So this does not help against a poisoned update.
 
 ## Builds and signing
 

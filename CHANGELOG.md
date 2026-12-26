@@ -9,6 +9,17 @@ The layout follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
 
 ### Added
 
+- A second small app, OwnBridge Comms, that goes online for OwnBridge. OwnBridge itself still has no internet permission. For now it is only a test: with an AI key of your own you can send one made-up message to Claude Haiku and see its answer, also while the phone sleeps. Nothing from your phone is sent and nothing is hidden. OwnBridge works without it. It is under Settings, Comms.
+
+### Changed
+
+- A release now holds two files, `ownbridge-…` and `ownbridge-comms-…`. In Obtainium, give OwnBridge the APK filter `^ownbridge-[0-9]`, so that it always takes the right one.
+- The build fails if OwnBridge itself ever asks for the internet, in any of Android's ways, or gets network code or a new way to hand words to another app.
+
+## [0.3.118] - 2026-12-26
+
+### Added
+
 - A warning if the Guardian's log stops: because the phone's key store fails or does not answer, or because the phone is too full to save. Before, it could stop without a word.
 
 ### Changed

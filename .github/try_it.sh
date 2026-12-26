@@ -7,6 +7,8 @@ APP=app.ownbridge
 
 adb install -r app.apk
 adb install -r tests.apk
+adb install -r comms.apk
+adb install -r comms-tests.apk
 
 # A run started by hand can name tests, as Class#method with commas between (TESTS), and a number of
 # rounds (REPEAT). Then only those run, again and again, and what the phone logged (warnings and
@@ -39,9 +41,9 @@ echo "navigation mode: $(adb shell settings get secure navigation_mode)"
 
 # am instrument says "OK" for a test that skipped itself, and exits 0 when tests fail, so ask for its
 # raw report and read it test by test (read_results.py): it names the failed and the skipped ones.
-run_tests() {
+run_tests() { # the runner of the tests, and which of them (empty is all)
   adb logcat -c
-  adb shell "am instrument -w -r $filter $RUNNER" > results.txt || true
+  adb shell "am instrument -w -r $2 $1" > results.txt || true
   grep -E '^(Time:|OK \(|Tests run:)' results.txt || true
   python3 .github/read_results.py results.txt
 }
@@ -50,7 +52,7 @@ rounds=${REPEAT:-1}
 failures=0
 for round in $(seq 1 "$rounds"); do
   echo "=== round $round of $rounds"
-  if run_tests; then result=passed; else result=FAILED; failures=$((failures + 1)); fi
+  if run_tests "$RUNNER" "$filter"; then result=passed; else result=FAILED; failures=$((failures + 1)); fi
   echo "round $round $result"
   if [ "$result" = FAILED ]; then
     echo "--- what the phone logged in this round (warnings and worse)"
@@ -65,6 +67,8 @@ echo "=== $failures of $rounds rounds failed"
 if [ -n "${TESTS:-}" ]; then
   exit 0 # A hunt for named tests stops here.
 fi
+echo "=== Comms, the app that goes online"
+run_tests "app.ownbridge.comms.test/androidx.test.runner.AndroidJUnitRunner" ""
 
 mkdir -p screens
 # Small pictures in the log, because the log can be read where build files cannot.
@@ -268,6 +272,23 @@ lost_key() {
   tap_id app_button; shot 8-news-rules-lost 4; back
   adb shell cmd notification disallow_listener "$listener"
 }
+# Comms: with it, its key page (which blocks pictures, so its words are printed), and without it.
+comms() {
+  adb shell input keyevent KEYCODE_HOME; sleep 3; back
+  adb shell input swipe $(at 50 50) $(at 50 50) 1200; sleep 2
+  tap_text "OwnBridge settings"; sleep 2
+  scroll_to "Comms"; tap_text "Comms"; shot 8-comms 5
+  tap_text "Send the made-up message"; shot 8-comms-no-key 4
+  tap_text "AI key"; shot 8-comms-key-must-be-black 4
+  adb shell uiautomator dump /sdcard/ui.xml >/dev/null
+  adb shell cat /sdcard/ui.xml | grep -oE 'text="[^"]+"' | head -12
+  back
+  adb uninstall app.ownbridge.comms >/dev/null
+  tap_text "The Comms app"; shot 8-comms-missing 3
+  adb install -r comms.apk >/dev/null
+  adb shell input keyevent KEYCODE_HOME; sleep 2
+}
+comms || echo "::warning::Not all pictures of Comms could be made."
 guardian || echo "::warning::Not all pictures of the Guardian could be made."
 lost_key || echo "::warning::Not all pictures of a lost key could be made."
 pages || echo "::warning::Not all pictures of the pages could be made."

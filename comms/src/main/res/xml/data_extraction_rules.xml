@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Nothing of OwnBridge is copied off the phone by Android's cloud backup or by phone-to-phone transfer.
+  From Android 12, android:allowBackup="false" alone no longer stops the phone-to-phone transfer, so
+  this file says it again for both (security review, A6).
+
+  The locked stores would not be readable on a new phone anyway, because their keys cannot be
+  copied. The plain settings (pins, layouts, names, usage counts) are excluded too, so a new phone
+  starts clean until we decide which of them are worth moving. To let some through, remove the
+  exclude for that domain from the section that should allow it.
+-->
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="root" />
+        <exclude domain="file" />
+        <exclude domain="database" />
+        <exclude domain="sharedpref" />
+        <exclude domain="external" />
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="root" />
+        <exclude domain="file" />
+        <exclude domain="database" />
+        <exclude domain="sharedpref" />
+        <exclude domain="external" />
+    </device-transfer>
+</data-extraction-rules>

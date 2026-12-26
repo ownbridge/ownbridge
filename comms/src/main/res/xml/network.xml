@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Encrypted connections only, and only the certificate makers that came with the phone: not one that somebody
+     added later. Anthropic's own certificate is not pinned, because a change on their side would cut us off. -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>

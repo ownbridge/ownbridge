@@ -160,6 +160,68 @@ class CheckRulesTest(unittest.TestCase):
             with contextlib.redirect_stdout(io.StringIO()), self.assertRaises(SystemExit):
                 rules.main(['access', str(listed), str(dump)])
 
+    def test_network_code_is_found_except_in_the_door(self):
+        for code in ('import java.net.URL;', 'import java.net.*;', 'new java.net.Socket();', 'WebView page;',
+                     'import javax.net.ssl.HttpsURLConnection;', 'import android.webkit.WebSettings;',
+                     'address.openStream();', 'getSystemService(DownloadManager.class);',
+                     'import android.net.ConnectivityManager; Network n; android.net.Network m;'):
+            self.assertTrue(self.java(code), code)
+            self.assertEqual([], rules.java_faults('Door.java', code, is_door=True))
+        self.assertEqual([], self.java('import java.net.URLEncoder; import android.net.Uri;'))
+
+    def folder(self, **files):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        java = pathlib.Path(folder.name, 'java')
+        java.mkdir()
+        for name, code in files.items():
+            (java / f'{name}.java').write_text(code)
+        return folder.name
+
+    def test_the_door_must_be_there_and_layouts_as_expected(self):
+        self.assertEqual([], rules.source_faults(self.folder(Door='java.net.URL a;'), False, 'Door.java'))
+        self.assertTrue(rules.source_faults(self.folder(A='int a;'), False, 'Door.java'))
+        self.assertTrue(rules.source_faults(self.folder(A='java.net.URL a;', Door=''), False, 'Door.java'))
+        self.assertTrue(rules.source_faults(self.folder(A='int a;')))
+
+    def test_a_new_way_out_is_found_and_so_is_one_more_of_the_same(self):
+        root = self.folder(A='new Intent(Intent.ACTION_VIEW, a); // ACTION_SEND\nString s = "android.intent.action.SEND";')
+        self.assertEqual([], rules.way_out_faults('A.java ACTION_VIEW 1\nA.java SEND 1', root))
+        self.assertEqual(2, len(rules.way_out_faults('A.java ACTION_VIEW 2\nA.java SEND 1', root)))
+        self.assertEqual(1, len(rules.way_out_faults('A.java ACTION_VIEW 1', root)))
+        self.assertTrue(rules.way_out_faults('', '/nonexistent'))
+
+    def asks(self, element, more=''):
+        name = 'http://schemas.android.com/apk/res/android'
+        return (f'  E: manifest (line=2)\n{more}      E: {element} (line=5)\n'
+                f'        A: {name}:name(0x01010003)="android.permission.INTERNET" (Raw: "x")\n')
+
+    def test_a_permission_is_found_in_every_way_of_asking(self):
+        for element in ('uses-permission', 'uses-permission-sdk-23', 'uses-permission-sdk-m'):
+            dump = self.asks(element)
+            self.assertEqual(1, len(rules.permission_faults('', dump)))
+            self.assertEqual([], rules.permission_faults('android.permission.INTERNET', dump))
+            self.assertEqual(['this app may never have android.permission.INTERNET'], rules.permission_faults(
+                'android.permission.INTERNET', dump, 'android.permission.INTERNET'))
+        self.assertEqual(1, len(rules.permission_faults('android.permission.INTERNET', self.asks('activity'))))
+        with self.assertRaises(ValueError):
+            rules.permission_faults('', 'nothing useful')
+
+    def test_a_shared_user_is_found(self):
+        shared = '    A: http://schemas.android.com/apk/res/android:sharedUserId(0x0101000b)="app.x" (Raw: "app.x")\n'
+        self.assertEqual(1, len(rules.permission_faults(
+            'android.permission.INTERNET', self.asks('uses-permission', shared))))
+
+    def test_the_permissions_command_fails_the_build(self):
+        with tempfile.TemporaryDirectory() as folder:
+            listed, dump = pathlib.Path(folder, 'listed'), pathlib.Path(folder, 'dump')
+            listed.write_text('android.permission.INTERNET')
+            dump.write_text(self.asks('uses-permission'))
+            with contextlib.redirect_stdout(io.StringIO()):
+                rules.main(['permissions', str(listed), str(dump)])
+                with self.assertRaises(SystemExit):
+                    rules.main(['permissions', str(listed), str(dump), 'never=android.permission.INTERNET'])
+
     def test_an_unreadable_dump_is_an_error_and_not_a_pass(self):
         with self.assertRaises(ValueError):
             rules.exported_parts('nothing useful')

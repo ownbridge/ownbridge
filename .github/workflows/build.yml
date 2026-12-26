@@ -92,42 +92,65 @@ jobs:
         run: |
           (cd .github && python3 -m unittest test_check_rules)
           python3 .github/check_rules.py source app/src/main
+          python3 .github/check_rules.py source link no-layouts
+          python3 .github/check_rules.py source comms/src/main no-layouts door=Door.java
+          python3 .github/check_rules.py ways-out ways-out.txt app/src/main
       - name: Build, test the plain Java, and run Android's code checks
         run: |
           gradle --no-daemon -PbuildNumber=$GITHUB_RUN_NUMBER testDebugUnitTest lintDebug assembleDebug assembleDebugAndroidTest assembleRelease
           cp app/build/outputs/apk/debug/app-debug.apk app.apk
           cp app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk tests.apk
           cp app/build/outputs/apk/release/app-release-unsigned.apk release-unsigned.apk
-      - name: Check that neither build asks for anything outside permissions.txt
+          cp comms/build/outputs/apk/debug/comms-debug.apk comms.apk
+          cp comms/build/outputs/apk/androidTest/debug/comms-debug-androidTest.apk comms-tests.apk
+          cp comms/build/outputs/apk/release/comms-release-unsigned.apk comms-release-unsigned.apk
+      - name: Read the manifests of the finished apps
         run: |
           tool=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)
+          for file in app.apk release-unsigned.apk comms.apk comms-release-unsigned.apk; do
+            "${tool}aapt2" dump xmltree --file AndroidManifest.xml "$file" > "manifest-$file.txt"
+          done
+      # The core may never go online, also not if somebody adds that to its list. Comms has that permission
+      # and no other.
+      - name: Check that no build asks for anything outside its permissions.txt
+        run: |
           for file in app.apk release-unsigned.apk; do
-            "${tool}aapt2" dump permissions "$file" | sed -n "s/^uses-permission: name='\(.*\)'.*/\1/p" | sort > "found-$file.txt"
-            diff permissions.txt "found-$file.txt"
+            python3 .github/check_rules.py permissions permissions.txt "manifest-$file.txt" never=android.permission.INTERNET
+          done
+          for file in comms.apk comms-release-unsigned.apk; do
+            python3 .github/check_rules.py permissions comms/permissions.txt "manifest-$file.txt"
           done
       - name: Check that other apps can start nothing outside exported.txt
         run: |
-          tool=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)
           for file in app.apk release-unsigned.apk; do
-            "${tool}aapt2" dump xmltree --file AndroidManifest.xml "$file" > "manifest-$file.txt"
             python3 .github/check_rules.py parts exported.txt "manifest-$file.txt"
+          done
+          for file in comms.apk comms-release-unsigned.apk; do
+            python3 .github/check_rules.py parts comms/exported.txt "manifest-$file.txt"
           done
       - name: Check that there is no special access outside special-access.txt
         run: |
           for file in app.apk release-unsigned.apk; do
             python3 .github/check_rules.py access special-access.txt "manifest-$file.txt"
           done
-      - name: Check that the release build is not debuggable and the test build is
+          for file in comms.apk comms-release-unsigned.apk; do
+            python3 .github/check_rules.py access comms/special-access.txt "manifest-$file.txt"
+          done
+      - name: Check that the release builds are not debuggable and the test builds are
         run: |
           tool=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)
-          if "${tool}aapt2" dump badging release-unsigned.apk | grep -q "application-debuggable"; then
-            echo "::error::The release build is debuggable. It must not be."
-            exit 1
-          fi
-          if ! "${tool}aapt2" dump badging app.apk | grep -q "application-debuggable"; then
-            echo "::error::The test build is not debuggable, so the phone tests cannot run on it."
-            exit 1
-          fi
+          for file in release-unsigned.apk comms-release-unsigned.apk; do
+            if "${tool}aapt2" dump badging "$file" | grep -q "application-debuggable"; then
+              echo "::error::$file is debuggable. It must not be."
+              exit 1
+            fi
+          done
+          for file in app.apk comms.apk; do
+            if ! "${tool}aapt2" dump badging "$file" | grep -q "application-debuggable"; then
+              echo "::error::$file is not debuggable, so the phone tests cannot run on it."
+              exit 1
+            fi
+          done
       # The test build, for trying a pull request. It is signed with the throwaway key, so it cannot
       # install over the real app. It is NOT the app to put on the phone: that is "ownbridge" from the
       # sign step on main. Kept a week on a pull request, to stay under the free storage.
@@ -135,7 +158,9 @@ jobs:
         if: github.event_name != 'push'
         with:
           name: ownbridge-test-build-throwaway-key
-          path: app.apk
+          path: |
+            app.apk
+            comms.apk
           if-no-files-found: error
           retention-days: 7
       # Handed on to the phone job, and thrown away after a day.
@@ -145,6 +170,8 @@ jobs:
           path: |
             app.apk
             tests.apk
+            comms.apk
+            comms-tests.apk
           if-no-files-found: error
           retention-days: 1
       # Handed on to the sign job (main and tags only), and thrown away after a day.
@@ -152,7 +179,9 @@ jobs:
         if: github.event_name == 'push'
         with:
           name: release-unsigned
-          path: release-unsigned.apk
+          path: |
+            release-unsigned.apk
+            comms-release-unsigned.apk
           if-no-files-found: error
           retention-days: 1
 
@@ -189,7 +218,7 @@ jobs:
           path: screens/
 
   # The only place the permanent key exists. It runs no code from the repository, only the
-  # signing tool from the runner's Android tools, on the file the check step made. The two
+  # signing tool from the runner's Android tools, on the two files the check step made. The two
   # secrets must be stored as secrets of the "release" environment (Settings, Environments), not as
   # repository secrets, and the environment must need the maintainer's approval and allow only main and v* tags.
   sign:
@@ -203,7 +232,7 @@ jobs:
         with:
           name: release-unsigned
           path: .
-      - name: Sign the release build with the permanent key
+      - name: Sign the release builds with the permanent key
         env:
           KEY: ${{ secrets.OWNBRIDGE_SIGNING_KEY }}
           PASSWORD: ${{ secrets.OWNBRIDGE_SIGNING_PASSWORD }}
@@ -215,12 +244,19 @@ jobs:
           fi
           printf %s "$KEY" | tr -d '[:space:]' | base64 -d > "$RUNNER_TEMP/ownbridge.p12"
           tool=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)
-          "${tool}zipalign" -f 4 release-unsigned.apk aligned.apk
-          "${tool}apksigner" sign --ks "$RUNNER_TEMP/ownbridge.p12" --ks-type PKCS12 \
-            --ks-key-alias ownbridge --ks-pass env:PASSWORD --key-pass env:PASSWORD \
-            --out ownbridge.apk aligned.apk
+          sign() { # the unsigned file, and the name of the signed one
+            "${tool}zipalign" -f 4 "$1" aligned.apk
+            "${tool}apksigner" sign --ks "$RUNNER_TEMP/ownbridge.p12" --ks-type PKCS12 \
+              --ks-key-alias ownbridge --ks-pass env:PASSWORD --key-pass env:PASSWORD \
+              --out "$2" aligned.apk
+          }
+          sign release-unsigned.apk ownbridge.apk
+          sign comms-release-unsigned.apk ownbridge-comms.apk
           rm -f "$RUNNER_TEMP/ownbridge.p12"
           "${tool}apksigner" verify --print-certs ownbridge.apk | grep SHA-256 | tee cert.txt
+          "${tool}apksigner" verify --print-certs ownbridge-comms.apk | grep SHA-256 > comms-cert.txt
+          # The two apps only talk to each other if this is the same.
+          diff cert.txt comms-cert.txt
           {
             echo "### OwnBridge release build"
             echo "Version: 0.3.$GITHUB_RUN_NUMBER"
@@ -232,7 +268,9 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ownbridge
-          path: ownbridge.apk
+          path: |
+            ownbridge.apk
+            ownbridge-comms.apk
           if-no-files-found: error
           retention-days: 90
 
@@ -250,7 +288,7 @@ jobs:
         with:
           name: ownbridge
           path: .
-      - name: Publish the signed app as a release
+      - name: Publish the signed apps as a release
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
@@ -258,8 +296,11 @@ jobs:
           set -euo pipefail
           version="0.3.$GITHUB_RUN_NUMBER"
           file="ownbridge-$version.apk"
+          comms="ownbridge-comms-$version.apk"
           mv ownbridge.apk "$file"
+          mv ownbridge-comms.apk "$comms"
           sha256sum "$file" > "$file.sha256"
+          sha256sum "$comms" > "$comms.sha256"
           tool=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)
           "${tool}apksigner" verify --print-certs "$file" | grep SHA-256 > cert.txt
           # A push of a v* tag already has its tag. A push to main gets one named after the version.
@@ -281,12 +322,14 @@ jobs:
             echo
             echo "Early alpha, for developers and testers. Android 12 or later. See the README for the known limits."
             echo
+            echo "Two apps, always with the same version: \`$file\` is OwnBridge, and \`$comms\` is Comms, the small app that goes online for it. OwnBridge works without Comms."
+            echo
             echo "Built from commit $GITHUB_SHA and signed with OwnBridge's permanent key. Certificate fingerprint:"
             echo '```'
             cat cert.txt
             echo '```'
           } > notes.md
-          gh release create "$tag" "$file" "$file.sha256" --target "$GITHUB_SHA" --prerelease \
+          gh release create "$tag" "$file" "$file.sha256" "$comms" "$comms.sha256" --target "$GITHUB_SHA" --prerelease \
             --title "OwnBridge $version" --notes-file notes.md
 
   # A parts list for the release, made by GitHub from the repository's dependency graph (no build plugin,
