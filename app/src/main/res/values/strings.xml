@@ -123,8 +123,9 @@
     <string name="icon_labels_desktop">Icon names on the desktop</string>
     <string name="icon_labels_summary">Show the app name under each icon</string>
     <string name="pinned_rows">Pinned rows</string>
-    <string name="pinned_rows_summary">Room for %1$d pinned apps. Extra pins are kept, and come back if you add rows.</string>
-    <string name="pinned_rows_none">Not shown. Your pins are kept, and come back if you add rows.</string>
+    <string name="pinned_rows_summary">Room for %1$d pinned apps.</string>
+    <string name="pinned_rows_none">Not shown.</string>
+    <string name="pinned_rows_too_many">Pins that no longer fit: %1$d. They are taken away when you go back to the home screen.</string>
     <string name="most_used_rows">Most used rows</string>
     <string name="most_used_rows_summary">Room for %1$d most used apps.</string>
     <string name="section_bar">Bottom bar</string>

@@ -43,6 +43,8 @@ public final class StorageActivity extends LookedActivity {
     private LinearLayout content;
     private WorkingStore working;
     private PrivateStore owner;
+    /** Whether the page is in sight. */
+    private boolean inSight;
 
     /** What the page shows, worked out away from the main thread. */
     private static final class Snapshot {
@@ -82,11 +84,13 @@ public final class StorageActivity extends LookedActivity {
     protected void onResume() {
         super.onResume();
         showing = new WeakReference<>(this);
+        inSight = true;
         refresh();
     }
 
     @Override
     protected void onStop() {
+        inSight = false;
         owner.lock(); // The private store does not stay open behind the owner's back.
         super.onStop();
     }
@@ -325,7 +329,12 @@ public final class StorageActivity extends LookedActivity {
     }
 
     private void turnOnPrivate() {
-        owner.turnOn(this, new PrivateStore.Asked() {
+        owner.turnOn(this, BACKGROUND, new PrivateStore.Asked() {
+            @Override
+            public boolean stillThere() {
+                return inSight;
+            }
+
             @Override
             public void opened() {
                 tell(getString(R.string.private_turned_on));
@@ -341,7 +350,12 @@ public final class StorageActivity extends LookedActivity {
     }
 
     private void checkPrivate() {
-        owner.unlock(this, new PrivateStore.Asked() {
+        owner.unlock(this, BACKGROUND, new PrivateStore.Asked() {
+            @Override
+            public boolean stillThere() {
+                return inSight;
+            }
+
             @Override
             public void opened() {
                 BACKGROUND.execute(() -> {

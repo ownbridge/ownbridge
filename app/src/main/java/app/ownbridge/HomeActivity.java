@@ -162,6 +162,7 @@ public class HomeActivity extends LookedActivity {
         if (!swap.isUnderWay()) {
             desk.adoptArrived(); // Otherwise once the new layout is there to stay.
         }
+        dropPinsThatDoNotFit();
         redraw(); // Settings may have changed the icons, the rows or the menus.
         drawers.refreshBar(); // Or the bar.
         RoleManager roles = getSystemService(RoleManager.class);
@@ -243,6 +244,7 @@ public class HomeActivity extends LookedActivity {
         if (drawnWithApps) {
             settleLayout();
         }
+        appsAreFresh = false; // Read again when the owner comes back.
         apps.stop();
         carry.cancel();
         desk.stopEditing();
@@ -316,11 +318,28 @@ public class HomeActivity extends LookedActivity {
         if (!store.hasBar()) {
             StarterBar.fill(this, apps.all(), store);
         }
+        appsAreFresh = true;
+        dropPinsThatDoNotFit();
         redraw(); // The icons on the desktop can only be drawn once the apps are known.
         if (!drawnWithApps && !isDestroyed()) {
             main.postDelayed(layoutWorks, LAYOUT_WORKS_MS);
         }
         drawnWithApps = true;
+    }
+
+    /**
+     * A pin that the owner cannot see is not kept. Only while home is in front, so that trying a number of
+     * rows in settings costs nothing. And only with a list of apps read since the owner came back, because
+     * with an older one a pin could go for an app that is no longer there.
+     */
+    private void dropPinsThatDoNotFit() {
+        if (!resumed || !appsAreFresh || apps.all().isEmpty()) {
+            return;
+        }
+        KeyList pinned = store.pinned();
+        if (pinned.keepWhatFits(apps.byKey().keySet(), look.pinnedCapacity())) {
+            store.savePinned(pinned);
+        }
     }
 
     /** A new layout is kept once this screen has shown it and still runs. Until then it can go back. */
@@ -398,6 +417,8 @@ public class HomeActivity extends LookedActivity {
     }
 
     private boolean carryOn;
+    /** Whether the list of apps was read since home came to the front. */
+    private boolean appsAreFresh;
 
     private void carrying(boolean on) {
         carryOn = on;

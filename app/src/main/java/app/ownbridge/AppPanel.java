@@ -312,8 +312,8 @@ final class AppPanel {
     }
 
     /**
-     * The pinned apps that fit the rows the owner chose. More may be stored, and come back if the
-     * owner adds rows.
+     * The pinned apps that fit the rows the owner chose. More are stored only until home has dropped
+     * those that no longer fit.
      */
     private List<AppEntry> pinnedShown() {
         List<AppEntry> pinned = apps.find(store.pinned().keys());

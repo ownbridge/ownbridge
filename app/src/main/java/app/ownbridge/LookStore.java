@@ -171,7 +171,7 @@ final class LookStore {
         saved.edit().putInt("mostUsedRows", GridPlan.clampRows(rows)).apply();
     }
 
-    /** The most apps that can show as pinned. More may be stored, and come back if this grows. */
+    /** The most apps that can be pinned. Home drops the pins that no longer fit once the owner is back there. */
     int pinnedCapacity() {
         return GridPlan.capacity(pinnedRows(), columns());
     }

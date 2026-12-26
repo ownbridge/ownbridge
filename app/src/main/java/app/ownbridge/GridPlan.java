@@ -7,7 +7,7 @@ package app.ownbridge;
  * can be tested on a computer.
  */
 final class GridPlan {
-    /** None at all is a choice too. What is pinned is kept, and comes back with the rows. */
+    /** None at all is a choice too. */
     static final int MIN_ROWS = 0;
     /** Until the owner chooses. */
     static final int STANDARD_ROWS = 1;
