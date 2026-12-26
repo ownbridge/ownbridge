@@ -140,14 +140,13 @@
                 android:baselineAligned="false"
                 android:orientation="horizontal" />
 
-            <!-- What OwnBridge has to tell, in its own words (see News). One line, without the box round it, when
-                 there is nothing. A tap on trouble opens the page that it is about. -->
+            <!-- What OwnBridge has to tell, in its own words (see News). It has no box round it, or it looks like a
+                 second place to search. A tap on trouble opens the page that it is about. -->
             <TextView
                 android:id="@+id/news"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginBottom="12dp"
-                android:background="@drawable/search_box"
                 android:drawablePadding="10dp"
                 android:ellipsize="end"
                 android:gravity="center_vertical"

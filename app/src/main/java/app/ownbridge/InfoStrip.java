@@ -125,13 +125,13 @@ final class InfoStrip {
         return News.of(status, StoreWatch.last(), StoreWatch.looked(), log, GuardianLog.rulesNow());
     }
 
-    /** Without trouble it is one line high, has no box round it and cannot be tapped. */
+    /** The words stand on the panel itself, like the status above them. Without trouble they cannot be tapped. */
     private void showNews() {
         boolean trouble = news.isTrouble();
         newsBox.setText(wordsFor(news));
         newsBox.setTextColor(home.getColor(trouble ? R.color.text : R.color.hint));
-        // Without the box, or it looks like a second place to search.
-        newsBox.setBackgroundResource(trouble ? R.drawable.search_box : 0);
+        // Never a box round it, or it looks like a second place to search. Trouble answers a press.
+        newsBox.setBackgroundResource(trouble ? R.drawable.place_press : 0);
         newsBox.setCompoundDrawablesRelativeWithIntrinsicBounds(trouble ? R.drawable.light_attention : 0, 0, 0, 0);
         newsBox.setMinimumHeight(Math.round((trouble ? 48 : 32) * home.getResources().getDisplayMetrics().density));
         newsBox.setClickable(trouble);
