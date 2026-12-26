@@ -13,12 +13,13 @@ final class RulesSeen {
     /** {@code LOOK_AGAIN}: nobody has been able to look yet. */
     private volatile RuleBook.State state = RuleBook.State.LOOK_AGAIN;
     /** Something seems wrong with the rules, but it was seen only once. */
-    private boolean doubted;
+    private volatile boolean doubted;
     /** What is going on now is a new look, after the one that gave the doubt. */
     private boolean secondLook;
 
+    /** While there is a doubt, that they were known before does not count. */
     RuleBook.State state() {
-        return state;
+        return state == RuleBook.State.KNOWN && doubted ? RuleBook.State.LOOK_AGAIN : state;
     }
 
     /** What is seen until {@link #lookEnds} counts as a second look, if there was a doubt. */
@@ -26,7 +27,11 @@ final class RulesSeen {
         secondLook = doubted;
     }
 
+    /** If a second look saw nothing, because the store did not answer, the next trouble gets a new one. */
     void lookEnds() {
+        if (secondLook) {
+            doubted = false;
+        }
         secondLook = false;
     }
 

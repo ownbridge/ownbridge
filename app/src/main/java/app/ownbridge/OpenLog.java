@@ -250,6 +250,9 @@ final class OpenLog {
                 watch.lookBegins();
             }
             try {
+                if (!tidyTrouble.isEmpty()) {
+                    tidy(app); // Nobody else may try again for hours.
+                }
                 saveWhatWaits(app);
                 withCare(app, log -> { });
                 tellWatch(app, trouble.isEmpty() && saveTrouble.isEmpty());

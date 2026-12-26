@@ -42,7 +42,7 @@ public class RulesSeenTest {
         seen.saw(KNOWN);
         assertEquals(KNOWN, seen.state());
         assertTrue("so the next trouble needs two looks again", seen.saw(LOST));
-        assertEquals(KNOWN, seen.state());
+        assertEquals("no trouble yet, but not known either", LOOK_AGAIN, seen.state());
     }
 
     @Test
@@ -52,7 +52,7 @@ public class RulesSeenTest {
         seen.saw(KNOWN);
         seen.lookEnds();
         assertTrue("this is a first look again", seen.saw(LOST));
-        assertEquals(KNOWN, seen.state());
+        assertEquals(LOOK_AGAIN, seen.state());
     }
 
     @Test
@@ -62,7 +62,21 @@ public class RulesSeenTest {
         assertTrue("a new doubt", seen.saw(LOST));
         seen.noLogYet(false);
         assertTrue("a new doubt", seen.saw(LOST));
-        assertEquals(KNOWN, seen.state());
+        assertEquals(LOOK_AGAIN, seen.state());
+    }
+
+    /** Otherwise lost rules would never be told: the doubt stays, and nobody looks a second time. */
+    @Test
+    public void aSecondLookThatSawNothingIsFollowedByANewOne() {
+        seen.saw(KNOWN);
+        seen.saw(LOST);
+        seen.lookBegins();
+        seen.lookEnds(); // The store did not answer.
+        assertTrue("it asks for a second look again", seen.saw(LOST));
+        seen.lookBegins();
+        seen.saw(LOST);
+        seen.lookEnds();
+        assertEquals(LOST, seen.state());
     }
 
     @Test
