@@ -30,6 +30,7 @@ final class InstalledApps {
     private final AppList list;
     private final BooleanSupplier touching;
     private final Runnable loaded;
+    private final ReadOrder order = new ReadOrder();
     private List<AppEntry> apps = new ArrayList<>();
 
     /** Installing, removing or updating any app reloads the list. */
@@ -73,10 +74,12 @@ final class InstalledApps {
 
     /** Starts listening for changes. Pairs with {@link #stop}. */
     void start() {
+        order.arrived();
         launcher.registerCallback(appsChanged, main);
     }
 
     void stop() {
+        order.left();
         launcher.unregisterCallback(appsChanged);
     }
 
@@ -89,9 +92,10 @@ final class InstalledApps {
         if (background.isShutdown()) {
             return;
         }
+        int number = order.ask();
         background.execute(() -> {
-            List<AppEntry> fresh = list.load();
-            main.post(() -> use(fresh, 0));
+            List<AppEntry> found = list.load();
+            main.post(() -> use(found, number, 0));
         });
     }
 
@@ -99,13 +103,24 @@ final class InstalledApps {
      * Takes in a freshly read list of apps. A list that is filled again while a finger is down on it
      * loses the long press, so this waits (at most two seconds) for the finger to lift.
      */
-    private void use(List<AppEntry> fresh, int waited) {
+    private void use(List<AppEntry> found, int number, int waited) {
         if (touching.getAsBoolean() && waited < MOST_WAITS) {
-            main.postDelayed(() -> use(fresh, waited + 1), WAIT_MS);
+            main.postDelayed(() -> use(found, number, waited + 1), WAIT_MS);
             return;
         }
-        apps = fresh;
+        if (!order.arrives(number)) {
+            return;
+        }
+        apps = found;
         loaded.run();
+    }
+
+    /**
+     * Whether the list was read since the owner came back to home. An older one may miss an app that was
+     * away for a moment, or still have one that is gone.
+     */
+    boolean areFresh() {
+        return order.isFresh();
     }
 
     /** Every app, in the order of the drawer. */

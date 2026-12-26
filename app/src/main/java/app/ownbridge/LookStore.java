@@ -23,7 +23,7 @@ final class LookStore {
     static final int DEFAULT_DAY_STARTS = 7 * 60;
     static final int DEFAULT_NIGHT_STARTS = 19 * 60;
 
-    private static final int STANDARD_COLUMNS = 6;
+    static final int STANDARD_COLUMNS = 6;
     private static final int MIDDLE = 1;
     /** Where the bar starts: on the right, a little below the middle. */
     private static final float FIRST_ALONG = 0.6f;
@@ -171,7 +171,7 @@ final class LookStore {
         saved.edit().putInt("mostUsedRows", GridPlan.clampRows(rows)).apply();
     }
 
-    /** The most apps that can show as pinned. More may be stored, and come back if this grows. */
+    /** The most apps that can be pinned. Home drops the pins that no longer fit once the owner is back there. */
     int pinnedCapacity() {
         return GridPlan.capacity(pinnedRows(), columns());
     }

@@ -70,9 +70,9 @@ final class KeyList {
 
     /**
      * Like {@link #insertAt}, but the place counts in the keys on screen (shown), not in the whole
-     * list. The list can hold more than is shown: apps that are gone, and pins past the rows the
-     * owner chose. The shown keys take the new order and the others follow in their own order, so
-     * the key lands where the finger put it. False, and nothing changes, when it would not fit.
+     * list. The list can hold more than is shown: apps that are not on the phone right now. The
+     * shown keys take the new order and the others follow in their own order, so the key lands where
+     * the finger put it. False, and nothing changes, when it would not fit.
      */
     boolean insertAmong(List<String> shown, String key, int place) {
         List<String> next = order(shown, key, place);
@@ -112,6 +112,26 @@ final class KeyList {
                 keys.remove(i);
             }
         }
+    }
+
+    /**
+     * Keeps no more keys than there are places. Apps on the phone come first, in their own order. An app
+     * that is not on the phone keeps its place only if one is left, because the owner cannot see it.
+     * True if anything went.
+     */
+    boolean keepWhatFits(Collection<String> installed, int places) {
+        int placesLeft = Math.max(0, places - countOf(installed));
+        int placesForSeen = places;
+        List<String> kept = new ArrayList<>();
+        for (String key : keys) {
+            if (installed.contains(key) ? placesForSeen-- > 0 : placesLeft-- > 0) {
+                kept.add(key);
+            }
+        }
+        boolean changed = kept.size() < keys.size();
+        keys.clear();
+        keys.addAll(kept);
+        return changed;
     }
 
     /** How many of these are on the phone. */

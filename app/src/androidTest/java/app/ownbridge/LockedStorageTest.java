@@ -12,6 +12,7 @@ import static org.junit.Assert.fail;
 
 import android.app.KeyguardManager;
 import android.content.Context;
+import android.os.Looper;
 import android.os.SystemClock;
 import android.view.View;
 import android.view.ViewGroup;
@@ -29,11 +30,16 @@ import org.junit.runner.RunWith;
 import java.io.File;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executor;
+import java.util.concurrent.TimeUnit;
 
+import javax.crypto.Cipher;
 import javax.crypto.SecretKey;
 
 /**
@@ -392,6 +398,190 @@ public class LockedStorageTest {
         } finally {
             LockedStorage.working(context).erase();
         }
+    }
+
+    // ---- The page never waits for the key store ---------------------------------------------
+
+    /** Keeps what it is given until told to do it, as a key store that takes its time. */
+    private static final class Later implements Executor {
+        final List<Runnable> waiting = new ArrayList<>();
+        /** How much it was ever given. This does not depend on how quickly it is done. */
+        volatile int given;
+
+        @Override
+        public synchronized void execute(Runnable work) {
+            waiting.add(work);
+            given++;
+        }
+
+        /** Does all of it, also what is added meanwhile, on this thread. */
+        void doIt() {
+            while (true) {
+                Runnable next;
+                synchronized (this) {
+                    if (waiting.isEmpty()) {
+                        return;
+                    }
+                    next = waiting.remove(0);
+                }
+                next.run();
+            }
+        }
+    }
+
+    private static final class Answers implements PrivateStore.Asked {
+        boolean there = true;
+        int opened;
+        int stopped;
+        boolean onMain = true;
+
+        @Override
+        public boolean stillThere() {
+            return there;
+        }
+
+        @Override
+        public void opened() {
+            opened++;
+            onMain &= Looper.myLooper() == Looper.getMainLooper();
+        }
+
+        @Override
+        public void stopped(String why) {
+            stopped++;
+            onMain &= Looper.myLooper() == Looper.getMainLooper();
+        }
+
+        @Override
+        public void tooLate() {
+            throw new AssertionError("nobody passed a check here");
+        }
+    }
+
+    @Test
+    public void openingThePrivateStoreLeavesTheKeyStoreToAnotherThread() throws Exception {
+        PrivateStore owners = new PrivateStore(context, PRIVATE_TEST_NAME);
+        Later away = new Later();
+        Answers answers = new Answers();
+        try (ActivityScenario<StorageActivity> page = ActivityScenario.launch(StorageActivity.class)) {
+            page.onActivity(activity -> {
+                owners.unlock(activity, away, answers);
+                owners.unlock(activity, away, answers); // An impatient second tap.
+                owners.turnOn(activity, away, answers);
+            });
+            assertEquals("only the first tap asks", 1, away.given);
+            assertEquals("no answer yet", 0, answers.opened + answers.stopped);
+            away.doIt();
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+            page.onActivity(activity -> {
+                assertEquals("there is no store to open", 1, answers.stopped);
+                assertTrue(answers.onMain);
+                owners.unlock(activity, away, answers);
+            });
+            assertEquals("after the answer a tap counts again", 2, away.given);
+            away.doIt();
+        }
+    }
+
+    /** The page went while the key store took its time. No question may then come up over another app. */
+    @Test
+    public void nothingIsAskedOnceThePageIsGone() throws Exception {
+        String alias = "ownbridge." + PRIVATE_TEST_NAME + ".key";
+        // A key that needs no owner stands in for the real one, because this phone has no screen lock.
+        SecretKey key = LockedKeys.makeWorking(alias);
+        Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
+        cipher.init(Cipher.ENCRYPT_MODE, key);
+        byte[] wrapped = cipher.doFinal(KeyEnvelope.newDataKey());
+        KeyEnvelope.writeWhole(new File(context.getFilesDir(), "locked/" + PRIVATE_TEST_NAME + "/data.key"),
+                KeyEnvelope.pack(cipher.getIV(), wrapped));
+        PrivateStore owners = new PrivateStore(context, PRIVATE_TEST_NAME);
+        assertEquals(PrivateStore.State.LOCKED, owners.state());
+        Later away = new Later();
+        Answers answers = new Answers();
+        try (ActivityScenario<StorageActivity> page = ActivityScenario.launch(StorageActivity.class)) {
+            page.onActivity(activity -> {
+                owners.unlock(activity, away, answers);
+                answers.there = false;
+            });
+            away.doIt();
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+            page.onActivity(activity -> { });
+            assertEquals("it stopped for another reason", 0, answers.stopped);
+            assertEquals("it asked, and did not clear up", 2, away.given);
+            away.doIt();
+            page.onActivity(activity -> assertEquals(0, answers.opened + answers.stopped));
+            assertEquals("the store is as it was", PrivateStore.State.LOCKED, owners.state());
+        }
+    }
+
+    /** Check 68 of the tick sheet: the owner taps the test and at once turns or closes the page. */
+    @Test
+    public void thePageCanBeTurnedAndClosedWhileTheOldCopyTestRuns() throws Exception {
+        GuardianLog.whileStill(context, LockedStorage.working(context)::erase);
+        try {
+            for (int round = 0; round < 5; round++) {
+                try (ActivityScenario<StorageActivity> page =
+                        ActivityScenario.launch(StorageActivity.class)) {
+                    tapSafetySettings(page);
+                    page.recreate();
+                    tapSafetySettings(page);
+                } // Closed with the test still going on, or waiting for its turn.
+            }
+            try (ActivityScenario<StorageActivity> page =
+                    ActivityScenario.launch(StorageActivity.class)) {
+                tapSafetySettings(page); // The page still answers, so the thread behind it lives.
+            }
+            waitForThePagesThread();
+            assertTrue("a test was not finished",
+                    LockedKeys.namesStartingWith("ownbridge.old-copy-check.").isEmpty());
+            assertEquals("a test left records behind", 0,
+                    LockedStorage.working(context).records().list().unreadable);
+            assertTrue(LockedStorage.working(context).guarded().standing().trusted());
+        } finally {
+            waitForThePagesThread(); // Or a test would go on in a store that is being erased.
+            GuardianLog.whileStill(context, LockedStorage.working(context)::erase);
+        }
+    }
+
+    private static void waitForThePagesThread() throws InterruptedException {
+        CountDownLatch done = new CountDownLatch(1);
+        StorageActivity.afterwards(done::countDown);
+        assertTrue("the page's thread hangs", done.await(60, TimeUnit.SECONDS));
+    }
+
+    /** Waits until the page shows the safety settings in order, and taps them. */
+    private static void tapSafetySettings(ActivityScenario<StorageActivity> page) {
+        boolean[] tapped = new boolean[1];
+        long end = SystemClock.uptimeMillis() + 20_000;
+        while (!tapped[0] && SystemClock.uptimeMillis() < end) {
+            page.onActivity(activity -> {
+                View words = saying(activity.findViewById(R.id.storage_content),
+                        activity.getString(R.string.guarded_empty));
+                for (View each = words; each != null && !tapped[0];
+                        each = each.getParent() instanceof View ? (View) each.getParent() : null) {
+                    tapped[0] = each.performClick();
+                }
+            });
+            if (!tapped[0]) {
+                SystemClock.sleep(20);
+            }
+        }
+        assertTrue("the safety settings never showed", tapped[0]);
+    }
+
+    private static View saying(View view, String words) {
+        if (view instanceof TextView && words.contentEquals(((TextView) view).getText())) {
+            return view;
+        }
+        if (view instanceof ViewGroup) {
+            for (int i = 0; i < ((ViewGroup) view).getChildCount(); i++) {
+                View found = saying(((ViewGroup) view).getChildAt(i), words);
+                if (found != null) {
+                    return found;
+                }
+            }
+        }
+        return null;
     }
 
     private static String allText(View view) {

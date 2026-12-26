@@ -349,11 +349,9 @@ final class AppMenu {
         KeyList list = store.hidden();
         if (hide) {
             list.add(key);
-            if (pinnedCapacity.getAsInt() > 0) { // With no pinned rows, the owner would lose a pin unseen.
-                KeyList pinned = store.pinned();
-                pinned.remove(key);
-                store.savePinned(pinned);
-            }
+            KeyList pinned = store.pinned();
+            pinned.remove(key);
+            store.savePinned(pinned);
         } else {
             list.remove(key);
         }
@@ -362,17 +360,18 @@ final class AppMenu {
 
     /**
      * Takes the app off the list, or adds it. False when there is no room: the list already holds
-     * as many apps of this phone as {@code limit}, which may be fewer than are stored.
+     * as many apps of this phone as {@code limit}.
      */
     private boolean change(KeyList list, String key, boolean remove, int limit, int fullMessage) {
         if (remove) {
             list.remove(key);
             return true;
         }
-        // Only what the owner can see counts. The others keep their place while there is room.
+        // Only what the owner can see counts. The others keep their place until it is needed.
         if (list.countOf(installed.get()) < limit) {
             list.makeRoom(installed.get());
             if (list.add(key)) {
+                list.keepWhatFits(installed.get(), limit);
                 return true;
             }
         }

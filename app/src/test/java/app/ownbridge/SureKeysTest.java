@@ -20,7 +20,7 @@ public class SureKeysTest {
     private static final String PREFIX = "ownbridge.working.count.";
 
     /** Answers as Android's key store does, also when it is in trouble. */
-    private static final class TestPhone implements SureKeys.Phone {
+    private static class TestPhone implements SureKeys.Phone {
         final TreeSet<String> keys = new TreeSet<>();
         /** Fetching a key fails. */
         boolean cannotFetch;
@@ -146,6 +146,59 @@ public class SureKeysTest {
     public void aWorkingKeyStoreIsSeenToWork() throws Exception {
         assertTrue(keys.work());
         assertTrue("nothing is left", phone.keys.isEmpty());
+    }
+
+    /**
+     * The key that is made to see whether the key store works has one name. Without a lock, a second thread
+     * takes it away while the first still looks for it, and the first says that the key store does not work.
+     */
+    @Test
+    public void twoThreadsDoNotTakeEachOthersProbeAway() throws Exception {
+        boolean[] secondWorks = new boolean[1];
+        Thread[] second = new Thread[1];
+        TestPhone slow = new TestPhone() {
+            @Override
+            public void makeMarker(String alias) throws StoreException {
+                super.makeMarker(alias);
+                if (second[0].getState() == Thread.State.NEW) {
+                    second[0].start();
+                    waitUntilStuckOrDone(second[0]);
+                }
+            }
+        };
+        SureKeys shared = new SureKeys(slow);
+        second[0] = new Thread(() -> {
+            try {
+                secondWorks[0] = shared.work();
+            } catch (StoreException failed) {
+                secondWorks[0] = false;
+            }
+        });
+        assertTrue("the first", shared.work());
+        second[0].join(10_000);
+        assertTrue("the second", secondWorks[0]);
+
+        second[0] = new Thread(() -> {
+            try {
+                shared.work();
+            } catch (StoreException failed) {
+                secondWorks[0] = false;
+            }
+        });
+        assertEquals("the list is guarded too", 0, shared.startingWith(PREFIX).size());
+        second[0].join(10_000);
+        assertTrue(secondWorks[0]);
+    }
+
+    /** The other thread either waits for the lock, or has done all its work because there is none. */
+    private static void waitUntilStuckOrDone(Thread other) {
+        long end = System.nanoTime() + 10_000_000_000L;
+        while (other.getState() != Thread.State.BLOCKED && other.getState() != Thread.State.TERMINATED) {
+            if (System.nanoTime() > end) {
+                throw new AssertionError("the other thread is " + other.getState());
+            }
+            Thread.yield();
+        }
     }
 
     // ---- The counter, which would read as zero ----------------------------------------------

@@ -29,7 +29,7 @@ import java.util.function.Supplier;
  * to the desktop, or when the carry ends.</li>
  * </ul>
  *
- * With no rows for pinned none of this happens, and what is pinned stays as it is.
+ * With no rows for pinned none of this happens.
  *
  * It sits in front of the other targets of a carry (the bottom bar, then the desktop) and passes
  * on everything that is not over the pinned places. A carry from the desktop's own icons does not
@@ -304,6 +304,7 @@ final class PinnedDrop implements PanelCarry.Target {
             Toast.makeText(home, R.string.pinned_full, Toast.LENGTH_SHORT).show();
             return false;
         }
+        list.keepWhatFits(installed.get(), capacity.getAsInt());
         store.savePinned(list);
         return true;
     }

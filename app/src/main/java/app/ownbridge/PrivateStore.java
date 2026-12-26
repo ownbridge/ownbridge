@@ -14,6 +14,9 @@ import java.io.File;
 import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
 import java.util.Arrays;
+import java.util.concurrent.Executor;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Supplier;
 
 import javax.crypto.Cipher;
 import javax.crypto.SecretKey;
@@ -58,6 +61,12 @@ final class PrivateStore {
 
     /** What happens when the owner is asked. Always called on the main thread. */
     interface Asked {
+        /** Whether the owner still has the page that asked in front. If not, nothing is asked or opened. */
+        boolean stillThere();
+
+        /** The owner passed the check, but the page had gone, so the store did not open. */
+        void tooLate();
+
         /** The store is open now. Use {@link #records()}, which checks the minute on every call. */
         void opened();
 
@@ -70,6 +79,13 @@ final class PrivateStore {
     private final String alias;
     private final SessionKey session = new SessionKey(OPEN_SECONDS * 1000L);
     private final TimedRecords records;
+    /** Only the main thread uses it. True until the key store has answered, so a second tap asks nothing. */
+    private boolean preparing;
+    /**
+     * Goes up each time the store is made or erased. What was asked before that and ends after it must not
+     * touch the store that is there now.
+     */
+    private final AtomicInteger edition = new AtomicInteger();
 
     PrivateStore(Context context, String name) {
         this.context = context.getApplicationContext();
@@ -108,94 +124,69 @@ final class PrivateStore {
         session.close();
     }
 
-    /** Makes the store. Asks the owner once, because Android wants the check to wrap the key. */
-    void turnOn(Activity activity, Asked asked) {
-        if (state() != State.OFF) {
-            asked.stopped(activity.getString(R.string.private_cannot_turn_on));
-            return;
-        }
-        byte[] dataKey = KeyEnvelope.newDataKey();
-        try {
-            SecretKey wrapper = LockedKeys.makePrivate(alias);
-            Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
-            cipher.init(Cipher.ENCRYPT_MODE, wrapper);
-            ask(activity, cipher, new Result() {
-                @Override
-                public void passed(Cipher checked) {
-                    try {
-                        checked.updateAAD(wrapText());
-                        byte[] wrapped = checked.doFinal(dataKey);
-                        KeyEnvelope.writeWhole(new File(folder, "data.key"),
-                                KeyEnvelope.pack(checked.getIV(), wrapped));
-                        session.open(dataKey, SystemClock.elapsedRealtime());
-                        asked.opened();
-                    } catch (GeneralSecurityException | StoreException failed) {
-                        undo();
-                        asked.stopped(failed.getMessage());
-                    } finally {
-                        Arrays.fill(dataKey, (byte) 0);
-                    }
-                }
-
-                @Override
-                public void failed(String why) {
-                    undo();
-                    Arrays.fill(dataKey, (byte) 0);
-                    asked.stopped(why);
-                }
+    /**
+     * Makes the store. Asks the owner once, because Android wants the check to wrap the key. Call it on the
+     * main thread. Everything that needs the key store or a file is done on {@code away}, because a key store
+     * in trouble may take long to answer, and the page must not freeze meanwhile.
+     */
+    void turnOn(Activity activity, Executor away, Asked asked) {
+        prepare(activity, away, asked, () -> {
+            if (state() != State.OFF) {
+                return stop(activity.getString(R.string.private_cannot_turn_on));
+            }
+            int mine = edition.incrementAndGet();
+            byte[] dataKey = KeyEnvelope.newDataKey();
+            Runnable giveUp = () -> {
+                undo(mine);
+                Arrays.fill(dataKey, (byte) 0);
+            };
+            Cipher cipher;
+            try {
+                SecretKey wrapper = LockedKeys.makePrivate(alias);
+                cipher = Cipher.getInstance("AES/GCM/NoPadding");
+                cipher.init(Cipher.ENCRYPT_MODE, wrapper);
+            } catch (GeneralSecurityException | StoreException | RuntimeException failed) {
+                giveUp.run();
+                return stop(wordsFor(failed));
+            }
+            return new Ready(mine, cipher, giveUp, checked -> {
+                checked.updateAAD(wrapText());
+                byte[] wrapped = checked.doFinal(dataKey);
+                KeyEnvelope.writeWhole(new File(folder, "data.key"),
+                        KeyEnvelope.pack(checked.getIV(), wrapped));
+                return dataKey;
             });
-        } catch (GeneralSecurityException | StoreException | RuntimeException failed) {
-            undo();
-            Arrays.fill(dataKey, (byte) 0);
-            asked.stopped(failed.getMessage());
-        }
+        });
     }
 
-    /** Asks the owner, then opens the store for a minute. */
-    void unlock(Activity activity, Asked asked) {
+    /** Asks the owner, then opens the store for a minute. As {@link #turnOn}, it does not hold up the page. */
+    void unlock(Activity activity, Executor away, Asked asked) {
         if (session.isOpen(SystemClock.elapsedRealtime())) {
             asked.opened();
             return;
         }
-        if (state() != State.LOCKED) {
-            asked.stopped(activity.getString(R.string.private_cannot_open));
-            return;
-        }
-        try {
-            SecretKey wrapper = LockedKeys.find(alias);
-            byte[] blob = KeyEnvelope.readWhole(new File(folder, "data.key"));
-            Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
-            cipher.init(Cipher.DECRYPT_MODE, wrapper,
-                    new GCMParameterSpec(128, KeyEnvelope.nonceOf(blob)));
-            ask(activity, cipher, new Result() {
-                @Override
-                public void passed(Cipher checked) {
-                    byte[] dataKey = null;
-                    try {
-                        checked.updateAAD(wrapText());
-                        dataKey = checked.doFinal(KeyEnvelope.wrappedOf(blob));
-                        session.open(dataKey, SystemClock.elapsedRealtime());
-                        asked.opened();
-                    } catch (GeneralSecurityException | StoreException failed) {
-                        asked.stopped(failed.getMessage());
-                    } finally {
-                        if (dataKey != null) {
-                            Arrays.fill(dataKey, (byte) 0);
-                        }
-                    }
-                }
-
-                @Override
-                public void failed(String why) {
-                    asked.stopped(why);
-                }
-            });
-        } catch (GeneralSecurityException | StoreException | RuntimeException failed) {
-            // Android can also say that the key is unusable only now, when the cipher is made ready. Any
-            // other fault may pass, and is no reason to tell the owner to erase the store.
-            asked.stopped(activity.getString(LockedKeys.madeUnusable(failed)
-                    ? R.string.private_key_unusable : R.string.private_busy));
-        }
+        prepare(activity, away, asked, () -> {
+            int mine = edition.get();
+            if (state() != State.LOCKED) {
+                return stop(activity.getString(R.string.private_cannot_open));
+            }
+            try {
+                SecretKey wrapper = LockedKeys.find(alias);
+                byte[] blob = KeyEnvelope.readWhole(new File(folder, "data.key"));
+                Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
+                cipher.init(Cipher.DECRYPT_MODE, wrapper,
+                        new GCMParameterSpec(128, KeyEnvelope.nonceOf(blob)));
+                return new Ready(mine, cipher, () -> { }, checked -> {
+                    checked.updateAAD(wrapText());
+                    return checked.doFinal(KeyEnvelope.wrappedOf(blob));
+                });
+            } catch (GeneralSecurityException | StoreException | RuntimeException failed) {
+                // Android can also say that the key is unusable only now, when the cipher is made ready. Any
+                // other fault may pass, and is no reason to tell the owner to erase the store.
+                return stop(activity.getString(LockedKeys.madeUnusable(failed)
+                        ? R.string.private_key_unusable : R.string.private_busy));
+            }
+        });
     }
 
     /**
@@ -205,6 +196,7 @@ final class PrivateStore {
      * with the files still in place. Asking again finishes the job.
      */
     void erase() throws StoreException {
+        edition.incrementAndGet();
         session.close();
         LockedKeys.delete(alias);
         File[] files = folder.listFiles();
@@ -225,13 +217,131 @@ final class PrivateStore {
         void failed(String why);
     }
 
+    /** Gives the data key, once the owner has passed the check. */
+    private interface Finish {
+        byte[] with(Cipher checked) throws GeneralSecurityException, StoreException;
+    }
+
+    /** What the key store gave: a cipher that waits for the owner, or why there is none. */
+    private static final class Ready {
+        final int edition;
+        final Cipher cipher;
+        /** Clears up if the owner does not pass the check. Not for the main thread. */
+        final Runnable giveUp;
+        final Finish finish;
+        String why;
+
+        Ready(int edition, Cipher cipher, Runnable giveUp, Finish finish) {
+            this.edition = edition;
+            this.cipher = cipher;
+            this.giveUp = giveUp;
+            this.finish = finish;
+        }
+    }
+
+    private static Ready stop(String why) {
+        Ready none = new Ready(0, null, null, null);
+        none.why = why;
+        return none;
+    }
+
+    /** Asks the key store away from the main thread, then the owner on it. */
+    private void prepare(Activity activity, Executor away, Asked asked, Supplier<Ready> asking) {
+        if (preparing) {
+            return; // The first tap still waits for the key store.
+        }
+        preparing = true;
+        Executor main = activity.getMainExecutor();
+        away.execute(() -> {
+            Ready ready = answerOf(asking);
+            main.execute(() -> {
+                preparing = false;
+                if (ready.cipher == null) {
+                    asked.stopped(ready.why);
+                } else if (!asked.stillThere()) {
+                    away.execute(ready.giveUp);
+                } else {
+                    askOwner(activity, away, asked, ready);
+                }
+            });
+        });
+    }
+
+    /** Whatever goes wrong, there is an answer. Without one, no later tap would do anything. */
+    private Ready answerOf(Supplier<Ready> asking) {
+        try {
+            return asking.get();
+        } catch (RuntimeException failed) {
+            return stop(context.getString(R.string.private_busy));
+        }
+    }
+
+    /** Not every fault has words of its own. */
+    private String wordsFor(Exception failed) {
+        return failed.getMessage() == null ? context.getString(R.string.private_busy) : failed.getMessage();
+    }
+
+    private void askOwner(Activity activity, Executor away, Asked asked, Ready ready) {
+        Executor main = activity.getMainExecutor();
+        Result result = new Result() {
+            @Override
+            public void passed(Cipher checked) {
+                away.execute(() -> {
+                    try {
+                        if (ready.edition != edition.get()) {
+                            throw new StoreException(context.getString(R.string.private_busy));
+                        }
+                        byte[] dataKey = ready.finish.with(checked);
+                        main.execute(() -> open(dataKey, ready.edition, asked));
+                    } catch (GeneralSecurityException | StoreException | RuntimeException failed) {
+                        stopped(wordsFor(failed));
+                    }
+                });
+            }
+
+            @Override
+            public void failed(String why) {
+                away.execute(() -> stopped(why));
+            }
+
+            private void stopped(String why) {
+                ready.giveUp.run();
+                main.execute(() -> asked.stopped(why));
+            }
+        };
+        try {
+            ask(activity, ready.cipher, result);
+        } catch (RuntimeException notAsked) {
+            result.failed(wordsFor(notAsked));
+        }
+    }
+
+    /** Only while the owner is there: the page locks the store when it goes, and this must not come after. */
+    private void open(byte[] dataKey, int mine, Asked asked) {
+        try {
+            if (mine != edition.get()) {
+                asked.stopped(context.getString(R.string.private_busy)); // Erased a moment ago.
+            } else if (!asked.stillThere()) {
+                asked.tooLate();
+            } else {
+                session.open(dataKey, SystemClock.elapsedRealtime());
+                asked.opened();
+            }
+        } finally {
+            Arrays.fill(dataKey, (byte) 0);
+        }
+    }
+
     private boolean secure() {
         KeyguardManager keyguard = context.getSystemService(KeyguardManager.class);
         return keyguard != null && keyguard.isDeviceSecure();
     }
 
     /** Throws away a half-made store, so a cancelled turn-on leaves nothing behind. */
-    private void undo() {
+    private void undo(int mine) {
+        if (mine != edition.get()) {
+            return; // It was erased or made again meanwhile. What is there now is not ours.
+        }
         try {
             File file = new File(folder, "data.key");
             if (file.exists() && !file.delete()) {

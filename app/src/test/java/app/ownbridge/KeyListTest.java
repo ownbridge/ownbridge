@@ -10,6 +10,7 @@ import org.junit.Test;
 
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.List;
 
 public class KeyListTest {
     @Test
@@ -114,5 +115,34 @@ public class KeyListTest {
         assertEquals(Arrays.asList("a", "b"), list.keys());
         assertTrue(list.insertAmong(Arrays.asList("a", "b"), "b", 0));
         assertEquals(Arrays.asList("b", "a"), list.keys());
+    }
+
+    @Test
+    public void onlyWhatFitsIsKeptAndTheFirstOnesStay() {
+        KeyList list = KeyList.parse("a\nb\nc\nd", 24);
+        List<String> phone = Arrays.asList("a", "b", "c", "d");
+        assertFalse("all fit", list.keepWhatFits(phone, 4));
+        assertEquals(phone, list.keys());
+        assertTrue(list.keepWhatFits(phone, 2));
+        assertEquals(Arrays.asList("a", "b"), list.keys());
+        assertTrue("no places at all", list.keepWhatFits(phone, 0));
+        assertTrue(list.keys().isEmpty());
+    }
+
+    @Test
+    public void anAppThatIsNotOnThePhoneKeepsOnlyAPlaceThatIsLeft() {
+        List<String> phone = Arrays.asList("a", "b", "c");
+        KeyList list = KeyList.parse("gone\na\nb\nc\ngone too", 24);
+        assertTrue(list.keepWhatFits(phone, 4));
+        assertEquals("the order stays", Arrays.asList("gone", "a", "b", "c"), list.keys());
+        assertTrue("what the owner can see comes first", list.keepWhatFits(phone, 3));
+        assertEquals(phone, list.keys());
+    }
+
+    @Test
+    public void appsThatAreStillToBeInstalledKeepTheirPlaces() {
+        KeyList list = KeyList.parse("x\ny\nz", 24);
+        assertFalse(list.keepWhatFits(Collections.singleton("other"), 6));
+        assertEquals(3, list.keys().size());
     }
 }

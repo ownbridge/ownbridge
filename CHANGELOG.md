@@ -7,6 +7,17 @@ The layout follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
 
 ## [Unreleased]
 
+### Changed
+
+- **A pin that you cannot see is not kept.** If you choose fewer rows for pinned, or fewer apps in a row, the pins that no longer fit are taken away when you go back to the home screen. With no rows, all of them. Settings tells you beforehand how many, and trying a number there costs nothing. **When you update OwnBridge,** pins that are out of sight already go too. An app that is not on the phone right now, for example during an update, keeps its pin as long as there is a place left for it.
+- Hiding an app always takes its pin away.
+
+### Fixed
+
+- The Storage page no longer waits for the phone's key store when you turn on or open the private store.
+
+## [0.3.101] - 2026-12-26
+
 ### Added
 
 - The Guardian has rules, on a page of their own. You say in which apps it may hide something, and you can give a chat another level than usual, such as Buzz for a group you must not miss. **It still hides nothing.** For now the log says "would be hidden", so you can see what your rules would do.
