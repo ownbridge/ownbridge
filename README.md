@@ -81,6 +81,7 @@ Notifications are the first text from strangers that OwnBridge reads. The way it
 3. `NoticeSorter` and `NoticeRules` (plain Java, no AI) decide the level and which words may be kept. `LoginCodes` looks for login codes in many languages. It is a set of rules, so it can miss one.
 4. `ShadowLog` keeps the lines in the working store: 7 days, 500 lines for each app each day, and about 3 MB in all. `RuleBook` keeps the owner's rules (`GuardianRules`) in the guarded settings: the apps that were switched off, the apps that may hide something, and the chats with another level. If those are lost or may be an old copy, no words are kept and nothing may be hidden until the owner has settled it. A chat is known by Android's id for it, never by its name.
 5. `GuardianLog` does all of this on one thread of its own, and `GuardianLogActivity` shows it.
+6. `LogSummary` counts the lines for each app and level, and `GuardianSummaryActivity` lets the owner share those numbers through Android's share screen. That is the only way anything from the log leaves locked storage. It takes no words, no names of people or chats, and not the kind of notification, because the app chooses that word. The names of the apps are in it, and the page says so.
 
 Each line says whether the owner or a stranger wrote it, so that later parts, such as an AI, never take a stranger's words for the owner's.
 

@@ -71,7 +71,7 @@ public final class GuardianActivity extends LookedActivity {
     private void follow() {
         GuardianState.Status status = Guardian.status(this);
         String now = status + " " + Guardian.hasGivenUp() + " " + StoreWatch.last()
-                + " " + StoreWatch.allWell();
+                + " " + StoreWatch.allWell() + " " + newsNow(status);
         if (!now.equals(drawn)) {
             drawn = now;
             render(status);
@@ -95,7 +95,8 @@ public final class GuardianActivity extends LookedActivity {
                 () -> startActivity(new Intent(this, GuardianLogActivity.class))));
         content.addView(rows.action(R.string.guardian_rules, getString(R.string.guardian_rules_summary),
                 () -> startActivity(new Intent(this, GuardianRulesActivity.class))));
-        content.addView(rows.header(R.string.section_guardian_status));
+        content.addView(rows.header(R.string.section_guardian_status,
+                () -> HelpActivity.open(this, HelpActivity.Subject.STATUS)));
         boolean hasAccess = status != GuardianState.Status.NOT_SET_UP
                 && status != GuardianState.Status.SWITCHED_OFF;
         content.addView(rows.action(words(status), explanation(status), () -> {
@@ -112,6 +113,14 @@ public final class GuardianActivity extends LookedActivity {
             content.addView(rows.action(R.string.store_good, getString(R.string.store_good_summary),
                     () -> startActivity(new Intent(this, StorageActivity.class))));
         }
+        News news = newsNow(status);
+        if (news == News.RULES_LOST) {
+            content.addView(rows.action(R.string.guardian_rules_lost, getString(R.string.news_rules_lost),
+                    () -> startActivity(new Intent(this, GuardianLogActivity.class))));
+        } else if (news == News.RULES_NOT_TRUSTED) {
+            content.addView(rows.action(R.string.guardian_rules_old, getString(R.string.news_rules_old),
+                    () -> startActivity(new Intent(this, StorageActivity.class))));
+        }
         if (hasAccess) {
             seen = (TextView) rows.note("");
             content.addView(seen);
@@ -126,6 +135,11 @@ public final class GuardianActivity extends LookedActivity {
                     getString(R.string.guardian_unblock_summary), this::openAppInfo));
         }
         rows.groupIntoCards(content);
+    }
+
+    /** The same as the box above the pinned apps, so the two never say different things. */
+    private News newsNow(GuardianState.Status status) {
+        return News.of(status, StoreWatch.last(), GuardianLog.followRules(this));
     }
 
     /** The word for a status. Used above the pinned apps too. */

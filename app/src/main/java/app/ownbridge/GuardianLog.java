@@ -4,6 +4,7 @@ package app.ownbridge;
 
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.os.SystemClock;
 import android.service.notification.StatusBarNotification;
 
 import java.util.ArrayList;
@@ -19,6 +20,7 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
 
@@ -38,6 +40,7 @@ final class GuardianLog {
     /** A summary can come before what it sums up. */
     private static final long SUMMARY_WAITS_MS = 3_000;
     private static final long TIDY_EVERY_MS = 60 * 60 * 1000L;
+    private static final long LOOK_TWICE_AFTER_MS = 2_000;
     private static final String SAVED = "guardian";
     private static final String STARTED = "log.started";
     private static final String ERASED_AT = "log.erased.at";
@@ -68,6 +71,17 @@ final class GuardianLog {
     private static String saveTrouble = "";
     /** What went wrong with removing what is too old, until that works again. */
     private static String tidyTrouble = "";
+
+    /** How the rules stood when somebody last looked. {@code LOOK_AGAIN}: nobody has been able to yet. */
+    private static volatile RuleBook.State rulesSeen = RuleBook.State.LOOK_AGAIN;
+    private static volatile long rulesAskedAt = -TRY_AGAIN_AFTER_MS;
+    /** Whether such a look still waits for its turn. If the key store hangs, no more are added. */
+    private static final AtomicBoolean ASKING = new AtomicBoolean();
+    // Only the log's own thread touches these two.
+    /** Something seems wrong with the rules, but it was seen only once. */
+    private static boolean rulesDoubted;
+    /** What is going on now is a new look, after the one that gave the doubt. */
+    private static boolean secondLook;
 
     /** What the page shows. */
     static final class Look {
@@ -305,9 +319,68 @@ final class GuardianLog {
         change(context, log -> log.book().startAgain(), done);
     }
 
+    /**
+     * How the Guardian's rules stand, as far as is known, for the home screen while the owner can see it.
+     * Quick. If nobody has looked yet, or something was wrong, it has them looked at now and then.
+     */
+    static RuleBook.State followRules(Context context) {
+        long now = SystemClock.elapsedRealtime();
+        if (rulesSeen != RuleBook.State.KNOWN && now - rulesAskedAt >= TRY_AGAIN_AFTER_MS
+                && ASKING.compareAndSet(false, true)) {
+            rulesAskedAt = now;
+            Context app = context.getApplicationContext();
+            WORK.execute(() -> {
+                try {
+                    lookAtRules(app);
+                } finally {
+                    ASKING.set(false);
+                }
+            });
+        }
+        return rulesSeen;
+    }
+
+    private static void lookAtRules(Context app) {
+        if (wasStarted(app)) {
+            lookedForRulesAt = 0; // So that rules that are not known are looked for again.
+            secondLook = rulesDoubted;
+            try {
+                withCare(app, log -> { });
+            } finally {
+                secondLook = false;
+            }
+        } else {
+            noLogYet(app);
+        }
+    }
+
+    /** One failed read of a file is no reason for a warning, so trouble only counts if a second look finds it too. */
+    private static void sawRules(Context context, RuleBook.State state) {
+        boolean toldAlready = rulesSeen == RuleBook.State.LOST || rulesSeen == RuleBook.State.NOT_TRUSTED;
+        if (state == RuleBook.State.KNOWN) {
+            rulesDoubted = false;
+            rulesSeen = state;
+        } else if (secondLook || toldAlready) {
+            rulesSeen = state;
+        } else if (!rulesDoubted) {
+            rulesDoubted = true;
+            Context app = context.getApplicationContext();
+            WORK.schedule(() -> lookAtRules(app), LOOK_TWICE_AFTER_MS, TimeUnit.MILLISECONDS);
+        }
+    }
+
+    /** Without a log no store need be opened, or even made, to tell. */
+    private static void noLogYet(Context context) {
+        rulesDoubted = false;
+        rulesSeen = rulesWereLost(context) ? RuleBook.State.LOST : RuleBook.State.KNOWN;
+    }
+
     /** The owner settled the safety settings on the Storage page, and the rules are among them. */
     static void rulesWereSettled() {
         WORK.execute(() -> {
+            rulesSeen = RuleBook.State.LOOK_AGAIN;
+            rulesDoubted = false;
+            rulesAskedAt = -TRY_AGAIN_AFTER_MS;
             if (log != null) {
                 log.book().lookAgain();
             }
@@ -364,6 +437,7 @@ final class GuardianLog {
                 erasing.run(); // First of all, also if the phone is too full to write anything down.
                 rememberErased(app);
                 saved(app).edit().putBoolean(STARTED, false).putBoolean(RULES_LOST, false).commit();
+                noLogYet(app);
                 return null;
             }).get();
         } catch (ExecutionException failed) {
@@ -402,6 +476,7 @@ final class GuardianLog {
                 tidyTrouble = "";
                 rememberErased(app);
                 saved(app).edit().putBoolean(STARTED, false).commit();
+                noLogYet(app);
                 return true;
             }).get();
         } catch (ExecutionException failed) {
@@ -463,7 +538,9 @@ final class GuardianLog {
                 log.book().lookAgainUnlessKnown();
             }
             log.book().lookIfNeeded(); // If nobody can tell how the rules stand, nothing is done at all.
+            sawRules(context, log.book().state());
             work.on(log);
+            sawRules(context, log.book().state()); // The work may have changed them.
             trouble = "";
             if (log.book().rules() != null && rulesWereLost(context)) {
                 saved(context).edit().putBoolean(RULES_LOST, false).apply(); // The owner settled it.

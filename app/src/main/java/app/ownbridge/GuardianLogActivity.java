@@ -116,14 +116,17 @@ public final class GuardianLogActivity extends LookedActivity {
             filters[each.ordinal() + 1] = getString(wordFor(each));
         }
         int chosen = only == null ? 0 : only.ordinal() + 1;
-        top.addView(rows.choice(R.string.guardian_log_filter, filters[chosen], filters, chosen, picked -> {
-            only = picked == 0 ? null : LogEntry.Level.values()[picked - 1];
-            render();
-        }));
+        top.addView(rows.withHelp(rows.choice(R.string.guardian_log_filter, filters[chosen], filters, chosen,
+                picked -> {
+                    only = picked == 0 ? null : LogEntry.Level.values()[picked - 1];
+                    render();
+                }), () -> HelpActivity.open(this, HelpActivity.Subject.LEVELS)));
         top.addView(rows.action(R.string.guardian_rules, getString(R.string.guardian_rules_summary),
                 () -> startActivity(new Intent(this, GuardianRulesActivity.class))));
         top.addView(rows.action(R.string.guardian_log_apps, getString(R.string.guardian_log_apps_summary),
                 () -> startActivity(new Intent(this, GuardianAppsActivity.class))));
+        top.addView(rows.action(R.string.log_summary, getString(R.string.log_summary_summary),
+                () -> startActivity(new Intent(this, GuardianSummaryActivity.class))));
         top.addView(rows.action(R.string.guardian_log_refresh, "", this::refresh));
         top.addView(rows.action(R.string.guardian_log_erase,
                 getString(R.string.guardian_log_erase_summary), this::confirmErase));

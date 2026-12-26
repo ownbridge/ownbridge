@@ -162,6 +162,16 @@ l, t, r, d = map(int, b.groups())
 print((l + r) // 2, (t + d) // 2)' "$1")
   adb shell input tap "$ix" "$iy"
 }
+# Taps the first thing that is read out like this, such as a button with only a drawing on it.
+tap_what() {
+  adb shell uiautomator dump /sdcard/ui.xml >/dev/null
+  read -r ix iy < <(adb shell cat /sdcard/ui.xml | python3 -c '
+import re, sys
+b = re.search(r"content-desc=\"" + re.escape(sys.argv[1]) + r"\"[^>]*bounds=\"\[(\d+),(\d+)\]\[(\d+),(\d+)\]\"", sys.stdin.read())
+l, t, r, d = map(int, b.groups())
+print((l + r) // 2, (t + d) // 2)' "$1")
+  adb shell input tap "$ix" "$iy"
+}
 # Scrolls down until this line is on the screen. How far a swipe goes differs from run to run.
 scroll_to() {
   for _ in $(seq 1 15); do
@@ -213,6 +223,7 @@ guardian() {
   adb shell input keyevent KEYCODE_HOME; sleep 5
   tap_id tab_guardian; shot 8-guardian-drawer 2
   tap_id guardian_page; shot 8-guardian-not-set-up 2
+  tap_what "What does this mean?"; shot 8-help-status 2; back
   adb shell cmd notification allow_listener "$listener"; sleep 5
   adb shell cmd notification post -t "A title" tag "Some words" >/dev/null; shot 8-guardian-awake 3
   adb shell input keyevent KEYCODE_HOME; sleep 2; back
@@ -224,10 +235,14 @@ guardian() {
   tap_text "Apps to log"; sleep 3; adb shell uiautomator dump /sdcard/ui.xml >/dev/null
   adb shell cat /sdcard/ui.xml | grep -oE 'text="[^"]+"' | head -12
   back
+  # The numbers and the help hold nobody's words, so these are real pictures.
+  tap_text "Summary"; shot 8-guardian-summary 3; back; sleep 1
   # The page of rules blocks pictures too, for the names of chats. What it says is printed as well.
   tap_text "Rules"; shot 8-guardian-rules-must-be-black 3
   adb shell uiautomator dump /sdcard/ui.xml >/dev/null
   adb shell cat /sdcard/ui.xml | grep -oE 'text="[^"]+"' | head -30
+  back
+  tap_what "What does this mean?"; shot 8-help-levels 2
   adb shell input keyevent KEYCODE_HOME; sleep 2; back
   adb shell cmd notification disallow_listener "$listener"
 }
@@ -246,10 +261,11 @@ lost_key() {
   adb shell cmd notification allow_listener "$listener"
   adb shell input keyevent KEYCODE_HOME; sleep 6
   tap_id app_button; shot 8-lost-key-home 3
-  tap_id guardian_warning; shot 8-lost-key-storage 3
+  tap_id news; shot 8-lost-key-storage 3
   tap_text "Start the working store again"; shot 8-lost-key-question 2
   tap_text "Start again"; shot 8-lost-key-settled 4
   adb shell input keyevent KEYCODE_HOME; sleep 2; back
+  tap_id app_button; shot 8-news-rules-lost 4; back
   adb shell cmd notification disallow_listener "$listener"
 }
 guardian || echo "::warning::Not all pictures of the Guardian could be made."
