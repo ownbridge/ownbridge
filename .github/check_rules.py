@@ -2,13 +2,23 @@
 # SPDX-License-Identifier: Apache-2.0
 """Fails the build when the app breaks one of the written safety rules (see CONTRIBUTING.md).
 
-  check_rules.py source <folder of app/src/main>
-      Reads the code and the layouts:
+  check_rules.py source <folder of app/src/main> [no-layouts] [door=<File.java>]
+      Reads the code and the layouts. "no-layouts" is for a folder that has none, or it fails on finding none:
       - no logging. What an app writes to the log can be read by a computer on the USB cable.
       - no clipboard. Other apps and the keyboard can read it.
       - every PendingIntent is immutable, so the app that receives it cannot change it.
       - every text field asks the keyboard not to learn from what is typed.
       - no containsAlias. Android also says no there when its key store is only in trouble.
+      - no network code and no web page, except in the one file named as the door.
+
+  check_rules.py ways-out <ways-out.txt> <folder of app/src/main>
+      An app without internet can still ask another app to open an address, to search or to share. Compares
+      those places in the code with the list, with how often each is there.
+
+  check_rules.py permissions <permissions.txt> <manifest dump> [never=<permission>]
+      Compares what the finished app asks for, in any of Android's ways of asking, with the list. A
+      permission named as never fails even if it is on the list. Two apps with the same signing key could share
+      their permissions through a sharedUserId, so that fails too.
 
   check_rules.py parts <exported.txt> <manifest dump>
       Compares the app parts that other apps can start with the list in exported.txt. The dump is what
@@ -44,6 +54,13 @@ FORBIDDEN = (
      'asks for a key in a way that also says no when the key store is in trouble (see SureKeys)'),
     (re.compile(r'\bSearchView\b'), 'uses a SearchView, whose text field cannot be checked'),
 )
+NETWORK = re.compile(
+    r'\bjava\.net\.(?!URLEncoder\b|URLDecoder\b)|\bjavax\.net\b|\bandroid\.webkit\b|\bandroid\.net\.http\b'
+    r'|\bandroid\.net\.(?:ssl|Network|LocalSocket|TrafficStats|VpnService)|\bjava\.nio\.channels\.\w*(?:Socket|Datagram)'
+    r'|\bWebView\b|\bDownloadManager\b|\bDOWNLOAD_SERVICE\b|"download"|\bopenConnection\s*\(|\bopenStream\s*\('
+    r'|\bOkHttp\w*|\bCronet\w*')
+WAY_OUT = re.compile(r'\b(ACTION_(?:VIEW|WEB_SEARCH|SEARCH|SEND|SENDTO|SEND_MULTIPLE|PROCESS_TEXT|ASSIST|DIAL|CALL|INSERT))\b'
+                     r'|"android\.intent\.action\.(\w+)"|\b(parseUri)\s*\(|\b(sendBroadcast\w*)\s*\(')
 
 
 def without_comments(code):
@@ -63,7 +80,7 @@ def statement_at(code, start):
     return code[start:] if end < 0 else code[start:end]
 
 
-def java_faults(name, text):
+def java_faults(name, text, is_door=False):
     code = without_comments(text)
     faults = []
 
@@ -73,6 +90,9 @@ def java_faults(name, text):
     for pattern, what in FORBIDDEN:
         for match in pattern.finditer(code):
             fault(match.start(), what)
+    if not is_door:
+        for match in NETWORK.finditer(code):
+            fault(match.start(), 'network code outside the door')
     for match in re.finditer(r'\bPendingIntent\s*\.\s*get\w+\s*\(', code):
         if 'FLAG_IMMUTABLE' not in statement_at(code, match.start()):
             fault(match.start(), 'a PendingIntent without FLAG_IMMUTABLE')
@@ -96,18 +116,66 @@ def layout_faults(name, text):
             if NO_LEARNING_LAYOUT not in m.group(0) or m.group(1) == 'SearchView']
 
 
-def source_faults(root):
+def source_faults(root, with_layouts=True, door=None):
     root = pathlib.Path(root)
     code = sorted(root.glob('java/**/*.java'))
     layouts = sorted(root.glob('res/layout*/*.xml'))
-    if not code or not layouts:
-        return [f'{root}: no code or no layouts found, so nothing was checked']
+    if not code or bool(layouts) != with_layouts:
+        return [f'{root}: no code, or not the layouts that were expected, so nothing was checked']
+    if door and [file.name for file in code].count(door) != 1:
+        return [f'{root}: there must be exactly one {door}']
     faults = []
     for file in code:
-        faults += java_faults(file.name, file.read_text(encoding='utf-8'))
+        faults += java_faults(file.name, file.read_text(encoding='utf-8'), file.name == door)
     for file in layouts:
         faults += layout_faults(file.name, file.read_text(encoding='utf-8'))
     return faults
+
+
+def ways_out(root):
+    """Each way out of the app, as 'File.java way count'."""
+    found = {}
+    for file in sorted(pathlib.Path(root).glob('java/**/*.java')):
+        for match in WAY_OUT.finditer(without_comments(file.read_text(encoding='utf-8'))):
+            place = f'{file.name} {next(filter(None, match.groups()))}'
+            found[place] = found.get(place, 0) + 1
+    return {f'{place} {count}' for place, count in found.items()}
+
+
+def way_out_faults(listed, root):
+    if not list(pathlib.Path(root).glob('java/**/*.java')):
+        return [f'{root}: no code found, so nothing was checked']
+    allowed, found = lines_of(listed), ways_out(root)
+    return ([f'a way out of the app that is not in the list: {way}' for way in sorted(found - allowed)]
+            + [f'in the list of ways out but not in the code: {way}' for way in sorted(allowed - found)])
+
+
+def permission_faults(listed, dump, never=None):
+    asked, element, faults = set(), None, []
+    seen_manifest = False
+    for line in dump.splitlines():
+        start = re.match(r'\s*E: (\S+)', line)
+        if start:
+            element = start.group(1)
+            seen_manifest |= element == 'manifest'
+            continue
+        attribute = re.match(r'\s*A: (?:\S*:)?(name|sharedUserId)\(0x[0-9a-f]+\)=(.*)', line)
+        if not attribute:
+            continue
+        if attribute.group(1) == 'sharedUserId':
+            faults.append('the app has a sharedUserId, so it could share permissions with another app')
+        elif element and element.startswith('uses-permission'):
+            quoted = re.match(r'"([^"]*)"', attribute.group(2).strip())
+            if not quoted:
+                raise ValueError(f'a permission that is not written out: {attribute.group(2)}')
+            asked.add(quoted.group(1))
+    if not seen_manifest:
+        raise ValueError('no manifest found in the dump, so nothing was checked')
+    allowed = lines_of(listed)
+    if never and never in asked | allowed:
+        faults.append(f'this app may never have {never}')
+    return (faults + [f'a permission that is not in the list: {each}' for each in sorted(asked - allowed)]
+            + [f'in the list of permissions but not asked for: {each}' for each in sorted(allowed - asked)])
 
 
 def all_parts(dump):
@@ -184,12 +252,19 @@ def part_faults(listed, dump):
 
 
 def main(arguments):
-    if len(arguments) == 2 and arguments[0] == 'source':
-        faults = source_faults(arguments[1])
-    elif len(arguments) == 3 and arguments[0] == 'parts':
-        faults = part_faults(*(pathlib.Path(file).read_text(encoding='utf-8') for file in arguments[1:]))
-    elif len(arguments) == 3 and arguments[0] == 'access':
-        faults = access_faults(*(pathlib.Path(file).read_text(encoding='utf-8') for file in arguments[1:]))
+    kind, rest = arguments[0] if arguments else '', arguments[1:]
+    options = dict(each.split('=', 1) for each in rest if re.match(r'(?:door|never)=', each))
+    plain = [each for each in rest if each.split('=', 1)[0] not in options and each != 'no-layouts']
+    checks = {'parts': part_faults, 'access': access_faults}
+    if kind == 'source' and len(plain) == 1:
+        faults = source_faults(plain[0], 'no-layouts' not in rest, options.get('door'))
+    elif kind == 'ways-out' and len(plain) == 2:
+        faults = way_out_faults(pathlib.Path(plain[0]).read_text(encoding='utf-8'), plain[1])
+    elif kind in checks and len(plain) == 2:
+        faults = checks[kind](*(pathlib.Path(file).read_text(encoding='utf-8') for file in plain))
+    elif kind == 'permissions' and len(plain) == 2:
+        faults = permission_faults(*(pathlib.Path(file).read_text(encoding='utf-8') for file in plain),
+                                   options.get('never'))
     else:
         sys.exit(__doc__)
     for fault in faults:

@@ -1,0 +1,15 @@
+# The places in the core that ask another app to open an address, to search, to share or to dial: file, way, and
+# how often. The core has no internet, but words handed to another app could still get online that way.
+# The build fails on a new one (.github/check_rules.py). Say why in the pull request. Nothing here may carry words
+# from a notification.
+#
+# An app's page in the store, in the store's app or else in the browser.
+AppMenu.java ACTION_VIEW 2
+# What the owner typed in the search box, searched on the web when the owner taps that.
+AppPanel.java ACTION_WEB_SEARCH 1
+# The log in numbers, when the owner shares it.
+GuardianSummaryActivity.java ACTION_SEND 1
+# The feedback form, with the version of the app and of Android in it.
+SettingsActivity.java ACTION_VIEW 1
+# Only to find out which app is the phone app, for the bottom bar.
+StarterBar.java ACTION_DIAL 1

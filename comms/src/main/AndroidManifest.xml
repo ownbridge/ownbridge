@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- The one permission of Comms, and the reason it is an app of its own: the core never has it.
+         The build fails if a permission appears that is not listed in comms/permissions.txt. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+
+    <!-- To check the signature of the one app it answers. -->
+    <queries>
+        <package android:name="app.ownbridge" />
+    </queries>
+
+    <!-- It has no icon in the list of apps. The core opens its one page. -->
+    <application
+        android:allowBackup="false"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:networkSecurityConfig="@xml/network"
+        android:theme="@style/PageTheme"
+        android:usesCleartextTraffic="false">
+
+        <!-- Open to every app, and it answers only the core. See LinkService. -->
+        <service
+            android:name=".LinkService"
+            android:exported="true" />
+
+        <activity
+            android:name=".KeyActivity"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
+    </application>
+</manifest>

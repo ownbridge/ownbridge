@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The same tones as the core. See its colors.xml. -->
+    <color name="text">#FF151A21</color>
+    <color name="art_dark">#FF151A21</color>
+    <color name="art_light">#FFEAE5DC</color>
+    <color name="art_ground">#FFEAE5DC</color>
+</resources>

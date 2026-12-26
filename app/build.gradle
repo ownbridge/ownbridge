@@ -52,6 +52,8 @@ android {
             minifyEnabled false
         }
     }
+    // The form of what goes between the two apps. Both have the same copy.
+    sourceSets { main { java.srcDirs += rootProject.file('link/java') } }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">OwnBridge Comms</string>
+    <string name="key_title">AI key</string>
+    <string name="key_intro">Your own key for Claude, from Anthropic\'s console. Set a low spending limit there first. The key stays on this phone, locked by the phone itself. Comms sends it to Anthropic with each question, and to nobody else. OwnBridge itself never sees it.</string>
+    <string name="key_looking">Looking…</string>
+    <string name="key_none">There is no key yet.</string>
+    <string name="key_kept">A key is kept. It is never shown again.</string>
+    <string name="key_unreadable">The key can no longer be read. Put it in again.</string>
+    <string name="key_wrong_shape">That does not look like a key from Anthropic. It starts with sk-ant- and has no spaces. Nothing was changed.</string>
+    <string name="key_failed">That did not work. Restart the phone and try again.</string>
+    <string name="key_hint">Paste a key here</string>
+    <string name="key_save">Save</string>
+    <string name="key_remove">Remove the key</string>
+    <string name="key_close">Close</string>
+</resources>

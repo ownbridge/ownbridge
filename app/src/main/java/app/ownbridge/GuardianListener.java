@@ -24,6 +24,7 @@ public final class GuardianListener extends NotificationListenerService {
             if (!destroyed) {
                 Guardian.connected(this);
                 GuardianLog.woke(this);
+                SleepTest.follow(this);
             }
         });
     }
@@ -46,6 +47,7 @@ public final class GuardianListener extends NotificationListenerService {
             if (isForTheOwner(posted)) {
                 Guardian.saw();
                 GuardianLog.posted(this, posted);
+                SleepTest.somethingCameIn(this);
             }
         });
     }
