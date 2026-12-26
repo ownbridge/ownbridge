@@ -67,6 +67,39 @@ final class SettingsRows {
         return header;
     }
 
+    /** A heading with a "?" at its end, for what its words mean. */
+    View header(int text, Runnable help) {
+        LinearLayout line = new LinearLayout(context);
+        line.setGravity(Gravity.CENTER_VERTICAL);
+        line.addView(header(text), new LinearLayout.LayoutParams(0,
+                LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        line.addView(helpButton(help), new LinearLayout.LayoutParams(px(48), px(48)));
+        line.setTag(NOT_A_ROW);
+        return line;
+    }
+
+    /** Puts a "?" at the end of a row that was made here. The rest of the row works as before. */
+    View withHelp(View row, Runnable help) {
+        ((LinearLayout) row).addView(helpButton(help), new LinearLayout.LayoutParams(px(48), px(48)));
+        return row;
+    }
+
+    private View helpButton(Runnable help) {
+        ImageButton button = new ImageButton(context);
+        button.setImageResource(R.drawable.ic_help);
+        button.setContentDescription(context.getString(R.string.help));
+        button.setBackgroundResource(ripple(android.R.attr.selectableItemBackgroundBorderless));
+        button.setOnClickListener(view -> help.run());
+        return button;
+    }
+
+    /** A name and what it means. It does nothing, so a press does not show either. */
+    View words(int name, int meaning) {
+        LinearLayout row = row(context.getString(name), context.getString(meaning));
+        row.setForeground(null);
+        return row;
+    }
+
     /** A paragraph of plain words between rows. */
     View note(String words) {
         TextView note = text(words, 13, android.R.attr.textColorSecondary);

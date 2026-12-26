@@ -142,7 +142,7 @@ public final class StorageActivity extends LookedActivity {
         content.addView(rows.title(R.string.storage, this::finish));
         content.addView(rows.note(getString(R.string.storage_intro)));
 
-        content.addView(rows.header(R.string.section_storage_working));
+        content.addView(rows.header(R.string.section_storage_working, this::openHelp));
         content.addView(rows.action(R.string.working_store, workingWords(shown), this::checkWorking));
         if (shown.trouble != StoreTrouble.NONE) {
             content.addView(rows.action(R.string.store_again, getString(R.string.store_again_summary),
@@ -154,7 +154,7 @@ public final class StorageActivity extends LookedActivity {
                             ? this::tryOldCopy : () -> confirmAccept(shown.guarded)));
         }
 
-        content.addView(rows.header(R.string.section_storage_private));
+        content.addView(rows.header(R.string.section_storage_private, this::openHelp));
         switch (shown.privateState) {
             case NEEDS_SCREEN_LOCK:
                 content.addView(rows.action(R.string.private_store,
@@ -441,6 +441,10 @@ public final class StorageActivity extends LookedActivity {
     /** For the tests on the virtual phone: does this once all that was asked before is done. */
     static void afterwards(Runnable work) {
         BACKGROUND.execute(work);
+    }
+
+    private void openHelp() {
+        HelpActivity.open(this, HelpActivity.Subject.STORES);
     }
 
     private void open(Intent intent) {

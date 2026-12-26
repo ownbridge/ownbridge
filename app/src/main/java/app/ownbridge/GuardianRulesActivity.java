@@ -121,7 +121,8 @@ public final class GuardianRulesActivity extends LookedActivity {
     }
 
     private void showChats(GuardianLog.Look look, Map<String, String> names) {
-        content.addView(rows.header(R.string.section_rules_chats));
+        content.addView(rows.header(R.string.section_rules_chats,
+                () -> HelpActivity.open(this, HelpActivity.Subject.LEVELS)));
         List<Chat> chats = chatsOf(look);
         content.addView(rows.note(getString(chats.isEmpty()
                 ? R.string.rules_chats_none : R.string.rules_chats_note)));

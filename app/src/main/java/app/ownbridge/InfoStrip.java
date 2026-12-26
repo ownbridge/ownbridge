@@ -19,9 +19,9 @@ import java.util.Locale;
  * OwnBridge's own space above the pinned and most used apps. It says the time, the date and the next
  * alarm. Below that, each of OwnBridge's services has a place for its status. Only the Guardian is
  * built, and a tap on its place opens its page. The Assistant and the Librarian are grey and say that they
- * come later. The last place is a ring without words, kept free. If the Guardian is asleep, a line below says so too, because
- * then messages may be missed. It also says so if the Guardian's storage does not open. Other apps' widgets
- * do not go here. It needs no permission: Android tells any app when the next alarm clock goes off.
+ * come later. The last place is a ring without words, kept free. Below them is a box for what OwnBridge has to
+ * tell, such as that the Guardian is asleep (see {@link News}). It stays blank when there is nothing. Other
+ * apps' widgets do not go here. It needs no permission: Android tells any app when the next alarm clock goes off.
  */
 final class InfoStrip {
     private static final long LOOK_AGAIN_MS = 1000;
@@ -30,11 +30,11 @@ final class InfoStrip {
     private final View strip;
     private final TextView alarm;
     private final LinearLayout services;
-    private final TextView warning;
+    private final TextView newsBox;
     private final Runnable lookAgain = this::lookAgainIfSeen;
     /** What the Guardian's place says now, or null before the first time. */
     private GuardianState.Status shown;
-    private boolean shownStoreTrouble;
+    private News news = News.NONE;
 
     InfoStrip(Activity home) {
         this.home = home;
@@ -52,9 +52,13 @@ final class InfoStrip {
         addPlace(R.string.assistant, R.string.comes_later);
         addPlace(R.string.librarian, R.string.comes_later);
         addPlace(0, 0).setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
-        warning = home.findViewById(R.id.guardian_warning);
-        warning.setOnClickListener(view -> home.startActivity(new Intent(home,
-                shown == GuardianState.Status.ASLEEP ? GuardianActivity.class : StorageActivity.class)));
+        newsBox = home.findViewById(R.id.news);
+        newsBox.setOnClickListener(view -> {
+            if (strip.isShown() && news != News.NONE) {
+                home.startActivity(new Intent(home, pageFor(news)));
+            }
+        });
+        showNews();
         // In the order of the phone's own region, and short, to stay on one line beside the time.
         String date = ShortDate.shorten(
                 DateFormat.getBestDateTimePattern(Locale.getDefault(), ShortDate.PARTS));
@@ -73,8 +77,9 @@ final class InfoStrip {
         return place;
     }
 
-    /** The Guardian's place takes touches for its tap, so it hands the panel its swipes. */
+    /** The Guardian's place and the box take touches for their tap, so they hand the panel its swipes. */
     void passSwipesTo(SwipeListener.Gestures panel) {
+        newsBox.setOnTouchListener(new SwipeListener(home, false, panel));
         services.getChildAt(0).setOnTouchListener(new SwipeListener(home, false, panel));
     }
 
@@ -82,12 +87,12 @@ final class InfoStrip {
     void show(boolean on) {
         strip.setVisibility(on ? View.VISIBLE : View.GONE);
         services.setVisibility(on ? View.VISIBLE : View.GONE);
+        newsBox.setVisibility(on ? View.VISIBLE : View.GONE);
         if (on) {
             alarm.setText(alarmWords());
             followGuardian();
         } else {
             strip.removeCallbacks(lookAgain);
-            warning.setVisibility(View.GONE);
         }
     }
 
@@ -95,25 +100,59 @@ final class InfoStrip {
     private void followGuardian() {
         StoreWatch.follow(home);
         GuardianState.Status now = Guardian.status(home);
-        boolean storeTrouble = StoreWatch.last() != StoreTrouble.NONE;
-        if (now != shown || storeTrouble != shownStoreTrouble) {
+        News newest = News.of(now, StoreWatch.last(), GuardianLog.followRules(home));
+        if (now != shown || newest != news) {
             shown = now;
-            shownStoreTrouble = storeTrouble;
-            boolean needsOwner = now == GuardianState.Status.AWAKE && storeTrouble;
+            news = newest;
+            boolean needsOwner = now == GuardianState.Status.AWAKE && news.needsOwner();
             View place = services.getChildAt(0);
             ((TextView) place.findViewById(R.id.service_status)).setText(
                     needsOwner ? R.string.needs_you : GuardianActivity.words(now));
             ((TextView) place.findViewById(R.id.service_name)).setCompoundDrawablesRelativeWithIntrinsicBounds(
                     needsOwner ? R.drawable.light_attention : light(now), 0, 0, 0);
-            // One at a time. Asleep comes first, because then messages are missed altogether.
-            warning.setText(now == GuardianState.Status.ASLEEP
-                    ? R.string.guardian_asleep_warning : R.string.store_trouble_warning);
+            showNews();
         }
-        warning.setVisibility(now == GuardianState.Status.ASLEEP || storeTrouble
-                ? View.VISIBLE : View.GONE);
         strip.removeCallbacks(lookAgain);
         // It stops by itself once the panel is shut or home is left. Showing the strip starts it again.
         strip.postDelayed(lookAgain, LOOK_AGAIN_MS);
+    }
+
+    /** Blank, it is one line high, cannot be tapped and is not read out. */
+    private void showNews() {
+        boolean blank = news == News.NONE;
+        newsBox.setText(blank ? "" : home.getString(wordsFor(news)));
+        newsBox.setCompoundDrawablesRelativeWithIntrinsicBounds(blank ? 0 : R.drawable.light_attention, 0, 0, 0);
+        newsBox.setMinimumHeight(Math.round((blank ? 32 : 48) * home.getResources().getDisplayMetrics().density));
+        newsBox.setClickable(!blank);
+        newsBox.setImportantForAccessibility(blank ? View.IMPORTANT_FOR_ACCESSIBILITY_NO
+                : View.IMPORTANT_FOR_ACCESSIBILITY_YES);
+    }
+
+    private static int wordsFor(News news) {
+        switch (news) {
+            case ASLEEP:
+                return R.string.guardian_asleep_warning;
+            case STORE_TROUBLE:
+                return R.string.store_trouble_warning;
+            case RULES_LOST:
+                return R.string.news_rules_lost;
+            case RULES_NOT_TRUSTED:
+            default:
+                return R.string.news_rules_old;
+        }
+    }
+
+    private static Class<? extends Activity> pageFor(News news) {
+        switch (news) {
+            case ASLEEP:
+                return GuardianActivity.class;
+            case RULES_LOST:
+                return GuardianLogActivity.class;
+            case STORE_TROUBLE:
+            case RULES_NOT_TRUSTED:
+            default:
+                return StorageActivity.class;
+        }
     }
 
     private void lookAgainIfSeen() {

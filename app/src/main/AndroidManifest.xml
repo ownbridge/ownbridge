@@ -80,6 +80,16 @@
             android:theme="@style/SettingsTheme" />
 
         <activity
+            android:name=".GuardianSummaryActivity"
+            android:exported="false"
+            android:theme="@style/SettingsTheme" />
+
+        <activity
+            android:name=".HelpActivity"
+            android:exported="false"
+            android:theme="@style/SettingsTheme" />
+
+        <activity
             android:name=".GuardianAppsActivity"
             android:exported="false"
             android:theme="@style/SettingsTheme" />

@@ -95,7 +95,8 @@ public final class GuardianActivity extends LookedActivity {
                 () -> startActivity(new Intent(this, GuardianLogActivity.class))));
         content.addView(rows.action(R.string.guardian_rules, getString(R.string.guardian_rules_summary),
                 () -> startActivity(new Intent(this, GuardianRulesActivity.class))));
-        content.addView(rows.header(R.string.section_guardian_status));
+        content.addView(rows.header(R.string.section_guardian_status,
+                () -> HelpActivity.open(this, HelpActivity.Subject.STATUS)));
         boolean hasAccess = status != GuardianState.Status.NOT_SET_UP
                 && status != GuardianState.Status.SWITCHED_OFF;
         content.addView(rows.action(words(status), explanation(status), () -> {

@@ -16,6 +16,11 @@
     <item name="guardian_apps_content" type="id" />
     <!-- The list of rows in the page of the Guardian's rules. -->
     <item name="guardian_rules_content" type="id" />
+    <!-- The rows of the page with the log in numbers, and its text. -->
+    <item name="guardian_summary_content" type="id" />
+    <item name="guardian_summary_text" type="id" />
+    <!-- The rows of a page that says what words mean. -->
+    <item name="help_content" type="id" />
     <!-- The row that loads the file the owner has just looked at. -->
     <item name="layout_load_yes" type="id" />
     <!-- The cross at the top of a page. -->

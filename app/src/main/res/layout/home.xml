@@ -140,23 +140,23 @@
                 android:baselineAligned="false"
                 android:orientation="horizontal" />
 
-            <!-- Only there while the Guardian is asleep or its storage does not open. Tapping it opens the page for that. -->
+            <!-- What OwnBridge has to tell, in its own words (see News). Blank and one line high when there is
+                 nothing. A tap opens the page that it is about. -->
             <TextView
-                android:id="@+id/guardian_warning"
+                android:id="@+id/news"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginBottom="12dp"
                 android:background="@drawable/search_box"
-                android:drawableStart="@drawable/light_attention"
                 android:drawablePadding="10dp"
+                android:ellipsize="end"
                 android:gravity="center_vertical"
-                android:minHeight="48dp"
+                android:maxLines="4"
+                android:minHeight="32dp"
                 android:paddingHorizontal="16dp"
                 android:paddingVertical="6dp"
-                android:text="@string/guardian_asleep_warning"
                 android:textColor="@color/text"
-                android:textSize="14sp"
-                android:visibility="gone" />
+                android:textSize="14sp" />
 
             <EditText
                 android:id="@+id/search"

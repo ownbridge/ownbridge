@@ -1,0 +1,87 @@
+// Copyright 2026 Benjamin Sanchez and the OwnBridge contributors.
+// SPDX-License-Identifier: Apache-2.0
+package app.ownbridge;
+
+import android.app.Activity;
+import android.content.Intent;
+import android.graphics.Insets;
+import android.os.Bundle;
+import android.view.WindowInsets;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+
+/**
+ * Says what our words mean, behind the "?" beside them. Each subject has one page, and every "?" about it
+ * opens that page, so the words cannot drift apart. The texts must say what OwnBridge does today.
+ */
+public final class HelpActivity extends LookedActivity {
+    private static final String SUBJECT = "subject";
+
+    /** Titles and texts, two by two, under the name of the page and its first words. */
+    enum Subject {
+        LEVELS(R.string.help_levels, R.string.help_levels_intro,
+                R.string.level_ring, R.string.help_ring,
+                R.string.level_buzz, R.string.help_buzz,
+                R.string.level_show, R.string.help_show,
+                R.string.level_digest, R.string.help_digest,
+                R.string.level_left_alone, R.string.help_left_alone,
+                R.string.help_would_be_hidden_title, R.string.help_would_be_hidden),
+        STATUS(R.string.help_status, R.string.help_status_intro,
+                R.string.awake, R.string.help_awake,
+                R.string.waking, R.string.help_waking,
+                R.string.asleep, R.string.help_asleep,
+                R.string.needs_you, R.string.help_needs_you,
+                R.string.switched_off, R.string.help_switched_off,
+                R.string.not_set_up, R.string.help_not_set_up),
+        STORES(R.string.help_stores, R.string.help_stores_intro,
+                R.string.working_store, R.string.help_working_store,
+                R.string.guarded, R.string.help_safety_settings,
+                R.string.private_store, R.string.help_private_store,
+                R.string.help_key_title, R.string.help_key);
+
+        final int name;
+        final int intro;
+        final int[] pairs;
+
+        Subject(int name, int intro, int... pairs) {
+            this.name = name;
+            this.intro = intro;
+            this.pairs = pairs;
+        }
+    }
+
+    static void open(Activity from, Subject subject) {
+        from.startActivity(new Intent(from, HelpActivity.class).putExtra(SUBJECT, subject.ordinal()));
+    }
+
+    @Override
+    protected void onCreate(Bundle state) {
+        super.onCreate(state);
+        SettingsRows rows;
+        LinearLayout content;
+        rows = new SettingsRows(this);
+        ScrollView scroll = new ScrollView(this);
+        scroll.setClipToPadding(false);
+        scroll.setFillViewport(true);
+        content = new LinearLayout(this);
+        content.setId(R.id.help_content);
+        content.setOrientation(LinearLayout.VERTICAL);
+        scroll.addView(content);
+        setContentView(scroll);
+        scroll.setOnApplyWindowInsetsListener((view, insets) -> {
+            Insets bars = insets.getInsets(WindowInsets.Type.systemBars()
+                    | WindowInsets.Type.displayCutout());
+            view.setPadding(bars.left, bars.top, bars.right, bars.bottom);
+            return WindowInsets.CONSUMED;
+        });
+        Subject[] all = Subject.values();
+        int asked = getIntent().getIntExtra(SUBJECT, 0);
+        Subject subject = all[asked >= 0 && asked < all.length ? asked : 0];
+        content.addView(rows.title(subject.name, this::finish));
+        content.addView(rows.note(getString(subject.intro)));
+        for (int i = 0; i < subject.pairs.length; i += 2) {
+            content.addView(rows.words(subject.pairs[i], subject.pairs[i + 1]));
+        }
+        rows.groupIntoCards(content);
+    }
+}

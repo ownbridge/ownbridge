@@ -413,4 +413,48 @@
     <string name="withheld_choices">no words kept until the rules are settled</string>
     <string name="withheld_not_understood">could not be understood, no words kept</string>
     <string name="guardian_no_page">This phone does not open that page from here. Look in the phone\'s settings for notification access.</string>
+    <!-- News above the pinned apps, besides the two warnings about sleep and storage. Our own words only. -->
+    <string name="news_rules_lost">The Guardian\'s rules are lost, so it keeps no words of any app. Your messages come in as always. Tap to start the rules again.</string>
+    <string name="news_rules_old">The Guardian\'s rules may be an old copy, so they are not in use. Your messages come in as always. Tap to decide.</string>
+    <!-- The log in numbers. -->
+    <string name="log_summary">Summary</string>
+    <string name="log_summary_summary">The log in numbers, without any words or names of people. You can share it.</string>
+    <string name="log_summary_intro">Only numbers, counted from the log. No words from messages, and no names of people or chats. It does name the apps you get messages from, so look it over before you share it.\n\nIt cannot show that one message got the wrong level. Look in the log for that.</string>
+    <string name="log_summary_share">Share this text</string>
+    <string name="log_summary_share_summary">You choose where it goes. After that, OwnBridge cannot take it back.</string>
+    <string name="log_summary_text">The text</string>
+    <string name="log_summary_top">OwnBridge, the Guardian\'s log in numbers\n%1$s to %2$s</string>
+    <string name="log_summary_all">All apps together</string>
+    <string name="log_summary_lines">Lines: %1$d</string>
+    <string name="log_summary_count">%1$s %2$d</string>
+    <string name="log_summary_would">Would be hidden: %1$d</string>
+    <string name="log_summary_hidden">Hidden: %1$d</string>
+    <string name="log_summary_codes">Looked like a login code: %1$d</string>
+    <string name="log_summary_over">Not in the log: %1$d</string>
+    <!-- Help, behind the "?". It must say what OwnBridge does today. -->
+    <string name="help">What does this mean?</string>
+    <string name="help_levels">What the levels mean</string>
+    <string name="help_levels_intro">The Guardian gives each message a level: how much it should get your attention.\n\nFor now a level is only a word in the log. Whatever it says, your messages ring, buzz and show exactly as their apps do it. What stands below is what each level is meant for.</string>
+    <string name="help_ring">Rings until you react. For calls and alarms.</string>
+    <string name="help_buzz">One short sound or vibration, for a chat you must not miss. The Guardian does not choose this by itself, only you can. It does not make a muted chat buzz.</string>
+    <string name="help_show">Quiet, but waiting for you when you look. For messages from one person.</string>
+    <string name="help_digest">Quiet, and kept together for later. For group chats, adverts and social notices. This is the only level that may be hidden once OwnBridge can do that.</string>
+    <string name="help_left_alone">The Guardian does not judge it. For what you wrote yourself, and for everything it does not know, such as email.</string>
+    <string name="help_would_be_hidden_title">Would be hidden</string>
+    <string name="help_would_be_hidden">Your rules would have it hidden, because it is for the digest and you allowed that for its app. It was not: nothing is hidden yet.</string>
+    <string name="help_status">What the status means</string>
+    <string name="help_status_intro">The word and the light at the Guardian\'s place above your pinned apps. Green is good, orange needs you, and an empty ring means that it is not running. Whatever it says, your messages come in as always.</string>
+    <string name="help_awake">It sees new notifications and keeps its log.</string>
+    <string name="help_waking">Android is connecting it. This takes a few seconds.</string>
+    <string name="help_asleep">It has access, but it does not see new messages. Tap the word on the Guardian\'s page to try again.</string>
+    <string name="help_needs_you">It is awake, but something about its storage or its rules is for you to settle. The box above your pinned apps says what, and opens the right page.</string>
+    <string name="help_switched_off">You took its access away, or Android did. It sees nothing.</string>
+    <string name="help_not_set_up">It never had access, so it sees nothing.</string>
+    <string name="help_stores">What the two stores are for</string>
+    <string name="help_stores_intro">OwnBridge keeps private things in two locked stores on this phone. Someone who copies the files cannot read them.</string>
+    <string name="help_working_store">For what must go on while your phone is locked. It opens by itself. The Guardian\'s log and rules are in it. Someone who holds your unlocked phone can see that log.</string>
+    <string name="help_safety_settings">The Guardian\'s rules, kept in the working store. If somebody puts back an old copy, OwnBridge notices and asks you first.</string>
+    <string name="help_private_store">For what only you may read. It asks for your fingerprint, face or screen lock each time, and closes after a minute. There is nothing in it yet. If you take the screen lock off your phone, it can never be opened again.</string>
+    <string name="help_key_title">Its key</string>
+    <string name="help_key">The key of each store is kept by the phone itself and cannot be copied out. StrongBox is a separate chip for that, and secure hardware is a protected part of the main one.</string>
 </resources>

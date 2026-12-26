@@ -130,7 +130,7 @@ public class GuardianTest {
                 activity.findViewById(R.id.app_button).performClick();
             });
             Waits.until(home, "no warning", activity ->
-                    activity.findViewById(R.id.guardian_warning).isShown());
+                    news(activity).equals(activity.getString(R.string.guardian_asleep_warning)));
             assertEquals("Asleep", place(home));
 
             int before = Guardian.seen();
@@ -141,8 +141,36 @@ public class GuardianTest {
             home.onActivity(Guardian::startOver);
             Waits.until(home, "the warning stays", activity ->
                     Guardian.status(activity) == GuardianState.Status.AWAKE
-                            && !activity.findViewById(R.id.guardian_warning).isShown());
+                            && news(activity).isEmpty());
             assertEquals("Awake", place(home));
+        }
+    }
+
+    private static String news(HomeActivity activity) {
+        TextView box = activity.findViewById(R.id.news);
+        return box.isShown() ? box.getText().toString() : "not shown";
+    }
+
+    /** The box keeps its place when there is nothing to tell, so nothing jumps, and a tap does nothing. */
+    @Test
+    public void withoutNewsTheBoxIsThereAndBlank() {
+        try (ActivityScenario<HomeActivity> home = ActivityScenario.launch(HomeActivity.class)) {
+            home.onActivity(activity -> activity.findViewById(R.id.app_button).performClick());
+            Waits.until(home, "the box is not there", activity ->
+                    activity.findViewById(R.id.news).getHeight() > 0 && news(activity).isEmpty());
+            home.onActivity(activity -> {
+                assertFalse(activity.findViewById(R.id.news).isClickable());
+                activity.findViewById(R.id.app_button).performClick();
+                assertFalse("it is not above all apps", activity.findViewById(R.id.news).isShown());
+            });
+        }
+    }
+
+    @Test
+    public void theQuestionMarkBesideTheStatusOpensItsHelp() {
+        try (ActivityScenario<GuardianActivity> page = ActivityScenario.launch(GuardianActivity.class)) {
+            page.onActivity(activity -> assertEquals(1, HelpTest.questionMarks(
+                    activity.findViewById(R.id.guardian_content))));
         }
     }
 

@@ -7,6 +7,15 @@ The layout follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
 
 ## [Unreleased]
 
+### Added
+
+- A box for news above the pinned apps, in the place of the old warning line. It is blank when there is nothing to tell. It shows one thing at a time, the worst first, always in OwnBridge's own words, and a tap opens the page that it is about.
+- That box also tells you when the Guardian's rules are lost or may be an old copy. Before, only the log and the Storage page said so.
+- The Guardian's log in numbers, on a page called Summary: lines per app and level, what your rules would hide, and what looked like a login code. No words, and no names of people or chats. You can read it first and then share it. It does name your apps.
+- A small "?" that opens help: for the levels, for the Guardian's status, and for the two locked stores.
+
+## [0.3.105] - 2026-12-26
+
 ### Changed
 
 - **A pin that you cannot see is not kept.** If you choose fewer rows for pinned, or fewer apps in a row, the pins that no longer fit are taken away when you go back to the home screen. With no rows, all of them. Settings tells you beforehand how many, and trying a number there costs nothing. **When you update OwnBridge,** pins that are out of sight already go too. An app that is not on the phone right now, for example during an update, keeps its pin as long as there is a place left for it.
