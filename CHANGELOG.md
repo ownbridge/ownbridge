@@ -14,6 +14,11 @@ The layout follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
 ### Changed
 
 - When there is no news, the box above the pinned apps says "All quiet", but only if the Guardian is awake and its storage, its rules and its log are all well. Otherwise it says "No news", also when there is no log yet. It no longer looks like a second search bar.
+
+## [0.3.114] - 2026-12-26
+
+### Changed
+
 - The code behind the Guardian's log is split into smaller parts, so that it is easier to read and check. Nothing in it should work differently.
 
 ## [0.3.109] - 2026-12-26
