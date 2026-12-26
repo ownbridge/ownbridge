@@ -264,9 +264,12 @@ public final class StorageActivity extends LookedActivity {
             try {
                 GuardedRecords guarded = working.guarded();
                 boolean done = use ? guarded.accept(shown) : guarded.startAgain(shown);
-                showOutcome(done ? null : getString(R.string.guarded_changed));
+                showOutcome(!done ? getString(R.string.guarded_changed)
+                        : use ? null : getString(R.string.guarded_restarted));
             } catch (StoreException failed) {
                 showOutcome(getString(R.string.storage_check_failed, failed.getMessage()));
+            } finally {
+                GuardianLog.rulesWereSettled(); // Its rules are among these settings.
             }
         });
     }

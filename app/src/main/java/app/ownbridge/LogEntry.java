@@ -27,6 +27,15 @@ final class LogEntry {
     /** Why the words are not kept. It is saved as its place in this list, so only add at the end. */
     enum Withheld { NOTHING, CALL, ALARM, CODE, SECRET, CHOICES_UNREADABLE, NOT_UNDERSTOOD }
 
+    /** Whether it was hidden. It is saved as its place in this list, so only add at the end. */
+    enum Hiding {
+        NO,
+        /** The owner's rules would have it hidden. Nothing was done, as OwnBridge hides nothing yet. */
+        WOULD_BE,
+        /** For when it does. */
+        HIDDEN
+    }
+
     /** The name of the app's package. */
     final String app;
     /** The chat, the sender or the title. Empty if the words are not kept. */
@@ -50,10 +59,23 @@ final class LogEntry {
     final long mark;
     /** A second number, without the time. Only for a message whose time cannot be trusted, else 0. */
     final long markWithoutTime;
+    /** The chat it is in, see {@link Notice#chatId}. 0 if that is not known. */
+    final long chatId;
+    /** The chat has more than one other person in it. */
+    final boolean group;
+    final Hiding hiding;
 
+    /** One that is in no chat that is known, and is not hidden. */
     LogEntry(String app, String who, String sender, String line, String category, Level level,
             Withheld withheld, boolean own, boolean late, long at, long sent,
             long mark, long markWithoutTime) {
+        this(app, who, sender, line, category, level, withheld, own, late, at, sent, mark, markWithoutTime,
+                0, false, Hiding.NO);
+    }
+
+    private LogEntry(String app, String who, String sender, String line, String category, Level level,
+            Withheld withheld, boolean own, boolean late, long at, long sent,
+            long mark, long markWithoutTime, long chatId, boolean group, Hiding hiding) {
         boolean keep = withheld == Withheld.NOTHING;
         this.app = OneLine.fromFile(app, LONGEST_APP);
         this.who = keep ? OneLine.fromFile(who, LONGEST_NAME) : "";
@@ -68,12 +90,25 @@ final class LogEntry {
         this.sent = sent;
         this.mark = mark;
         this.markWithoutTime = markWithoutTime;
+        this.chatId = chatId;
+        this.group = group;
+        this.hiding = hiding;
     }
 
     /** The same entry, logged at another time. */
     LogEntry loggedAt(long time) {
         return new LogEntry(app, who, sender, line, category, level, withheld, own, late, time, sent,
-                mark, markWithoutTime);
+                mark, markWithoutTime, chatId, group, hiding);
+    }
+
+    LogEntry inChat(long id, boolean isGroup) {
+        return new LogEntry(app, who, sender, line, category, level, withheld, own, late, at, sent,
+                mark, markWithoutTime, id, isGroup, hiding);
+    }
+
+    LogEntry with(Hiding other) {
+        return new LogEntry(app, who, sender, line, category, level, withheld, own, late, at, sent,
+                mark, markWithoutTime, chatId, group, other);
     }
 
     boolean hasWords() {
@@ -112,7 +147,7 @@ final class LogEntry {
 
     /** About how many bytes it takes when saved, and never fewer. */
     int size() {
-        return 56 + 3 * (app.length() + who.length() + sender.length() + line.length()
+        return 64 + 3 * (app.length() + who.length() + sender.length() + line.length()
                 + category.length());
     }
 
@@ -130,18 +165,27 @@ final class LogEntry {
         out.writeLong(sent);
         out.writeLong(mark);
         out.writeLong(markWithoutTime);
+        out.writeLong(chatId);
+        out.writeBoolean(group);
+        out.writeByte(hiding.ordinal());
     }
 
-    /** Cuts and cleans what it reads as if it were new, and refuses what makes no sense. */
-    static LogEntry read(DataInputStream in) throws IOException {
-        return new LogEntry(in.readUTF(), in.readUTF(), in.readUTF(), in.readUTF(), in.readUTF(),
+    /**
+     * Cuts and cleans what it reads as if it were new, and refuses what makes no sense.
+     *
+     * @param chats false for a line from up to 0.3.96, which does not say what chat it is in
+     */
+    static LogEntry read(DataInputStream in, boolean chats) throws IOException {
+        LogEntry entry = new LogEntry(in.readUTF(), in.readUTF(), in.readUTF(), in.readUTF(), in.readUTF(),
                 oneOf(Level.values(), in.readUnsignedByte()),
                 oneOf(Withheld.values(), in.readUnsignedByte()),
                 in.readBoolean(), in.readBoolean(), in.readLong(), in.readLong(),
                 in.readLong(), in.readLong());
+        return !chats ? entry : entry.inChat(in.readLong(), in.readBoolean())
+                .with(oneOf(Hiding.values(), in.readUnsignedByte()));
     }
 
-    private static <T> T oneOf(T[] all, int place) throws IOException {
+    static <T> T oneOf(T[] all, int place) throws IOException {
         if (place >= all.length) {
             throw new IOException("An entry holds a kind that is not known");
         }

@@ -9,9 +9,11 @@ import java.io.DataOutputStream;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.function.Predicate;
@@ -25,9 +27,9 @@ import java.util.function.Predicate;
  * pages have a fixed set of names. So all of them can be found and removed without reading them, also
  * one that is damaged. Only the newest page is written again when a line is added.
  *
- * <p>The apps the owner wants left out are in a record of their own, written before the first page. If
- * it is gone or damaged while there are pages, nobody knows what the owner chose, so no words are kept
- * until the owner has started the list anew.
+ * <p>What the owner decided is in the {@link RuleBook}, written before the first page. If that is gone or
+ * cannot be trusted while there are pages, nobody knows which apps to leave out, so no words are kept until
+ * the owner has settled it.
  *
  * <p>Plain Java, so all of it is tested on a computer. For one thread.
  */
@@ -36,13 +38,11 @@ final class ShadowLog {
     static final int PAGES = 64;
     static final int LINES_A_PAGE = 200;
     static final int BYTES_A_PAGE = 48 * 1024;
-    static final String CHOICES = "log.choices";
     private static final String PAGE = "log.page.";
-    private static final int FORMAT = 1;
-    private static final int MOST_CHOICES = 2000;
+    /** Since the lines say what chat they are in. A page of the older format is read, and written as this. */
+    private static final int FORMAT = 2;
+    private static final int FORMAT_WITHOUT_CHATS = 1;
     private static final int MOST_KNOWN = 20_000;
-    /** The app is left out. Any other number is since when it is logged again. */
-    private static final long LEFT_OUT = Long.MAX_VALUE;
     /** A clock that says it is before this is wrong, and must not decide what is old: 1 December 2026. */
     private static final long CLOCK_IS_RIGHT = 1_796_083_200_000L;
 
@@ -82,7 +82,10 @@ final class ShadowLog {
     private List<LogEntry> lines = new ArrayList<>();
     private int bytes;
     private boolean unsaved;
-    /** The messages that were seen before, by their mark. The one not seen for longest goes first. */
+    /**
+     * The messages that were seen before, by their mark, and whether the log kept them. The one not seen
+     * for longest goes first.
+     */
     private final Map<Long, Boolean> known = new LinkedHashMap<Long, Boolean>(16, 0.75f, true) {
         @Override
         protected boolean removeEldestEntry(Map.Entry<Long, Boolean> eldest) {
@@ -91,22 +94,16 @@ final class ShadowLog {
     };
     /** How many lines each app has on each day. */
     private final Map<String, Integer> today = new HashMap<>();
-    /** Since when an app may be logged, or {@link #LEFT_OUT}. Null if it cannot be read. */
-    private TreeMap<String, Long> choices;
-    /** Whether the choices are saved, also when there are none. */
-    private boolean choicesSaved;
-
-    ShadowLog(Records records) {
-        this(records, false);
-    }
+    private final RuleBook book;
 
     /**
-     * Reads what is there. What will not open is counted, and does not stop the rest.
+     * Reads what is there. What will not open is counted, and does not stop the rest. Throws only if it
+     * cannot be told right now how the owner's rules stand.
      *
-     * @param choicesWereLost the store before this one could not be opened. If there is no list of apps
-     *     to leave out here, there may well have been one there
+     * @param rulesWereLost the store before this one could not be opened. If there are no rules here, there
+     *     may well have been some there
      */
-    ShadowLog(Records records, boolean choicesWereLost) {
+    ShadowLog(Records records, GuardedRecords guarded, boolean rulesWereLost) throws StoreException {
         this.records = records;
         for (int place = 0; place < PAGES; place++) {
             try {
@@ -118,21 +115,7 @@ final class ShadowLog {
                 damaged.add(place);
             }
         }
-        try {
-            byte[] saved = records.get(CHOICES);
-            if (saved != null) {
-                choices = readChoices(saved);
-                choicesSaved = true;
-            } else if (!choicesWereLost && pages.isEmpty() && damaged.isEmpty()) {
-                choices = new TreeMap<>();
-            } else {
-                // Leaves a mark that will not read as a list. Otherwise it would look as if there
-                // never was one, once the pages are gone too.
-                records.put(CHOICES, new byte[0]);
-            }
-        } catch (StoreException | IOException broken) {
-            choices = null;
-        }
+        book = new RuleBook(records, guarded, !rulesWereLost && pages.isEmpty() && damaged.isEmpty());
     }
 
     private void open(int place, byte[] saved) throws IOException {
@@ -143,7 +126,7 @@ final class ShadowLog {
         }
         pages.put(page.number, page);
         for (LogEntry each : found) {
-            remember(each);
+            remember(each, true);
             today.merge(dayOf(each), 1, Integer::sum);
         }
         if (newest == null || page.number > newest.number) {
@@ -152,11 +135,11 @@ final class ShadowLog {
         }
     }
 
-    // ---- What the owner chose -------------------------------------------------------------
+    // ---- What the owner decided -----------------------------------------------------------
 
-    /** False if nobody knows any more which apps the owner wants left out. */
-    boolean choicesAreKnown() {
-        return choices != null;
+    /** The owner's rules. Look at them with {@link RuleBook#lookIfNeeded} before anything is done here. */
+    RuleBook book() {
+        return book;
     }
 
     /**
@@ -166,11 +149,12 @@ final class ShadowLog {
      */
     boolean mayLog(LogEntry entry, long erasedAt, long now) {
         long after = erasedAt;
-        Long since = choices == null ? null : choices.get(entry.app);
-        if (since != null) {
-            if (since == LEFT_OUT) {
+        GuardianRules rules = book.rules();
+        if (rules != null) {
+            if (rules.leavesOut(entry.app)) {
                 return false;
             }
+            long since = rules.loggedSince(entry.app);
             after = Math.max(after, since <= now ? since : 0); // From a clock that was ahead.
         }
         if (entry.hasTime()) {
@@ -183,7 +167,7 @@ final class ShadowLog {
 
     /** It is not logged, and not later either when its app posts it again. */
     void skip(LogEntry entry) {
-        remember(entry);
+        remember(entry, false);
     }
 
     /** The marks of the messages that were seen, for the log that takes the place of this one. */
@@ -192,57 +176,88 @@ final class ShadowLog {
     }
 
     void rememberMarks(List<Long> marks) {
-        marks.forEach(mark -> known.put(mark, true));
+        marks.forEach(mark -> known.put(mark, false));
     }
 
-    private void remember(LogEntry entry) {
-        known.put(entry.mark, true);
+    private void remember(LogEntry entry, boolean kept) {
+        known.put(entry.mark, kept);
         if (!entry.hasTime()) {
-            known.put(entry.markWithoutTime, true);
+            known.put(entry.markWithoutTime, kept);
         }
     }
 
-    List<String> leftOutApps() {
-        List<String> apps = new ArrayList<>();
-        if (choices != null) {
-            choices.forEach((app, since) -> {
-                if (since == LEFT_OUT) {
-                    apps.add(app);
-                }
-            });
+    /** These lines are no longer in the log. */
+    private void noLongerKept(List<LogEntry> gone) {
+        for (LogEntry each : gone) {
+            known.replace(each.mark, false);
+            if (!each.hasTime()) {
+                known.replace(each.markWithoutTime, false);
+            }
         }
-        return apps;
     }
 
-    /** What came while an app was left out stays out, also when its app shows it again later. */
-    void leaveOut(String app, boolean out, long now) throws StoreException {
-        if (choices == null) {
-            throw new StoreException("The list of apps to leave out cannot be read");
-        }
-        TreeMap<String, Long> next = new TreeMap<>(choices);
-        next.put(app, out ? LEFT_OUT : now);
-        if (next.size() > MOST_CHOICES) {
-            throw new StoreException("The list of apps to leave out is full");
-        }
-        saveChoices(next);
+    /** Nobody can tell which lines went, so none counts as kept. */
+    private void nothingIsKeptForSure() {
+        known.replaceAll((mark, kept) -> false);
     }
 
-    /** The owner starts the list anew, with no app left out. */
-    void startChoicesAgain() throws StoreException {
-        saveChoices(new TreeMap<>());
+    /** Whether the log kept this message when it saw it before. Null if it did not see it. */
+    private Boolean keptBefore(LogEntry entry) {
+        Boolean kept = known.get(entry.mark);
+        return kept != null || entry.hasTime() ? kept : known.get(entry.markWithoutTime);
     }
 
     // ---- Adding ---------------------------------------------------------------------------
+
+    /**
+     * Adds the lines of one notification. It can only be hidden as a whole, so if one of its messages is
+     * not in the log, none of them is marked as one that would be hidden.
+     *
+     * @param erasedAt when the log was last erased, or 0
+     */
+    void addAll(List<LogEntry> entries, long erasedAt, long now) throws StoreException {
+        boolean all = true;
+        int fresh = 0;
+        for (LogEntry each : entries) {
+            Boolean kept = keptBefore(each);
+            all &= mayLog(each, erasedAt, now) && (kept == null || kept);
+            fresh += kept == null ? 1 : 0;
+        }
+        all &= entries.isEmpty()
+                || today.getOrDefault(dayOf(entries.get(0)), 0) + fresh <= MOST_A_DAY;
+        for (LogEntry each : entries) {
+            if (!mayLog(each, erasedAt, now)) {
+                skip(each);
+                continue;
+            }
+            try {
+                add(all ? each : each.with(LogEntry.Hiding.NO));
+            } catch (StoreException lost) {
+                takeTheMarkOff(entries); // Those before it are in the log, and this one is not.
+                throw lost;
+            }
+        }
+    }
+
+    /**
+     * Only in the newest page. If the lines of one notification filled a page and the phone then became full,
+     * those in the page before it keep a mark that is not right.
+     */
+    private void takeTheMarkOff(List<LogEntry> entries) {
+        Set<Long> marks = new HashSet<>();
+        entries.forEach(each -> marks.add(each.mark));
+        lines.replaceAll(each -> marks.contains(each.mark) ? each.with(LogEntry.Hiding.NO) : each);
+        unsaved |= newest != null;
+    }
 
     /**
      * Adds a line, unless the message was seen before or its app is over its number for the day. It is
      * saved at the next {@link #save}.
      */
     void add(LogEntry entry) throws StoreException {
-        boolean seen = known.containsKey(entry.mark)
-                || !entry.hasTime() && known.containsKey(entry.markWithoutTime);
-        remember(entry);
-        if (seen) {
+        Boolean kept = keptBefore(entry);
+        remember(entry, kept != null && kept);
+        if (kept != null) {
             return;
         }
         if (newest == null || lines.size() >= LINES_A_PAGE || bytes >= BYTES_A_PAGE) {
@@ -262,6 +277,7 @@ final class ShadowLog {
             return;
         }
         today.merge(dayOf(entry), 1, Integer::sum);
+        remember(entry, true);
         lines.add(entry);
         bytes += entry.size();
         newest.count(lines);
@@ -291,9 +307,7 @@ final class ShadowLog {
     }
 
     private void write(Page page, List<LogEntry> entries) throws StoreException {
-        if (!choicesSaved && choices != null) {
-            saveChoices(choices); // Always before the first page. See above.
-        }
+        book.keep(); // Always before the first page. See above.
         records.put(PAGE + page.place, pageBytes(page, entries));
     }
 
@@ -317,6 +331,11 @@ final class ShadowLog {
             Page oldest = pages.firstEntry().getValue();
             place = oldest.place;
             over = plus(oldest.over, oldest.lines);
+            try {
+                noLongerKept(linesOf(oldest));
+            } catch (StoreException broken) {
+                nothingIsKeptForSure();
+            }
             records.remove(PAGE + place);
             pages.remove(oldest.number);
         }
@@ -357,7 +376,7 @@ final class ShadowLog {
         }
     }
 
-    /** Erases every line. What the owner chose about apps stays. */
+    /** Erases every line. The owner's rules stay. */
     void erase() throws StoreException {
         for (int place = 0; place < PAGES; place++) {
             records.remove(PAGE + place);
@@ -368,11 +387,13 @@ final class ShadowLog {
         use(new ArrayList<>());
         unsaved = false;
         today.clear();
+        nothingIsKeptForSure();
     }
 
     /** Keeps only some lines of a page. None of them is from later than {@code latest} afterwards. */
     private void change(Page page, Predicate<LogEntry> stays, long latest) throws StoreException {
         List<LogEntry> kept = new ArrayList<>();
+        List<LogEntry> gone = new ArrayList<>();
         List<LogEntry> before;
         try {
             before = linesOf(page);
@@ -383,11 +404,14 @@ final class ShadowLog {
         for (LogEntry each : before) {
             if (stays.test(each)) {
                 kept.add(each.at > latest ? each.loggedAt(latest) : each);
+            } else {
+                gone.add(each);
             }
         }
         if (kept.equals(before)) {
             return;
         }
+        noLongerKept(gone);
         if (kept.isEmpty() && page != newest) {
             records.remove(PAGE + page.place);
             pages.remove(page.number);
@@ -424,6 +448,7 @@ final class ShadowLog {
     private void doesNotOpen(Page page) {
         pages.remove(page.number);
         damaged.add(page.place);
+        nothingIsKeptForSure();
     }
 
     /** How many were not kept, because there were too many. */
@@ -485,7 +510,10 @@ final class ShadowLog {
 
     private static Page readPage(int place, byte[] saved, List<LogEntry> found) throws IOException {
         try (DataInputStream in = new DataInputStream(new ByteArrayInputStream(saved))) {
-            checkFormat(in);
+            int format = in.readUnsignedByte();
+            if (format != FORMAT && format != FORMAT_WITHOUT_CHATS) {
+                throw new IOException("Damaged, or from a newer OwnBridge");
+            }
             Page page = new Page(place, in.readLong());
             page.over = in.readInt();
             int many = in.readInt();
@@ -494,50 +522,11 @@ final class ShadowLog {
                 throw new IOException("A page of the log makes no sense");
             }
             for (int i = 0; i < many; i++) {
-                found.add(LogEntry.read(in));
+                found.add(LogEntry.read(in, format != FORMAT_WITHOUT_CHATS));
             }
             checkEnd(in);
             page.count(found);
             return page;
-        }
-    }
-
-    private void saveChoices(TreeMap<String, Long> next) throws StoreException {
-        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
-        try (DataOutputStream out = new DataOutputStream(bytes)) {
-            out.writeByte(FORMAT);
-            out.writeInt(next.size());
-            for (Map.Entry<String, Long> each : next.entrySet()) {
-                out.writeUTF(each.getKey());
-                out.writeLong(each.getValue());
-            }
-        } catch (IOException failed) {
-            throw new StoreException("Cannot write the list of apps to leave out", failed);
-        }
-        records.put(CHOICES, bytes.toByteArray());
-        choices = next;
-        choicesSaved = true;
-    }
-
-    private static TreeMap<String, Long> readChoices(byte[] saved) throws IOException {
-        try (DataInputStream in = new DataInputStream(new ByteArrayInputStream(saved))) {
-            checkFormat(in);
-            int many = in.readInt();
-            if (many < 0 || many > MOST_CHOICES) {
-                throw new IOException("The list of apps to leave out makes no sense");
-            }
-            TreeMap<String, Long> found = new TreeMap<>();
-            for (int i = 0; i < many; i++) {
-                found.put(in.readUTF(), in.readLong());
-            }
-            checkEnd(in);
-            return found;
-        }
-    }
-
-    private static void checkFormat(DataInputStream in) throws IOException {
-        if (in.readUnsignedByte() != FORMAT) {
-            throw new IOException("Damaged, or from a newer OwnBridge");
         }
     }
 

@@ -31,34 +31,6 @@ public class GuardedRecordsTest {
     @Rule
     public TemporaryFolder temp = new TemporaryFolder();
 
-    /** Stands in for the key store. Can be told to fail once, as if the app was stopped there. */
-    private static final class TestCounter implements UpCounter {
-        Mark mark = Mark.NONE;
-        boolean stopBeforeRaising;
-
-        @Override
-        public Mark read() {
-            return mark;
-        }
-
-        @Override
-        public void raise(Mark to) throws StoreException {
-            if (stopBeforeRaising) {
-                stopBeforeRaising = false;
-                throw new StoreException("stopped");
-            }
-            if (to.number <= mark.number) {
-                throw new StoreException("only up");
-            }
-            mark = to;
-        }
-
-        @Override
-        public void clear() {
-            mark = Mark.NONE;
-        }
-    }
-
     private final TestCounter counter = new TestCounter();
     private File folder;
     private RecordFiles files;

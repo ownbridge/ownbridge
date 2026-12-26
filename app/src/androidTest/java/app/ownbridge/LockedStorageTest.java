@@ -369,6 +369,8 @@ public class LockedStorageTest {
 
     @Test
     public void theStoragePageShowsBothStores() throws Exception {
+        // Another test may have had the Guardian log something, and its rules are kept before the first line.
+        GuardianLog.whileStill(context, LockedStorage.working(context)::erase);
         try (ActivityScenario<StorageActivity> page =
                 ActivityScenario.launch(StorageActivity.class)) {
             boolean[] found = new boolean[1];

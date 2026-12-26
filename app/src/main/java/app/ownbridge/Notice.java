@@ -46,6 +46,10 @@ final class Notice {
     boolean secret;
     /** Its app made it in a way that could not be read. */
     boolean notUnderstood;
+    /** Not all of it was read, or it asks for attention in a special way. So it must not be hidden. */
+    boolean mustStay;
+    /** Words in it that are not in the log, but that may give away a login code. */
+    String behind = "";
     /** It was already there when the Guardian woke. */
     boolean late;
 
@@ -54,7 +58,17 @@ final class Notice {
     /** The name of the chat, if its app gives one. */
     String chat = "";
     boolean group;
+    /**
+     * Made of the app and Android's id for the chat, or 0 if its app gives none. The app chooses that id,
+     * and someone who writes in the chat cannot. So a chat is known by this, and never by its name.
+     */
+    long chatId;
     final List<Message> messages = new ArrayList<>();
+
+    /** A number, so that an id with a phone number in it is not kept as it is. */
+    static long chatIdOf(String app, String id) {
+        return id == null || id.isEmpty() ? 0 : LogEntry.markOf(app, "chat", id);
+    }
 
     Notice(String app, String key, long posted) {
         this.app = app;

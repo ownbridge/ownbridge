@@ -84,6 +84,12 @@
             android:exported="false"
             android:theme="@style/SettingsTheme" />
 
+        <activity
+            android:name=".GuardianRulesActivity"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden"
+            android:exported="false"
+            android:theme="@style/SettingsTheme" />
+
         <!-- Sees the phone's notifications, once the owner has switched that on in Android's settings.
              Only Android itself can connect to it. Such access is not a permission in the list at the
              top, so it has a list of its own: special-access.txt. -->

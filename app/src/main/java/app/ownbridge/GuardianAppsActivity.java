@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 package app.ownbridge;
 
+import android.content.Context;
 import android.content.pm.LauncherActivityInfo;
 import android.content.pm.LauncherApps;
 import android.graphics.Insets;
@@ -18,11 +19,13 @@ import java.text.Collator;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.function.BiConsumer;
 
 /**
  * A switch for each app: whether the Guardian may log it. For Android, a work account inside a
@@ -63,61 +66,77 @@ public final class GuardianAppsActivity extends LookedActivity {
         refresh();
     }
 
-    /** The apps with an icon, and any other that is in the log or was left out. */
     private void refresh() {
+        findApps(this, (look, names) -> main.post(() -> {
+            if (!isDestroyed()) {
+                render(names, look);
+            }
+        }));
+    }
+
+    /**
+     * Looks at the log, and finds the apps with an icon and any other that is in the log or has a rule.
+     * They are given by their package, in the order of their names, on a thread of its own.
+     */
+    static void findApps(Context context, BiConsumer<GuardianLog.Look, Map<String, String>> found) {
         // Finding the names takes a while, and must hold up neither the log nor the screen.
-        GuardianLog.look(this, look -> NAMES.execute(() -> {
+        GuardianLog.look(context, look -> NAMES.execute(() -> {
             Map<String, String> names = new HashMap<>();
             try {
-                findNames(look, names);
+                findNames(context, look, names);
             } catch (RuntimeException noAnswer) {
                 // Then only those that were found are shown. A fault here must not take home down.
             }
             List<String> sorted = new ArrayList<>(names.keySet());
             Collator byName = Collator.getInstance();
             sorted.sort((a, b) -> byName.compare(names.get(a), names.get(b)));
-            main.post(() -> {
-                if (!isDestroyed()) {
-                    render(sorted, names, new HashSet<>(look.leftOutApps), look);
-                }
-            });
+            Map<String, String> inOrder = new LinkedHashMap<>();
+            sorted.forEach(app -> inOrder.put(app, names.get(app)));
+            found.accept(look, inOrder);
         }));
     }
 
-    private void findNames(GuardianLog.Look look, Map<String, String> names) {
-        Set<String> apps = new HashSet<>(look.leftOutApps);
+    private static void findNames(Context context, GuardianLog.Look look, Map<String, String> names) {
+        Set<String> apps = new HashSet<>();
+        if (look.rules != null) {
+            apps.addAll(look.rules.leftOutApps());
+            apps.addAll(look.rules.appsThatMayHide());
+            look.rules.chats().forEach(each -> apps.add(each.app));
+        }
         look.entries.forEach(each -> apps.add(each.app));
-        apps.forEach(app -> names.put(app, GuardianLogActivity.nameOf(getPackageManager(), app)));
-        for (LauncherActivityInfo each : getSystemService(LauncherApps.class)
+        apps.forEach(app -> names.put(app, GuardianLogActivity.nameOf(context.getPackageManager(), app)));
+        for (LauncherActivityInfo each : context.getSystemService(LauncherApps.class)
                 .getActivityList(null, Process.myUserHandle())) {
             String app = each.getComponentName().getPackageName();
-            if (!app.equals(getPackageName())) {
+            if (!app.equals(context.getPackageName())) {
                 names.computeIfAbsent(app, name ->
-                        GuardianLogActivity.nameOf(getPackageManager(), name));
+                        GuardianLogActivity.nameOf(context.getPackageManager(), name));
             }
         }
     }
 
-    private void render(List<String> apps, Map<String, String> names, Set<String> leftOut,
-            GuardianLog.Look look) {
+    private void render(Map<String, String> names, GuardianLog.Look look) {
         content.removeAllViews();
         content.addView(rows.title(R.string.guardian_log_apps, this::finish));
         content.addView(rows.note(getString(R.string.guardian_log_apps_intro)));
         if (!look.trouble.isEmpty()) {
             content.addView(rows.note(getString(R.string.guardian_log_trouble, look.trouble)));
-        } else if (!look.choicesAreKnown) {
-            content.addView(rows.note(getString(R.string.guardian_log_choices_lost_summary)));
-        } else {
-            for (String app : apps) {
-                content.addView(rows.toggle(names.get(app), !leftOut.contains(app), logged -> {
+        } else if (look.rules == null) {
+            content.addView(rows.note(getString(R.string.guardian_rules_unknown_summary)));
+        }
+        if (look.rules != null) {
+            names.forEach((app, name) ->
+                content.addView(rows.toggle(name, !look.rules.leavesOut(app), logged -> {
                     if (logged) {
-                        GuardianLog.leaveOut(this, app, false, false,
+                        // Its words are kept from now on, so only the owner may say so.
+                        OwnerCheck.ask(this, R.string.guardian_log_apps, R.string.guarded_prompt_subtitle,
+                                () -> GuardianLog.leaveOut(this, app, false, false,
+                                        GuardianLogActivity.told(this, this::refresh)),
                                 GuardianLogActivity.told(this, this::refresh));
                     } else {
-                        GuardianLogActivity.askToLeaveOut(this, app, names.get(app), this::refresh);
+                        GuardianLogActivity.askToLeaveOut(this, app, name, this::refresh);
                     }
-                }));
-            }
+                })));
         }
         rows.groupIntoCards(content);
     }

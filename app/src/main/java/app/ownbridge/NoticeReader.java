@@ -39,11 +39,12 @@ final class NoticeReader {
             notice.summary = (inside.flags & Notification.FLAG_GROUP_SUMMARY) != 0;
             notice.secret = inside.visibility == Notification.VISIBILITY_SECRET;
             if (inside.extras != null) {
-                readWords(notice, inside.extras);
+                readWords(notice, inside.extras, inside.getShortcutId());
             }
         } catch (RuntimeException | StackOverflowError made) {
             notice.notUnderstood = true;
             notice.messages.clear();
+            notice.chatId = 0;
         }
         return notice;
     }
@@ -73,15 +74,19 @@ final class NoticeReader {
         }
         notice.lasting |= (inside.flags
                 & (Notification.FLAG_ONGOING_EVENT | Notification.FLAG_FOREGROUND_SERVICE)) != 0;
+        notice.mustStay = inside.fullScreenIntent != null
+                || (inside.flags & (Notification.FLAG_NO_CLEAR | Notification.FLAG_INSISTENT)) != 0;
     }
 
-    private static void readWords(Notice notice, Bundle extras) {
+    /** @param shortcut what Android knows a conversation by, or null */
+    private static void readWords(Notice notice, Bundle extras, String shortcut) {
         String style = text(extras, Notification.EXTRA_TEMPLATE);
         if (style.endsWith("$CallStyle") && notice.kind == Notice.Kind.OTHER) {
             notice.kind = Notice.Kind.CALL;
         }
         notice.lasting |= style.endsWith("MediaStyle") || style.endsWith("MediaCustomViewStyle")
                 || extras.getInt(Notification.EXTRA_PROGRESS_MAX) > 0;
+        notice.mustStay |= extras.getBoolean(Notification.EXTRA_PROGRESS_INDETERMINATE);
         if (notice.kind != Notice.Kind.OTHER) {
             return; // Its words are not kept, so they are not read either.
         }
@@ -94,9 +99,35 @@ final class NoticeReader {
             CharSequence[] lines = extras.getCharSequenceArray(Notification.EXTRA_TEXT_LINES);
             notice.text = lines == null || lines.length == 0 ? "" : cut(lines[0], LONGEST);
         }
+        notice.mustStay |= isLonger(extras.getCharSequence(Notification.EXTRA_TITLE), LONGEST_NAME)
+                || isLonger(extras.getCharSequence(Notification.EXTRA_TEXT), LONGEST);
+        readBehind(notice, extras);
         notice.chat = cut(extras.getCharSequence(Notification.EXTRA_CONVERSATION_TITLE), LONGEST_NAME);
         notice.group = extras.getBoolean(Notification.EXTRA_IS_GROUP_CONVERSATION);
         readMessages(notice, extras);
+        if (!notice.messages.isEmpty() || notice.category.equals(Notification.CATEGORY_MESSAGE)) {
+            notice.chatId = Notice.chatIdOf(notice.app, shortcut);
+        }
+    }
+
+    /** The owner can unfold these on the screen, so a code in them counts too. */
+    private static void readBehind(Notice notice, Bundle extras) {
+        StringBuilder behind = new StringBuilder();
+        for (String name : new String[] {Notification.EXTRA_BIG_TEXT, Notification.EXTRA_TITLE_BIG,
+                Notification.EXTRA_SUB_TEXT, Notification.EXTRA_SUMMARY_TEXT}) {
+            CharSequence words = extras.getCharSequence(name);
+            notice.mustStay |= isLonger(words, LONGEST);
+            behind.append(cut(words, LONGEST)).append('\n');
+        }
+        CharSequence[] lines = extras.getCharSequenceArray(Notification.EXTRA_TEXT_LINES);
+        if (lines != null) {
+            notice.mustStay |= lines.length > MOST_MESSAGES;
+            for (int i = 0; i < Math.min(lines.length, MOST_MESSAGES); i++) {
+                notice.mustStay |= isLonger(lines[i], LONGEST_NAME);
+                behind.append(cut(lines[i], LONGEST_NAME)).append('\n');
+            }
+        }
+        notice.behind = behind.toString();
     }
 
     private static void readMessages(Notice notice, Bundle extras) {
@@ -118,7 +149,9 @@ final class NoticeReader {
                     cut(each.getText(), LONGEST), each.getTimestamp(), isOwner(sender, owner));
             signs += message.sender.length() + message.text.length();
             notice.messages.add(0, message);
+            notice.mustStay |= isLonger(each.getText(), LONGEST);
         }
+        notice.mustStay |= notice.messages.size() < packed.length;
     }
 
     /**
@@ -132,6 +165,10 @@ final class NoticeReader {
 
     private static String text(Bundle extras, String name) {
         return cut(extras.getCharSequence(name), LONGEST);
+    }
+
+    private static boolean isLonger(CharSequence words, int most) {
+        return words != null && words.length() > most;
     }
 
     private static String cut(CharSequence words, int longest) {

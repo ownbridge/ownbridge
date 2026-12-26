@@ -9,6 +9,22 @@ The layout follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
 
 ### Added
 
+- The Guardian has rules, on a page of their own. You say in which apps it may hide something, and you can give a chat another level than usual, such as Buzz for a group you must not miss. **It still hides nothing.** For now the log says "would be hidden", so you can see what your rules would do.
+- A chat is known by the mark that Android has for it, not by its name, because anyone can choose a name.
+- Changing a rule asks for your fingerprint, face or screen lock, once for each visit to the page. Logging an app again that you had left out asks each time, and so does starting lost rules again.
+
+### Changed
+
+- The list of apps you left out of the log is now one of these rules, and is guarded like them: if someone puts an old copy back, OwnBridge notices and does not use it. Your list is moved by itself.
+- A chat counts as a group only if its app says so, or if it has a name of its own and several people wrote in it. Before, one person whose name had changed could look like a group.
+- The Guardian also looks for login codes in the part of a notification that you have to unfold.
+- Leaving an app out of the log also takes away its other rules.
+- **Do not go back to 0.3.96 or older after this.** It cannot read the new log or the rules. It would keep no words until you start its list of apps again.
+
+## [0.3.96] - 2026-12-25
+
+### Added
+
 - Pinned and most used can each have no rows at all, in settings. The time, the status lights and the search stay. Your pins are kept, also if you hide a pinned app meanwhile, and come back when you add rows.
 - Tap the Guardian's place above the pinned apps to open its page. That page now also says when there is no trouble with its storage.
 
