@@ -7,6 +7,16 @@ The layout follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
 
 ## [Unreleased]
 
+### Added
+
+- A warning if the Guardian's log stops: because the phone's key store fails or does not answer, or because the phone is too full to save. Before, it could stop without a word.
+
+### Changed
+
+- When there is no news, the box above the pinned apps says "All quiet", but only if the Guardian is awake and its storage, its rules and its log are all well. Otherwise it says "No news", also when there is no log yet. The words now stand on the panel itself, also for a warning, so they no longer look like a second search bar.
+
+## [0.3.114] - 2026-12-26
+
 ### Changed
 
 - The code behind the Guardian's log is split into smaller parts, so that it is easier to read and check. Nothing in it should work differently.

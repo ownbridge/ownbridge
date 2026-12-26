@@ -8,16 +8,26 @@ package app.ownbridge;
  * looks like us, and anyone who holds the phone can read it. Plain Java, so the order is tested on a computer.
  */
 enum News {
+    /** Nothing to tell, but not all of it is known to be well. */
     NONE,
+    /** Nothing to tell, and everything that can be looked at is well. */
+    ALL_QUIET,
     /** New messages are not seen at all. */
     ASLEEP,
     /** Nothing is logged, and no rule can be read. */
     STORE_TROUBLE,
+    /** The storage opens, but lines are not kept or not saved. */
+    LOG_STOPPED,
     RULES_LOST,
     RULES_NOT_TRUSTED;
 
-    /** @param rules how the Guardian's rules stand. If nobody could look yet, there is nothing to tell */
-    static News of(GuardianState.Status guardian, StoreTrouble store, RuleBook.State rules) {
+    /**
+     * What nobody could look at yet is no news, but it is not quiet either.
+     *
+     * @param storeLooked whether anybody has looked at the store. Until then no trouble means nothing
+     */
+    static News of(GuardianState.Status guardian, StoreTrouble store, boolean storeLooked, LogWatch.State log,
+            RuleBook.State rules) {
         if (guardian == GuardianState.Status.ASLEEP) {
             return ASLEEP;
         }
@@ -25,14 +35,27 @@ enum News {
             return STORE_TROUBLE;
         }
         if (guardian != GuardianState.Status.AWAKE) {
-            return NONE; // Without access there is no log, so its rules can wait.
+            return NONE; // Without access there is no log, so that and its rules can wait.
         }
-        return rules == RuleBook.State.LOST ? RULES_LOST
-                : rules == RuleBook.State.NOT_TRUSTED ? RULES_NOT_TRUSTED : NONE;
+        if (log == LogWatch.State.STOPPED) {
+            return LOG_STOPPED;
+        }
+        if (rules == RuleBook.State.LOST) {
+            return RULES_LOST;
+        }
+        if (rules == RuleBook.State.NOT_TRUSTED) {
+            return RULES_NOT_TRUSTED;
+        }
+        return storeLooked && log == LogWatch.State.WORKS && rules == RuleBook.State.KNOWN ? ALL_QUIET : NONE;
+    }
+
+    /** Whether there is something that the owner can tap. */
+    boolean isTrouble() {
+        return this != NONE && this != ALL_QUIET;
     }
 
     /** Whether the Guardian's place must say that it needs the owner. Asleep says so by itself. */
     boolean needsOwner() {
-        return this != NONE && this != ASLEEP;
+        return isTrouble() && this != ASLEEP;
     }
 }

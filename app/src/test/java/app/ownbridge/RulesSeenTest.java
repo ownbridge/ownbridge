@@ -12,7 +12,6 @@ public class RulesSeenTest {
     private static final RuleBook.State KNOWN = RuleBook.State.KNOWN;
     private static final RuleBook.State LOST = RuleBook.State.LOST;
     private static final RuleBook.State LOOK_AGAIN = RuleBook.State.LOOK_AGAIN;
-    private static final long MINUTE = 60_000;
 
     private final RulesSeen seen = new RulesSeen();
 
@@ -43,7 +42,41 @@ public class RulesSeenTest {
         seen.saw(KNOWN);
         assertEquals(KNOWN, seen.state());
         assertTrue("so the next trouble needs two looks again", seen.saw(LOST));
-        assertEquals(KNOWN, seen.state());
+        assertEquals("no trouble yet, but not known either", LOOK_AGAIN, seen.state());
+    }
+
+    @Test
+    public void aSecondLookEndsWhenItIsOver() {
+        seen.saw(LOST);
+        seen.lookBegins();
+        seen.saw(KNOWN);
+        seen.lookEnds();
+        assertTrue("this is a first look again", seen.saw(LOST));
+        assertEquals(LOOK_AGAIN, seen.state());
+    }
+
+    @Test
+    public void aDoubtIsForgottenWithTheRest() {
+        seen.saw(LOST);
+        seen.forget();
+        assertTrue("a new doubt", seen.saw(LOST));
+        seen.noLogYet(false);
+        assertTrue("a new doubt", seen.saw(LOST));
+        assertEquals(LOOK_AGAIN, seen.state());
+    }
+
+    /** Otherwise lost rules would never be told: the doubt stays, and nobody looks a second time. */
+    @Test
+    public void aSecondLookThatSawNothingIsFollowedByANewOne() {
+        seen.saw(KNOWN);
+        seen.saw(LOST);
+        seen.lookBegins();
+        seen.lookEnds(); // The store did not answer.
+        assertTrue("it asks for a second look again", seen.saw(LOST));
+        seen.lookBegins();
+        seen.saw(LOST);
+        seen.lookEnds();
+        assertEquals(LOST, seen.state());
     }
 
     @Test
@@ -52,25 +85,14 @@ public class RulesSeenTest {
         assertEquals(LOST, seen.state());
         assertFalse(seen.saw(RuleBook.State.NOT_TRUSTED));
         assertEquals(RuleBook.State.NOT_TRUSTED, seen.state());
+        assertFalse(seen.saw(LOST));
+        assertEquals(LOST, seen.state());
     }
 
     @Test
-    public void itIsAskedOnceAMinuteAndNotWhileAnAnswerIsAwaited() {
-        assertTrue(seen.timeToAsk(0));
-        assertFalse("the first has not been answered", seen.timeToAsk(2 * MINUTE));
-        seen.answered();
-        assertTrue(seen.timeToAsk(2 * MINUTE));
-        seen.answered();
-        assertFalse("too soon", seen.timeToAsk(3 * MINUTE - 1));
-        assertTrue(seen.timeToAsk(3 * MINUTE));
-    }
-
-    @Test
-    public void whenTheyAreKnownNobodyAsksUntilSomethingChanges() {
+    public void whatWasSeenIsForgottenWhenSomethingElseChangedThem() {
         seen.saw(KNOWN);
-        assertFalse(seen.timeToAsk(10 * MINUTE));
         seen.forget();
         assertEquals(LOOK_AGAIN, seen.state());
-        assertTrue(seen.timeToAsk(10 * MINUTE));
     }
 }
