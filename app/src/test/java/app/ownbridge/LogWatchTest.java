@@ -24,12 +24,38 @@ public class LogWatchTest {
         watch.saw(true);
         assertTrue("it asks for a second look", watch.saw(false));
         assertFalse("one second look is enough", watch.saw(false));
-        assertEquals(LogWatch.State.WORKS, watch.state());
+        assertEquals(LogWatch.State.NOT_KNOWN, watch.state());
         watch.lookBegins();
         assertFalse(watch.saw(true));
         watch.lookEnds();
         assertEquals(LogWatch.State.WORKS, watch.state());
         assertTrue("so the next failure needs two looks again", watch.saw(false));
+    }
+
+    @Test
+    public void aFirstLookIsNoSecondLook() {
+        watch.saw(true);
+        watch.lookBegins();
+        assertTrue(watch.saw(false));
+        watch.lookEnds();
+        assertEquals("no warning, but not all well either", LogWatch.State.NOT_KNOWN, watch.state());
+    }
+
+    @Test
+    public void withoutALogNobodySaysThatItWorks() {
+        watch.saw(true);
+        watch.noLogYet();
+        assertEquals(LogWatch.State.NOT_KNOWN, watch.state());
+        assertTrue("and there is no doubt left", watch.saw(false));
+    }
+
+    @Test
+    public void oldLinesThatStayAreNoWarningButNotAllWell() {
+        watch.saw(true);
+        watch.oldLinesStay(true);
+        assertEquals(LogWatch.State.NOT_KNOWN, watch.state());
+        watch.oldLinesStay(false);
+        assertEquals(LogWatch.State.WORKS, watch.state());
     }
 
     @Test
@@ -51,8 +77,9 @@ public class LogWatchTest {
         assertTrue(watch.timeToAsk(0));
         for (int look = 1; look < LogWatch.LOOKS_WITHOUT_ANSWER; look++) {
             assertFalse(watch.timeToAsk(look * SECOND));
+            assertEquals(look < LogWatch.LOOKS_BEFORE_DOUBT ? LogWatch.State.WORKS : LogWatch.State.NOT_KNOWN,
+                    watch.state());
         }
-        assertEquals(LogWatch.State.WORKS, watch.state());
         watch.timeToAsk(LogWatch.LOOKS_WITHOUT_ANSWER * SECOND);
         assertEquals(LogWatch.State.STOPPED, watch.state());
         watch.answered();

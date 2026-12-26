@@ -15,9 +15,9 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /**
- * What the listener tells, on its way to the log. Android's calls end here as soon as the
- * notification is copied, and the rest is done on the log's own thread. Only so many can wait. What is over is counted and not looked at, so a flood cannot fill
- * the memory.
+ * What the listener tells, on its way to the log. Android's calls end here as soon as the notification is
+ * copied, and the rest is done on the log's own thread. Only so many can wait. What is over is counted and not
+ * looked at, so a flood cannot fill the memory.
  */
 final class NoticeQueue {
     private static final int MOST_WAITING = 200;

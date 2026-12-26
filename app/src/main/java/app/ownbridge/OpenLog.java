@@ -40,6 +40,8 @@ final class OpenLog {
     /** When the owner's rules were last looked for while they were not known. */
     private long lookedForRulesAt;
     private boolean saveIsPlanned;
+    /** Somebody needed the log, and it did not open. Then there is trouble, also if there never was a log. */
+    private boolean couldNotOpen;
     /** What went wrong with the store the last time, or empty. */
     private String trouble = "";
     /** What went wrong with saving, until saving works again. */
@@ -57,6 +59,7 @@ final class OpenLog {
 
     /** Does something with the log. What the store refuses is remembered, see {@link #trouble}. */
     void with(Context context, Work work) {
+        couldNotOpen = shadow == null; // Until it did.
         try {
             // Asked for anew each time, because after erasing there is another store.
             WorkingStore working = LockedStorage.working(context);
@@ -94,12 +97,24 @@ final class OpenLog {
         }
     }
 
+    /**
+     * The same for what the owner asks. If it works, the home screen hears so at once. If not, that says nothing
+     * about the log: it can also refuse because of what was asked.
+     */
+    void forTheOwner(Context app, Work work) {
+        withCare(app, work);
+        if (trouble.isEmpty() && saveTrouble.isEmpty()) {
+            watch.saw(true);
+        }
+    }
+
     private void open(Context context, Records in, GuardedRecords guarded) throws StoreException {
         ShadowLog opened = new ShadowLog(in, guarded, LogNotes.rulesWereLost(context));
         opened.rememberMarks(marksBefore);
         marksBefore = Collections.emptyList();
         shadow = opened;
         store = in;
+        couldNotOpen = false;
         LogNotes.started(context);
     }
 
@@ -175,6 +190,7 @@ final class OpenLog {
                 log.book().finishTheMove();
             });
             tidyTrouble = trouble;
+            watch.oldLinesStay(!tidyTrouble.isEmpty());
             if (!trouble.isEmpty()) {
                 tidiedAt = now - TIDY_EVERY_MS + TRY_AGAIN_AFTER_MS;
             }
@@ -195,6 +211,7 @@ final class OpenLog {
         if (trouble.isEmpty()) {
             saveTrouble = "";
             tidyTrouble = "";
+            watch.oldLinesStay(false);
         }
     }
 
@@ -206,7 +223,9 @@ final class OpenLog {
         trouble = "";
         saveTrouble = "";
         tidyTrouble = "";
-        watch.saw(true); // What was wrong was wrong with the old one.
+        couldNotOpen = false;
+        watch.oldLinesStay(false);
+        watch.noLogYet(); // What was wrong was wrong with the old one, and nobody has tried a new one.
     }
 
     // ---- How things stand, for the home screen --------------------------------------------
@@ -218,11 +237,18 @@ final class OpenLog {
 
     /** Looks whether the log works and how the rules stand, for {@link LogWatch} and {@link RulesSeen}. */
     void check(Context app) {
+        check(app, false);
+    }
+
+    /** @param second whether it was planned because of a doubt. Another look can come too soon to settle that */
+    private void check(Context app, boolean second) {
         // If the very first line could not be kept there is no log yet, but there is trouble.
-        if (LogNotes.wasStarted(app) || !saveTrouble.isEmpty()) {
+        if (LogNotes.wasStarted(app) || couldNotOpen) {
             lookForRulesNow();
-            rulesSeen.lookBegins();
-            watch.lookBegins();
+            if (second) {
+                rulesSeen.lookBegins();
+                watch.lookBegins();
+            }
             try {
                 saveWhatWaits(app);
                 withCare(app, log -> { });
@@ -234,7 +260,7 @@ final class OpenLog {
         } else {
             // Without a log no store need be opened, or even made, to tell.
             rulesSeen.noLogYet(LogNotes.rulesWereLost(app));
-            watch.saw(true);
+            watch.noLogYet();
         }
     }
 
@@ -245,7 +271,7 @@ final class OpenLog {
     }
 
     private void lookTwice(Context app) {
-        thread.schedule(() -> check(app), LOOK_TWICE_AFTER_MS, TimeUnit.MILLISECONDS);
+        thread.schedule(() -> check(app, true), LOOK_TWICE_AFTER_MS, TimeUnit.MILLISECONDS);
     }
 
     /** Something else changed the guarded settings, and the rules are among them. */

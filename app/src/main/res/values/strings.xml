@@ -451,7 +451,7 @@
     <string name="help_would_be_hidden">When it came in, your rules would have had it hidden: it is for the digest, and you allowed that for its app. It was not, because nothing is hidden yet.</string>
     <string name="help_status">What the status means</string>
     <string name="help_status_intro">The word and the light at the Guardian\'s place above your pinned apps. Green is good, orange needs you, and an empty ring means that it is not running. Whatever it says, your messages come in as always.</string>
-    <string name="help_awake">It sees new notifications. It keeps its log too, if the box above your pinned apps says \"All quiet\". That is about the Guardian itself, not about your messages. \"No news\" means that nothing is known to be wrong.</string>
+    <string name="help_awake">It sees new notifications. It keeps its log too, if the box above your pinned apps says \"All quiet\". That is about the Guardian itself, not about your messages. \"No news\" means that it has nothing to tell, but cannot say that all is well. It says so too when there is no log yet.</string>
     <string name="help_waking">Android is connecting it. This takes a few seconds.</string>
     <string name="help_asleep">It has access, but it does not see new messages. Tap the word on the Guardian\'s page to try again.</string>
     <string name="help_needs_you">It is awake, but something about its storage, its log or its rules is for you to settle. The box above your pinned apps says what, and opens the right page.</string>

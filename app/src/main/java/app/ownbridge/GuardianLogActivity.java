@@ -150,8 +150,10 @@ public final class GuardianLogActivity extends LookedActivity {
         top.addView(rows.action(R.string.guardian_log_erase,
                 getString(R.string.guardian_log_erase_summary), this::confirmErase));
         lines.show(look.entries, only);
-        top.addView(rows.note(lines.getCount() == 0 ? getString(R.string.guardian_log_empty)
-                : getString(R.string.guardian_log_count, lines.getCount())));
+        if (!unanswered) { // Or it would say that there is nothing, and nobody knows.
+            top.addView(rows.note(lines.getCount() == 0 ? getString(R.string.guardian_log_empty)
+                    : getString(R.string.guardian_log_count, lines.getCount())));
+        }
         rows.groupIntoCards(top);
     }
 

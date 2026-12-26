@@ -12,7 +12,7 @@ package app.ownbridge;
  */
 final class LogWatch {
     enum State {
-        /** Nobody has been able to tell yet. */
+        /** Nobody can tell right now, or there is no log yet. That is no trouble, but it is not all well either. */
         NOT_KNOWN,
         WORKS,
         /** Lines are not kept, or not saved. */
@@ -25,9 +25,15 @@ final class LogWatch {
      * because time also goes by while the phone sleeps or Android has paused the app.
      */
     static final int LOOKS_WITHOUT_ANSWER = 30;
+    /** After this many, what it said before no longer counts. */
+    static final int LOOKS_BEFORE_DOUBT = 3;
     static final long LOOKS_APART_MS = 900;
 
     private volatile State found = State.NOT_KNOWN;
+    /** Something went wrong, but it was seen only once. */
+    private volatile boolean doubted;
+    /** Lines that are too old could not be removed. The log works, but not all is well. */
+    private volatile boolean oldLinesStay;
 
     // These five are only touched while holding the lock.
     private boolean asking;
@@ -36,15 +42,17 @@ final class LogWatch {
     private int looksWithoutAnswer;
     private long lookedAt;
 
-    // Only the log's own thread touches these two.
-    /** Something went wrong, but it was seen only once. */
-    private boolean doubted;
+    // Only the log's own thread touches this one.
     /** What is going on now is a new look, after the one that gave the doubt. */
     private boolean secondLook;
 
     /** What the owner should know. If the log does not answer, that counts more than what it said before. */
     synchronized State state() {
-        return looksWithoutAnswer >= LOOKS_WITHOUT_ANSWER ? State.STOPPED : found;
+        if (looksWithoutAnswer >= LOOKS_WITHOUT_ANSWER) {
+            return State.STOPPED;
+        }
+        boolean unsure = doubted || oldLinesStay || looksWithoutAnswer >= LOOKS_BEFORE_DOUBT;
+        return found == State.WORKS && unsure ? State.NOT_KNOWN : found;
     }
 
     /**
@@ -79,6 +87,16 @@ final class LogWatch {
     /** Something changed, so the next one to look need not wait. */
     synchronized void askSoon() {
         askedBefore = false;
+    }
+
+    /** There is no log, so nobody can say that it works. */
+    void noLogYet() {
+        found = State.NOT_KNOWN;
+        doubted = false;
+    }
+
+    void oldLinesStay(boolean stay) {
+        oldLinesStay = stay;
     }
 
     /** What is seen until {@link #lookEnds} counts as a second look, if there was a doubt. */

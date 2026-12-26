@@ -636,6 +636,20 @@ public class GuardianLogTest {
     public void homeSaysThatTheLogStoppedWhenTheCounterFails() throws Exception {
         awake();
         GuardianLog.settled(context); // Makes the store.
+        theCounterFails("While_the_counter_failed", () -> { });
+    }
+
+    /** There is no log yet, so nothing but the lost line says that something is wrong. */
+    @Test
+    public void homeSaysSoAlsoWhenTheVeryFirstLineCannotBeKept() throws Exception {
+        theCounterFails("The_very_first", this::awake);
+    }
+
+    private interface Step {
+        void run() throws Exception;
+    }
+
+    private void theCounterFails(String words, Step meanwhile) throws Exception {
         AtomicBoolean fails = new AtomicBoolean(true);
         UpCounter real = new KeyStoreCounter("ownbridge." + WorkingStore.LEVEL + ".count.");
         LockedStorage.restartWith(new WorkingStore(context, WorkingStore.LEVEL, new UpCounter() {
@@ -658,7 +672,8 @@ public class GuardianLogTest {
             }
         }));
         try {
-            stopsAndGoesOn("While_the_counter_failed", () -> fails.set(false));
+            meanwhile.run();
+            stopsAndGoesOn(words, () -> fails.set(false));
         } finally {
             LockedStorage.restart();
         }
@@ -719,6 +734,12 @@ public class GuardianLogTest {
             assertTrue("no warning", Waits.within(home, 60_000, activity ->
                     saying(activity.findViewById(R.id.news), activity.getString(R.string.news_log_stopped)) != null
                             && saying(activity.findViewById(R.id.info_services), "Needs you") != null));
+            for (int i = 0; i < 2; i++) { // The look of each minute must not take the warning away.
+                GuardianLog.askSoon();
+                SystemClock.sleep(2_500);
+                home.onActivity(activity -> assertNotNull("the warning went away", saying(
+                        activity.findViewById(R.id.news), activity.getString(R.string.news_log_stopped))));
+            }
             assertEquals("it is the log, not the store", StoreTrouble.NONE, StoreWatch.last());
             HelpTest.leadsTo(GuardianLogActivity.class, home, activity -> activity.findViewById(R.id.news));
             repair.run();
@@ -734,8 +755,10 @@ public class GuardianLogTest {
         GuardianLog.rulesWereSettled(); // So that nobody knows, and it has to look.
         assertEquals("", change(done -> GuardianLog.erase(context, done))); // There is no log. This only waits.
         assertEquals(RuleBook.State.LOOK_AGAIN, GuardianLog.rulesNow());
-        until("nobody could tell", () -> GuardianLog.follow(context) == LogWatch.State.WORKS
-                && GuardianLog.rulesNow() == RuleBook.State.KNOWN);
+        until("nobody could tell", () -> {
+            assertEquals("there is no log to say that of", LogWatch.State.NOT_KNOWN, GuardianLog.follow(context));
+            return GuardianLog.rulesNow() == RuleBook.State.KNOWN;
+        });
         GuardianLog.whileStill(context, () -> { }); // Waits until what was asked before is done.
         assertFalse(new java.io.File(context.getFilesDir(), "locked/" + WorkingStore.LEVEL + "/data.key").exists());
     }

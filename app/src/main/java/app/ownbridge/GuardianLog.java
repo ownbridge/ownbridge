@@ -88,7 +88,7 @@ final class GuardianLog {
                 look.rulesState = RuleBook.State.LOOK_AGAIN;
                 LOG.lookForRulesNow(); // The owner is looking.
                 LOG.saveWhatWaits(app);
-                LOG.withCare(app, log -> {
+                LOG.forTheOwner(app, log -> {
                     look.entries = log.newestFirst(System.currentTimeMillis());
                     look.rules = log.book().rules();
                     look.rulesState = log.book().state();
@@ -132,7 +132,7 @@ final class GuardianLog {
     private static void change(Context context, OpenLog.Work work, Consumer<String> done) {
         Context app = context.getApplicationContext();
         WORK.execute(() -> {
-            LOG.withCare(app, work);
+            LOG.forTheOwner(app, work);
             done.accept(LOG.trouble());
         });
     }
@@ -208,8 +208,11 @@ final class GuardianLog {
         waitFor(() -> {
             LOG.letGo();
             erasing.run(); // First of all, also if the phone is too full to write anything down.
-            LogNotes.rememberErased(app);
-            LogNotes.nothingLeft(app);
+            try {
+                LogNotes.rememberErased(app);
+            } finally {
+                LogNotes.nothingLeft(app); // Or the next look would make a new store unasked.
+            }
             RULES_SEEN.noLogYet(LogNotes.rulesWereLost(app));
             return null;
         }, "Erasing was interrupted");
@@ -235,8 +238,11 @@ final class GuardianLog {
                 return false;
             }
             LOG.letGo();
-            LogNotes.rememberErased(app);
-            LogNotes.notStarted(app);
+            try {
+                LogNotes.rememberErased(app);
+            } finally {
+                LogNotes.notStarted(app);
+            }
             RULES_SEEN.noLogYet(LogNotes.rulesWereLost(app));
             return true;
         }, "Starting again was interrupted");
