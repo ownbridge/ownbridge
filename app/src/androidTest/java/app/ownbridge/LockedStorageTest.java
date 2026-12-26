@@ -397,6 +397,7 @@ public class LockedStorageTest {
             assertTrue("the page never showed both stores", found[0]);
             HelpTest.opens(page, R.id.storage_content, HelpActivity.Subject.STORES, 2);
         } finally {
+            waitForThePagesThread(); // The page looks again when it comes back from the help.
             LockedStorage.working(context).erase();
         }
     }

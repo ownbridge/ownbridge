@@ -10,6 +10,7 @@ import android.app.Activity;
 import android.app.Instrumentation;
 import android.content.Context;
 import android.content.Intent;
+import android.os.SystemClock;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.ImageButton;
@@ -68,7 +69,13 @@ public class HelpTest {
     /** Taps the first "?" on this page and checks that the right help comes. There must be this many of them. */
     static <A extends Activity> void opens(ActivityScenario<A> page, int content,
             HelpActivity.Subject subject, int marks) {
-        page.onActivity(activity -> assertEquals(marks, questionMarks(activity.findViewById(content))));
+        int[] found = new int[1];
+        long end = SystemClock.uptimeMillis() + Waits.LONG_MS;
+        while (found[0] != marks && SystemClock.uptimeMillis() < end) { // A list has to be laid out first.
+            page.onActivity(activity -> found[0] = questionMarks(activity.findViewById(content)));
+            SystemClock.sleep(50);
+        }
+        assertEquals(marks, found[0]);
         Activity help = leadsTo(HelpActivity.class, page, activity -> mark(activity.findViewById(content)));
         assertEquals(subject.ordinal(), help.getIntent().getIntExtra("subject", -1));
     }

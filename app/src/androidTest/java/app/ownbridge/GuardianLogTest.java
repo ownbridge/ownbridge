@@ -631,6 +631,9 @@ public class GuardianLogTest {
     /** Home asks often. That must not make a store, and a key, on a phone that has no log. */
     @Test
     public void askingHowTheRulesStandMakesNoStore() throws Exception {
+        GuardianLog.rulesWereSettled(); // So that nobody knows, and it has to look.
+        assertEquals("", change(done -> GuardianLog.erase(context, done))); // There is no log. This only waits.
+        assertEquals(RuleBook.State.LOOK_AGAIN, GuardianLog.followRules(context));
         until("nobody could tell", () -> GuardianLog.followRules(context) == RuleBook.State.KNOWN);
         GuardianLog.whileStill(context, () -> { }); // Waits until what was asked before is done.
         assertFalse(new java.io.File(context.getFilesDir(), "locked/" + WorkingStore.LEVEL + "/data.key").exists());

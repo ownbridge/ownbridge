@@ -77,8 +77,11 @@ final class GuardianLog {
     private static volatile long rulesAskedAt = -TRY_AGAIN_AFTER_MS;
     /** Whether such a look still waits for its turn. If the key store hangs, no more are added. */
     private static final AtomicBoolean ASKING = new AtomicBoolean();
-    /** Since when something seems wrong with the rules, or 0. Only the log's own thread touches it. */
-    private static long rulesDoubtedAt;
+    // Only the log's own thread touches these two.
+    /** Something seems wrong with the rules, but it was seen only once. */
+    private static boolean rulesDoubted;
+    /** What is going on now is a new look, after the one that gave the doubt. */
+    private static boolean secondLook;
 
     /** What the page shows. */
     static final class Look {
@@ -340,7 +343,12 @@ final class GuardianLog {
     private static void lookAtRules(Context app) {
         if (wasStarted(app)) {
             lookedForRulesAt = 0; // So that rules that are not known are looked for again.
-            withCare(app, log -> { });
+            secondLook = rulesDoubted;
+            try {
+                withCare(app, log -> { });
+            } finally {
+                secondLook = false;
+            }
         } else {
             noLogYet(app);
         }
@@ -348,22 +356,22 @@ final class GuardianLog {
 
     /** One failed read of a file is no reason for a warning, so trouble only counts if a second look finds it too. */
     private static void sawRules(Context context, RuleBook.State state) {
-        long now = SystemClock.elapsedRealtime();
+        boolean toldAlready = rulesSeen == RuleBook.State.LOST || rulesSeen == RuleBook.State.NOT_TRUSTED;
         if (state == RuleBook.State.KNOWN) {
-            rulesDoubtedAt = 0;
+            rulesDoubted = false;
             rulesSeen = state;
-        } else if (rulesDoubtedAt == 0) {
-            rulesDoubtedAt = now;
+        } else if (secondLook || toldAlready) {
+            rulesSeen = state;
+        } else if (!rulesDoubted) {
+            rulesDoubted = true;
             Context app = context.getApplicationContext();
             WORK.schedule(() -> lookAtRules(app), LOOK_TWICE_AFTER_MS, TimeUnit.MILLISECONDS);
-        } else if (now - rulesDoubtedAt >= LOOK_TWICE_AFTER_MS) {
-            rulesSeen = state;
         }
     }
 
     /** Without a log no store need be opened, or even made, to tell. */
     private static void noLogYet(Context context) {
-        rulesDoubtedAt = 0;
+        rulesDoubted = false;
         rulesSeen = rulesWereLost(context) ? RuleBook.State.LOST : RuleBook.State.KNOWN;
     }
 
@@ -371,7 +379,7 @@ final class GuardianLog {
     static void rulesWereSettled() {
         WORK.execute(() -> {
             rulesSeen = RuleBook.State.LOOK_AGAIN;
-            rulesDoubtedAt = 0;
+            rulesDoubted = false;
             rulesAskedAt = -TRY_AGAIN_AFTER_MS;
             if (log != null) {
                 log.book().lookAgain();

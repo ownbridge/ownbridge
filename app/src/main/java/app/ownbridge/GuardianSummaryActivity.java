@@ -51,12 +51,19 @@ public final class GuardianSummaryActivity extends LookedActivity {
     protected void onResume() {
         super.onResume();
         GuardianAppsActivity.findApps(this, (look, names) -> {
-            LogSummary summary = new LogSummary(look.entries);
-            String words = summary.all.lines == 0 ? ""
-                    : inWords(this, summary, look, app -> names.getOrDefault(app, app));
+            String words = "";
+            try {
+                LogSummary summary = new LogSummary(look.entries);
+                if (summary.all.lines > 0) {
+                    words = inWords(this, summary, look, app -> names.getOrDefault(app, app));
+                }
+            } catch (RuntimeException fault) {
+                look.trouble = fault.getClass().getSimpleName(); // It must not take home down.
+            }
+            String text = words;
             main.post(() -> {
                 if (!isDestroyed()) {
-                    render(look, words);
+                    render(look, text);
                 }
             });
         });

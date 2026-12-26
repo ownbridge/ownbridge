@@ -431,7 +431,7 @@
     <string name="log_summary_hidden">Hidden: %1$d</string>
     <string name="log_summary_codes">Looked like a login code: %1$d</string>
     <string name="log_summary_over">Not in the log, because there were too many or it would not open: %1$d. Repeats can count too.</string>
-    <string name="log_summary_damaged">Parts of the log that will not open, so these numbers are too low: %1$d</string>
+    <string name="log_summary_damaged">Parts of the log that will not open, and are not counted: %1$d</string>
     <!-- Help, behind the "?". It must say what OwnBridge does today. -->
     <string name="help">What does this mean?</string>
     <string name="help_levels">What the levels mean</string>
