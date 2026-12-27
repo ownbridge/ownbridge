@@ -41,7 +41,8 @@ public final class MarkActivity extends Page {
         button("Silent", () -> mark(Mark.SILENT));
         button("Back one", () -> go(at - 1));
         button("Next without a mark", () -> go(firstOpen()));
-        words("\"Earlier\" is what the same app said before, in the last hours. \"Nice to see\" counts as show.", 14);
+        words("\"Earlier\" is what the same app said before, in the last hours. An AI gives a step from 1 to 5. "
+                + "Must see fits 4 or 5, nice to see 3 or 4, silent 1 or 2.", 14);
         words("Keep a copy", 18);
         button("Copy marks", () -> current.setText(ResultsActivity.copy(this, marks.asText(items))));
         field = field("Paste copied marks here", false);

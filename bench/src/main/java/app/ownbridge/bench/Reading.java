@@ -14,7 +14,7 @@ import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 /**
- * Reads the answers of an AI. They come as lines such as "SHOW: silent". Anything else around them, such as
+ * Reads the answers of an AI. They come as lines such as "STEP: 2". Anything else around them, such as
  * thoughts that leaked out, is passed over. Plain Java, and meant to move to OwnBridge with the prompts.
  */
 final class Reading {
@@ -34,6 +34,13 @@ final class Reading {
         String said = field(answer, field).toLowerCase(Locale.ROOT).replaceAll("[^a-z]+", "_");
         List<String> named = choices.stream().filter(each -> ("_" + said + "_").contains("_" + each + "_")).collect(Collectors.toList());
         return named.size() == 1 ? named.get(0) : NONE;
+    }
+
+    /** The step from 1 to 5 that was given, or 0. Two numbers, such as "4 or 5", is not choosing. */
+    static int step(String answer) {
+        Matcher number = Pattern.compile("[0-9]+").matcher(field(answer, "STEP"));
+        String said = number.find() ? number.group() : "";
+        return said.matches("[1-5]") && !number.find() ? Integer.parseInt(said) : 0;
     }
 
     /** The labels that were named, in the form of the list. Unknown ones are left out. */

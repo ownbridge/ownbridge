@@ -26,7 +26,7 @@ public final class ResultsActivity extends Page {
         words(all.isEmpty() ? "There are no results yet." : all, 13);
         String own = material.results(false);
         if (!own.isEmpty()) {
-            words("Only for you: what you must see and the AI silenced", 18);
+            words("Only for you: what you must see and the AI put at the bottom", 18);
             words("This is not in the copied text. How bad is each one?", 14);
             words(own, 13);
         }

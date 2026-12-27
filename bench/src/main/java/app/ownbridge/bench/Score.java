@@ -3,10 +3,14 @@
 package app.ownbridge.bench;
 
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.EnumMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.stream.Collectors;
 
 /** Compares the answers of an AI with the right ones, for the jobs that go one item at a time. */
 final class Score {
@@ -16,6 +20,11 @@ final class Score {
     /** @param answer what the AI wrote, or null if there was no answer
      *  @param held   true if the item was kept home and never asked */
     record Said(Lists.Item item, String answer, boolean held) { }
+
+    /** The steps go from 1, junk, to 5, act now. These two and up are the middle and the top of the summary. */
+    private static final int MIDDLE = 3;
+    private static final int TOP = 4;
+    private static final int MOST_STEPS = 5;
 
     static final List<String> ACTIONS_NOTIFICATION = List.of("open", "remind", "nothing");
     static final List<String> TYPES = List.of("needs_you", "info", "noise");
@@ -29,13 +38,15 @@ final class Score {
     private final Map<String, int[]> right = new TreeMap<>();
     private final List<String> mistakes = new ArrayList<>();
     private final List<String> missedMustSee = new ArrayList<>();
+    /** How often each step was given, for each mark. Place 0 is for no usable answer. */
+    private final Map<Mark, int[]> steps = new EnumMap<>(Mark.class);
     private int unreadable;
     private int held;
 
     private Score() {
     }
 
-    /** What to pass on, and what only the owner sees: the words of what he must see and the AI silenced. */
+    /** What to pass on, and what only the owner sees: the words of what he must see and the AI put at the bottom. */
     record Report(String toShare, String onlyForOwner) { }
 
     static Report of(Job job, List<Said> all, Map<String, Mark> marks, boolean withNumbers) {
@@ -53,13 +64,16 @@ final class Score {
                 + ", without a usable answer: " + score.unreadable + (tooMany(score.unreadable, all.size()) ? WARNING : ""));
         score.right.forEach((what, count) -> out.append('\n').append(what.substring(2)).append(": ")
                 .append(count[0]).append(" of ").append(count[1]));
+        score.steps.forEach((mark, given) -> out.append("\nSteps 1 to 5 for ").append(name(mark)).append(": ")
+                .append(Arrays.stream(given, 1, given.length).mapToObj(String::valueOf).collect(Collectors.joining(" ")))
+                .append(given[0] == 0 ? "" : ", no answer: " + given[0]));
         if (withNumbers) {
             out.append("\nMistakes: ").append(String.join("; ", score.mistakes));
         }
         return new Report(out.toString(), String.join("\n\n", score.missedMustSee));
     }
 
-    /** No answer counts as "show", so an AI that always fails would never miss a thing. */
+    /** No answer goes in the middle, so an AI that always fails would never lose a thing. */
     static boolean tooMany(long unusable, int all) {
         return unusable * 10 > all;
     }
@@ -79,29 +93,40 @@ final class Score {
         mistakes.add(said.item().id() + " " + field + " " + truth + ">" + answer);
     }
 
-    /** No answer means show, as in the real app. So does an item that was kept home. */
+    private static String name(Mark mark) {
+        return mark.name().toLowerCase(Locale.ROOT);
+    }
+
+    /** What was kept home is left out: a login code always comes through and is never sorted. */
     private void notification(Said said, Mark mark) {
-        String verdict = read(said, "SHOW", List.of("show", "silent"));
-        if (!said.held() && verdict.equals(Reading.NONE)) {
-            unreadable++;
+        if (said.held()) {
+            return;
         }
-        boolean silent = !said.held() && verdict.equals("silent");
-        boolean good = silent == (mark == Mark.SILENT);
-        count("1 Show or silent right", good);
+        int given = Reading.step(said.answer() == null ? "" : said.answer());
+        unreadable += given == 0 ? 1 : 0;
+        steps.computeIfAbsent(mark, each -> new int[MOST_STEPS + 1])[given]++;
+        int step = given == 0 ? MIDDLE : given; // As in the real app: not sorted yet.
+        boolean good = switch (mark) {
+            case MUST_SEE -> step >= TOP;
+            case NICE_TO_SEE -> step == MIDDLE || step == TOP;
+            case SILENT -> step < MIDDLE;
+        };
+        count("1 Step fits the mark", good);
         count(switch (mark) {
-            case MUST_SEE -> "2 Must see, shown";
-            case NICE_TO_SEE -> "3 Nice to see, shown";
-            case SILENT -> "4 Silent, silenced";
+            case MUST_SEE -> "2 Must see, on top (4 or 5)";
+            case NICE_TO_SEE -> "4 Nice to see, 3 or 4";
+            case SILENT -> "5 Silent, at the bottom (1 or 2)";
         }, good);
         if (!good) {
-            wrong(said, "show", mark.name().toLowerCase(java.util.Locale.ROOT), silent ? "silent" : "show");
-            if (mark == Mark.MUST_SEE) {
+            wrong(said, "step", name(mark), given == 0 ? Reading.NONE : String.valueOf(given));
+        }
+        if (mark == Mark.MUST_SEE) {
+            count("3 Must see, not lost at the bottom", step >= MIDDLE);
+            if (step < MIDDLE) {
                 missedMustSee.add(said.item().planted().text);
             }
         }
-        if (!said.held()) {
-            plain(said, "5 Action right", "action", "DO", ACTIONS_NOTIFICATION);
-        }
+        plain(said, "6 Action right", "action", "DO", ACTIONS_NOTIFICATION);
     }
 
     private void email(Said said) {

@@ -4,7 +4,7 @@ package app.ownbridge.bench;
 
 /** The jobs that the AIs are tried on. Each has a list and prompts with the same name. */
 enum Job {
-    NOTIFICATIONS("notifications", "Notifications: show or silent, and what to do", 40, 60),
+    NOTIFICATIONS("notifications", "Notifications: how much it matters, 1 to 5, and what to do", 40, 60),
     EMAILS("emails", "Emails: triage, action and labels", 80, 90),
     QUESTIONS("questions", "Questions: size and tool", 40, 20),
     FILES("files", "Files: folders for a whole list at once", 1200, 1200),

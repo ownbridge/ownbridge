@@ -16,9 +16,13 @@ import java.util.stream.Collectors;
  * == notifications A
  * thinking: no
  * temperature: 0
+ * answers: steps
  *
  * The prompt itself.
  * </pre>
+ *
+ * "answers: steps" stands with the notifications only. It says that the AI is asked for a step from 1 to 5. The first
+ * bench asked for show or silent. It cannot read this line, so it refuses these prompts and keeps its own.
  */
 final class Prompts {
     static final int MOST_CHARS = 200_000;
@@ -73,6 +77,7 @@ final class Prompts {
         }
         boolean thinking = false;
         float temperature = 0;
+        boolean steps = false;
         for (int i = 1; i < head.length; i++) {
             String[] setting = head[i].split(":", 2);
             String value = setting.length < 2 ? "" : setting[1].strip();
@@ -80,9 +85,14 @@ final class Prompts {
                 thinking = value.equals("yes");
             } else if (setting[0].equals("temperature") && value.matches("[01](?:\\.[0-9]{1,2})?")) {
                 temperature = Float.parseFloat(value);
+            } else if (setting[0].equals("answers") && value.equals("steps")) {
+                steps = true;
             } else {
                 throw new IllegalArgumentException("Cannot read the setting " + head[i]);
             }
+        }
+        if (steps != names[0].equals(Job.NOTIFICATIONS.file)) {
+            throw new IllegalArgumentException("The prompt " + head[0] + " asks for another kind of answer than this bench reads.");
         }
         String text = halves[1].strip();
         if (text.isEmpty() || text.length() > MOST_PROMPT_CHARS) {

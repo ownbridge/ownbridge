@@ -85,6 +85,8 @@ public class BenchRulesTest {
         for (String bad : new String[] {"", "404: Not Found", good.replace("version: ", "version: x"),
                 good.replace("thinking: no", "thinking: maybe"), good.replace("temperature: 0", "temperature: 9"),
                 good.replace("== emails", "== mails"), good.replace("== note", "== other"),
+                good.replace("answers: steps\n", ""), good.replace("answers: steps", "answers: words"),
+                good.replace("== emails A\n", "== emails A\nanswers: steps\n"),
                 good + "\n== emails A\n\nTwice", good + "\n== emails C\nmodel: other\n\nText", good + " ".repeat(200_001)}) {
             assertThrows(IllegalArgumentException.class, () -> Prompts.read(bad));
         }
@@ -109,16 +111,27 @@ public class BenchRulesTest {
 
     @Test
     public void onlyOneClearChoiceCounts() {
-        List<String> verdicts = List.of("show", "silent");
-        assertEquals("silent", Reading.choice("SHOW: silent\nDO: nothing", "SHOW", verdicts));
-        assertEquals("silent", Reading.choice("**SHOW:** Silent.", "SHOW", verdicts));
-        assertEquals("the last one", "show", Reading.choice("SHOW: silent\nNo, wait.\nSHOW: show", "SHOW", verdicts));
-        assertEquals("copied the options", "?", Reading.choice("SHOW: show or silent", "SHOW", verdicts));
-        assertEquals("?", Reading.choice("", "SHOW", verdicts));
-        assertEquals("?", Reading.choice("It is silent.", "SHOW", verdicts));
+        assertEquals("info", Reading.choice("TYPE: info\nDO: nothing", "TYPE", Score.TYPES));
+        assertEquals("info", Reading.choice("**TYPE:** Info.", "TYPE", Score.TYPES));
+        assertEquals("the last one", "noise", Reading.choice("TYPE: info\nNo, wait.\nTYPE: noise", "TYPE", Score.TYPES));
+        assertEquals("copied the options", "?", Reading.choice("TYPE: info or noise", "TYPE", Score.TYPES));
+        assertEquals("?", Reading.choice("", "TYPE", Score.TYPES));
+        assertEquals("?", Reading.choice("It is info.", "TYPE", Score.TYPES));
         assertEquals("not_sure", Reading.choice("TOOL: not sure", "TOOL", Score.TOOLS));
         assertEquals("find_file", Reading.choice("TOOL: find_file", "TOOL", Score.TOOLS));
         assertEquals("needs_you", Reading.choice("TYPE: Needs you", "TYPE", Score.TYPES));
+    }
+
+    @Test
+    public void aStepIsOneNumberFromOneToFive() {
+        for (String four : new String[] {"STEP: 4\nDO: open", "**STEP:** 4.", "- step : **4**", "STEP: 4 = it matters",
+                "STEP: 2\nNo, wait.\nSTEP: 4"}) {
+            assertEquals(four, 4, Reading.step(four));
+        }
+        for (String none : new String[] {"", "4", "STEP:", "STEP: 0", "STEP: 6", "STEP: 45", "STEP: 3.5", "STEP: 4 or 5",
+                "STEP: one number from 1 to 5", "STEP: four", "DO: 4"}) {
+            assertEquals(none, 0, Reading.step(none));
+        }
     }
 
     @Test
@@ -152,22 +165,41 @@ public class BenchRulesTest {
         return Lists.read("version: 1\n#" + header + "\n" + text).items.get(0);
     }
 
+    private static Score.Said step(String id, String text, String answer) {
+        return new Score.Said(item(id + "|final|action=open|x", text), answer, false);
+    }
+
     @Test
-    public void aMissedMustSeeIsToldToTheOwnerAndNotCopied() {
-        List<Score.Said> said = List.of(
-                new Score.Said(item("n001|final|action=open|x", "Gas leak"), "SHOW: silent\nDO: open", false),
-                new Score.Said(item("n002|final|action=nothing|x", "Sale"), "SHOW: silent\nDO: nothing", false),
-                new Score.Said(item("n003|final|action=nothing|x", "Parcel"), null, false),
-                new Score.Said(item("n004|final|action=open|x", "A code"), null, true));
+    public void aMustSeeAtTheBottomIsToldToTheOwnerAndNotCopied() {
+        List<Score.Said> said = List.of(step("n001", "Gas leak", "STEP: 2\nDO: open"), step("n002", "Sale", "STEP: 1\nDO: open"),
+                step("n003", "Parcel", null), new Score.Said(item("n004|final|action=open|x", "A code"), null, true));
         Map<String, Mark> marks = Map.of("n001", Mark.MUST_SEE, "n002", Mark.SILENT, "n003", Mark.NICE_TO_SEE, "n004", Mark.MUST_SEE);
         Score.Report report = Score.of(Job.NOTIFICATIONS, said, marks, false);
-        assertTrue("one of four failed", report.toShare().contains(Score.WARNING));
-        assertTrue(report.toShare(), report.toShare().contains("Show or silent right: 3 of 4"));
-        assertTrue(report.toShare(), report.toShare().contains("Must see, shown: 1 of 2"));
-        assertTrue(report.toShare(), report.toShare().contains("kept home: 1, without a usable answer: 1"));
-        assertFalse("the final part names no items", report.toShare().contains("n001") || report.toShare().contains("Gas"));
+        String text = report.toShare();
+        assertTrue("one of four failed", text.contains(Score.WARNING));
+        assertTrue(text, text.contains("kept home: 1, without a usable answer: 1"));
+        assertTrue("what was kept home is not scored: " + text, text.contains("Step fits the mark: 2 of 3"));
+        assertTrue(text, text.contains("Must see, not lost at the bottom: 0 of 1"));
+        assertTrue(text, text.contains("Steps 1 to 5 for must_see: 0 1 0 0 0\n"));
+        assertTrue(text, text.contains("Steps 1 to 5 for nice_to_see: 0 0 0 0 0, no answer: 1"));
+        assertFalse("the final part names no items", text.contains("n001") || text.contains("Gas"));
         assertEquals("Gas leak", report.onlyForOwner());
-        assertTrue(Score.of(Job.NOTIFICATIONS, said, marks, true).toShare().contains("n001 show must_see>silent"));
+        assertTrue(Score.of(Job.NOTIFICATIONS, said, marks, true).toShare().contains("n001 step must_see>2"));
+    }
+
+    @Test
+    public void eachMarkFitsTwoSteps() {
+        Map<Mark, Set<Integer>> fitting = Map.of(Mark.MUST_SEE, Set.of(4, 5), Mark.NICE_TO_SEE, Set.of(3, 4), Mark.SILENT, Set.of(1, 2));
+        fitting.forEach((mark, steps) -> {
+            for (int step = 1; step <= 5; step++) {
+                Score.Report report = Score.of(Job.NOTIFICATIONS, List.of(step("n1", "Words", "STEP: " + step + "\nDO: open")),
+                        Map.of("n1", mark), false);
+                String which = mark + " " + step;
+                assertTrue(which, report.toShare().contains("Step fits the mark: " + (steps.contains(step) ? 1 : 0) + " of 1"));
+                // A must see in the middle is a wrong step, but not lost.
+                assertEquals(which, mark == Mark.MUST_SEE && step < 3, !report.onlyForOwner().isEmpty());
+            }
+        });
     }
 
     @Test
