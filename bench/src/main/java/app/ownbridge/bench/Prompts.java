@@ -5,6 +5,7 @@ package app.ownbridge.bench;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
 
 /**
  * The prompts and their settings, read from one text file. That file can be fetched anew from GitHub, so it is
@@ -91,7 +92,7 @@ final class Prompts {
     }
 
     List<Prompt> of(Job job) {
-        return all.values().stream().filter(prompt -> prompt.job().equals(job.file)).toList();
+        return all.values().stream().filter(prompt -> prompt.job().equals(job.file)).collect(Collectors.toList());
     }
 
     String note() {

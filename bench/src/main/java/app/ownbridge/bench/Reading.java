@@ -11,6 +11,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
 /**
  * Reads the answers of an AI. They come as lines such as "SHOW: silent". Anything else around them, such as
@@ -31,7 +32,7 @@ final class Reading {
     /** The one choice that was named in this field. Naming two is not choosing. */
     static String choice(String answer, String field, List<String> choices) {
         String said = field(answer, field).toLowerCase(Locale.ROOT).replaceAll("[^a-z]+", "_");
-        List<String> named = choices.stream().filter(each -> ("_" + said + "_").contains("_" + each + "_")).toList();
+        List<String> named = choices.stream().filter(each -> ("_" + said + "_").contains("_" + each + "_")).collect(Collectors.toList());
         return named.size() == 1 ? named.get(0) : NONE;
     }
 

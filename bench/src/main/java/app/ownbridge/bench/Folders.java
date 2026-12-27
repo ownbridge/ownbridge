@@ -10,6 +10,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 /** Files in folders: a simple way without AI, and how good a filing is. */
 final class Folders {
@@ -38,7 +39,7 @@ final class Folders {
         words.sort((a, b) -> groups.get(a).size() != groups.get(b).size()
                 ? Integer.compare(groups.get(b).size(), groups.get(a).size()) : a.compareTo(b));
         for (String word : words) {
-            List<Integer> free = groups.get(word).stream().filter(number -> !places.containsKey(number)).toList();
+            List<Integer> free = groups.get(word).stream().filter(number -> !places.containsKey(number)).collect(Collectors.toList());
             if (free.size() >= LEAST) {
                 free.forEach(number -> places.put(number, word));
             }

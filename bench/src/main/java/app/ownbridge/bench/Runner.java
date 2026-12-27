@@ -19,6 +19,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.DoubleAdder;
 import java.util.function.Consumer;
+import java.util.stream.Collectors;
 
 /** Runs lists through AIs, one after the other, and keeps a result after each. Never on the main thread. */
 final class Runner {
@@ -220,7 +221,7 @@ final class Runner {
         switch (round.job()) {
             case FILES: {
                 String answer = answers.get(0).answer();
-                List<String> names = items.stream().map(item -> item.planted().text).toList();
+                List<String> names = items.stream().map(item -> item.planted().text).collect(Collectors.toList());
                 return Folders.report(items, Reading.places(answer == null ? "" : answer, items.size()), withNumbers)
                         + "\nPlain code beside it:\n" + Folders.report(items, Folders.byWord(names), withNumbers);
             }
@@ -273,7 +274,7 @@ final class Runner {
     }
 
     private static String times(List<Got> answers) {
-        List<Long> times = answers.stream().filter(got -> got.answer() != null).map(Got::millis).sorted().toList();
+        List<Long> times = answers.stream().filter(got -> got.answer() != null).map(Got::millis).sorted().collect(Collectors.toList());
         String why = answers.stream().map(Got::why).filter(each -> each != null).findFirst().orElse(null);
         long failed = answers.stream().filter(got -> got.why() != null).count();
         double cost = answers.stream().mapToDouble(Got::cost).sum();

@@ -8,6 +8,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
  * Reads the lists of made-up items. The first line is "version: 1". An item starts with a line such as
@@ -71,6 +72,6 @@ final class Lists {
 
     /** The practice items or the final ones, and at most so many. */
     List<Item> part(boolean isFinal, int most) {
-        return items.stream().filter(item -> item.isFinal() == isFinal).limit(most).toList();
+        return items.stream().filter(item -> item.isFinal() == isFinal).limit(most).collect(Collectors.toList());
     }
 }

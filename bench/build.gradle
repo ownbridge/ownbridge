@@ -48,6 +48,7 @@ android {
         }
         buildTypes { debug { signingConfig signingConfigs.throwaway } }
     }
+    lint { textReport true } // All faults in the log, not only the first.
     sourceSets { main { java.srcDirs += borrowed.get().asFile } }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
