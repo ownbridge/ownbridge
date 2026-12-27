@@ -5,6 +5,7 @@ package app.ownbridge.bench;
 import android.content.Context;
 import android.util.AtomicFile;
 
+import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
@@ -96,7 +97,12 @@ final class Material {
 
     private String asset(String name) {
         try (InputStream in = context.getAssets().open(name)) {
-            return new String(in.readAllBytes(), StandardCharsets.UTF_8);
+            ByteArrayOutputStream all = new ByteArrayOutputStream();
+            byte[] piece = new byte[8192];
+            for (int read = in.read(piece); read >= 0; read = in.read(piece)) {
+                all.write(piece, 0, read);
+            }
+            return new String(all.toByteArray(), StandardCharsets.UTF_8);
         } catch (IOException missing) {
             throw new UncheckedIOException(missing);
         }
