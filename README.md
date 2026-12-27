@@ -30,7 +30,7 @@ The Guard (reads incoming mail and messages, flags scams), the assistant, and a 
 
 Android 12 or later. Official builds are on the Releases page, and every signed build is kept there.
 
-**Install and update with [Obtainium](https://github.com/ImranR98/Obtainium).** Add `https://github.com/ownbridge/ownbridge` in it, switch on "Include prereleases", and put `^ownbridge-[0-9]` in "Filter APKs by regular expression". A release holds two apps, and that picks OwnBridge. Comms is the other one. You need it only to try the test with the AI.
+**Install and update with [Obtainium](https://github.com/ImranR98/Obtainium).** Add `https://github.com/ownbridge/ownbridge` in it, switch on "Include prereleases", and put `ownbridge-[0-9]` in "Filter links by regex", under its additional options. A release holds two apps, and that picks OwnBridge. Comms is the other one. You need it only to try the test with the AI.
 
 - **Why not just open the `.apk`?** Google Play Protect blocks apps that can read notifications when their file is opened from a browser, a messaging app or a file manager. That is about the kind of access, not about a fault it found in OwnBridge. We say so instead of hiding the access from that check. Through Obtainium it installed on the one phone we tried.
 - **To let the Guardian listen,** open its page from its drawer and follow the steps. If Android says "Controlled by restricted setting" or "App was denied access", open App info, tap the three dots at the top right, tap "Allow restricted settings", and try again.
@@ -99,7 +99,7 @@ How they talk (`link`, `CommsLink` in the core and `LinkService` in Comms): the 
 
 **What is sent today:** one made-up message, when the owner taps the test or has switched on the test for a sleeping phone. There is no code yet that could send a real notification. Whoever puts in a key sends that message to Anthropic, under Anthropic's own terms.
 
-**To install Comms:** take `ownbridge-comms-…` from the same release page as OwnBridge, or add this repository to Obtainium a second time with the filter `^ownbridge-comms-` (not tried yet). Update both together. If their versions no longer fit, they say so and nothing is sent.
+**To install Comms:** take `ownbridge-comms-…` from the same release page as OwnBridge, or add this repository to Obtainium a second time with the filter `ownbridge-comms-` (not tried yet). Update both together. If their versions no longer fit, they say so and nothing is sent.
 
 Both apps come from this repository and have the same signing key. So this does not help against a poisoned update.
 
