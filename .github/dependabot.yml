@@ -34,3 +34,6 @@ updates:
     ignore:
       - dependency-name: "com.android.application"
         update-types: ["version-update:semver-major", "version-update:semver-minor"]
+      # The engine for the open models in the bench needs Java 25 from 0.20 on.
+      - dependency-name: "com.google.ai.edge.litertlm:litertlm-android"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]

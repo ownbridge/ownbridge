@@ -1,0 +1,2 @@
+# What other apps can start in the bench. See exported.txt in the top folder for how to read it.
+activity app.ownbridge.bench.MainActivity no-permission

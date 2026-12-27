@@ -4,6 +4,7 @@
 import contextlib
 import io
 import pathlib
+import shutil
 import tempfile
 import unittest
 
@@ -235,6 +236,44 @@ class CheckRulesTest(unittest.TestCase):
     def test_an_unreadable_dump_is_an_error_and_not_a_pass(self):
         with self.assertRaises(ValueError):
             rules.exported_parts('nothing useful')
+
+    def test_the_clipboard_is_only_for_the_file_that_was_named(self):
+        with tempfile.TemporaryDirectory() as folder:
+            code = pathlib.Path(folder, 'java')
+            code.mkdir()
+            (code / 'Results.java').write_text('ClipboardManager board;')
+            self.assertEqual(1, len(rules.source_faults(folder, False)))
+            self.assertEqual([], rules.source_faults(folder, False, clipboard='Results.java'))
+            (code / 'Other.java').write_text('ClipboardManager board; void a() { Log.d("a", "b"); }')
+            self.assertEqual(2, len(rules.source_faults(folder, False, clipboard='Results.java')))
+            self.assertEqual(1, len(rules.source_faults(folder, False, clipboard='Gone.java')))
+
+    def test_the_bench_stays_behind_its_fence(self):
+        real = pathlib.Path(__file__).resolve().parent.parent
+        self.assertEqual([], rules.fence_faults(real))
+        self.assertTrue(rules.fence_faults('/nonexistent'))
+        breaks = {
+            'app/build.gradle': ('dependencies {', "dependencies { implementation project(':bench')"),
+            'comms/src/main/java/app/ownbridge/comms/Door.java': ('import java.net.URL;',
+                                                                 'import app.ownbridge.bench.Mask;'),
+            'bench/build.gradle': ('it.enable = false', 'it.enable = true'),
+            '.github/workflows/build.yml': ('sign release-unsigned.apk ownbridge.apk', 'sign bench.apk x.apk'),
+        }
+        for name, (old, new) in breaks.items():
+            with tempfile.TemporaryDirectory() as folder:
+                for part in ('app', 'comms', 'link', 'bench/build.gradle', 'build.gradle', '.github/workflows'):
+                    copy = pathlib.Path(folder, part)
+                    copy.parent.mkdir(parents=True, exist_ok=True)
+                    if (real / part).is_dir():
+                        shutil.copytree(real / part, copy, ignore=shutil.ignore_patterns('build'))
+                    else:
+                        shutil.copy(real / part, copy)
+                self.assertEqual([], rules.fence_faults(folder))
+                broken = pathlib.Path(folder, name)
+                text = broken.read_text(encoding='utf-8')
+                self.assertIn(old, text)
+                broken.write_text(text.replace(old, new), encoding='utf-8')
+                self.assertEqual(1, len(rules.fence_faults(folder)), name)
 
     def test_an_empty_folder_is_a_fault(self):
         self.assertTrue(rules.source_faults('/nonexistent'))

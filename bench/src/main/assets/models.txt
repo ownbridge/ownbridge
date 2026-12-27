@@ -1,0 +1,9 @@
+# One AI on each line. See Models.java for what each piece means.
+nano | Google's own AI, small | nano | fast
+nano-large | Google's own AI, large | nano | full
+gemma-e2b | Gemma 4 E2B (2.6 GB) | gemma | litert-community/gemma-4-E2B-it-litert-lm/resolve/6e5c4f1e395deb959c494953478fa5cec4b8008f/gemma-4-E2B-it.litertlm | 2588147712 | 181938105e0eefd105961417e8da75903eacda102c4fce9ce90f50b97139a63c
+gemma-e4b | Gemma 4 E4B (3.7 GB) | gemma | litert-community/gemma-4-E4B-it-litert-lm/resolve/28299f30ee4d43294517a4ac93abd6163412f07f/gemma-4-E4B-it.litertlm | 3659530240 | 0b2a8980ce155fd97673d8e820b4d29d9c7d99b8fa6806f425d969b145bd52e0
+# Prices of 27 December 2026, https://platform.claude.com/docs/en/about-claude/pricing
+haiku | Claude Haiku 5.5 | claude | claude-haiku-5-5 | 0.10 | 0.50 | off
+sonnet | Claude Sonnet 5.6 | claude | claude-sonnet-5-6 | 2 | 10 | on
+opus | Claude Opus 5.6 | claude | claude-opus-5-6 | 4 | 20 | on

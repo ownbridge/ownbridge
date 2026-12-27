@@ -1,0 +1,73 @@
+// Copyright 2026 Benjamin Sanchez and the OwnBridge contributors.
+// SPDX-License-Identifier: Apache-2.0
+// The bench: a side app that tries AIs on made-up lists. It is not part of OwnBridge and never released.
+// Two fences, both checked by the build (check_rules.py fence):
+// - It has no release build, so the job with the permanent key gets nothing of it. Comms trusts any app with that
+//   key, and the bench has internet and outside libraries.
+// - Nothing in the core, in Comms or in the link between them may use anything from here.
+plugins { id 'com.android.application' }
+
+// GitHub passes these in. The defaults are for a build on someone's own computer.
+def buildNumber = (findProperty('buildNumber') ?: '1') as int
+def signingFile = System.getenv('OWNBRIDGE_SIGNING_FILE')
+
+// The bench tests the real rule for login codes, and keeps its key in the same way as Comms. So it takes those
+// files as they are, with only the package name changed. A copy in the repository would soon differ.
+def borrowed = layout.buildDirectory.dir('borrowed/java')
+def borrow = tasks.register('borrow', Copy) {
+    from(rootProject.file('app/src/main/java/app/ownbridge/LoginCodes.java'))
+    from(rootProject.file('comms/src/main/java/app/ownbridge/comms/KeyBox.java'))
+    from(rootProject.file('comms/src/main/java/app/ownbridge/comms/KeyShape.java'))
+    into(borrowed.map { it.dir('app/ownbridge/bench') })
+    filteringCharset = 'UTF-8'
+    filter { line -> line.replaceFirst(/^package app\.ownbridge(\.comms)?;/, 'package app.ownbridge.bench;') }
+}
+
+android {
+    namespace 'app.ownbridge.bench'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'app.ownbridge.bench'
+        minSdk 31
+        targetSdk 35
+        versionCode buildNumber
+        versionName "0.3.${buildNumber}"
+        // Phones, and GitHub's virtual phone. The engine for the open models is large.
+        ndk { abiFilters 'arm64-v8a', 'x86_64' }
+        testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
+    }
+    if (signingFile) {
+        signingConfigs {
+            throwaway {
+                storeFile file(signingFile)
+                storeType 'PKCS12'
+                storePassword System.getenv('OWNBRIDGE_SIGNING_PASSWORD')
+                keyAlias 'ownbridge'
+                keyPassword System.getenv('OWNBRIDGE_SIGNING_PASSWORD')
+            }
+        }
+        buildTypes { debug { signingConfig signingConfigs.throwaway } }
+    }
+    sourceSets { main { java.srcDirs += borrowed.get().asFile } }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+androidComponents {
+    beforeVariants(selector().withBuildType('release')) { it.enable = false }
+}
+
+tasks.named('preBuild') { dependsOn borrow }
+
+dependencies {
+    // Google's own AI on the phone. Google's terms, not open source. It answers on the phone, and sends usage figures
+    // to Google. This is why it is not in the core.
+    implementation 'com.google.mlkit:genai-prompt:1.0.0'
+    // Runs open models such as Gemma on the phone itself. Apache 2.0. From 0.20 on it needs Java 25.
+    implementation 'com.google.ai.edge.litertlm:litertlm-android:0.19.0'
+    testImplementation 'junit:junit:4.13.2'                       // EPL 1.0
+    androidTestImplementation 'androidx.test:runner:1.6.2'        // Apache 2.0
+    androidTestImplementation 'androidx.test.ext:junit:1.2.1'     // Apache 2.0
+}

@@ -7,6 +7,10 @@ The layout follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
 
 ## [Unreleased]
 
+### Added
+
+- For the makers, and not part of a release: a test bench, a side app in the repository that tries AIs on made-up lists. OwnBridge and Comms do not use it and do not change.
+
 ### Fixed
 
 - The Guardian's log now also leaves out the words of a message that tells you to type a number, such as "Enter 482913 to continue", or not to share it. It knows how that is said in about a dozen languages, and will still miss some. Before, it needed a word such as "code" or "password".

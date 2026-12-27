@@ -103,6 +103,16 @@ How they talk (`link`, `CommsLink` in the core and `LinkService` in Comms): the 
 
 Both apps come from this repository and have the same signing key. So this does not help against a poisoned update.
 
+## The bench: a side app for trying AIs
+
+`bench` is a third app in this repository. It is a tool for the makers and not part of OwnBridge. It runs made-up notifications, emails, questions and file names through several AIs, on the phone and in the cloud, to see which is good enough for what. It also tries the filter that must take private things out before anything is sent.
+
+- **It sees nothing of yours.** It has no access to notifications, and all its lists are made up (`bench/src/main/assets/lists`). The secrets in them are fake.
+- **It has internet and outside libraries:** Google's library for the phone's own AI, which is not open source and sends usage figures to Google, and LiteRT-LM for open models. That is why it stays apart.
+- **Two fences, checked on every build** (`check_rules.py fence`): it has no release build, so it is never signed with the permanent key and never on the release page. And nothing in the core, in Comms or in the link between them may use it.
+- **Where to get it:** as `bench-throwaway-key` under a run of "Build OwnBridge" in GitHub's Actions. The throwaway key can change. Then Android refuses the update: copy your marks out first, remove the old one and put the marks back.
+- **What a cloud AI gets:** the made-up text, with a key of your own. No made-up secret in it is real.
+
 ## Builds and signing
 
 - **Test build** (`app.apk`, debuggable): made on every push, used by the phone tests and for trying a pull request. Signed with a throwaway key made by the workflow, so it cannot install over the real app.

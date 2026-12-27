@@ -45,6 +45,8 @@ There is nothing else to sign. Contributions are licensed under Apache 2.0, the 
   key store is only in trouble. The check finds `containsAlias`, not a list.
 - **No network code in the core,** and in Comms only in `Door.java`. A new place where the core hands words or an address to
   another app goes in `ways-out.txt`. It must never carry words from a notification.
+- **The bench** (`bench`) has internet and outside libraries. So the core, Comms and the link may not use anything from it, and
+  it is never signed with the permanent key or released (`check_rules.py fence`). Only its results page may use the clipboard.
 - **Exported parts:** what other apps can start is listed in `exported.txt`, with the permission it asks of them.
   A notification listener must ask for Android's own `BIND_NOTIFICATION_LISTENER_SERVICE`.
 - **Special access:** a part that Android can give special access to, such as reading notifications, is listed in

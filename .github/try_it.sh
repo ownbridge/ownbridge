@@ -69,6 +69,15 @@ if [ -n "${TESTS:-}" ]; then
 fi
 echo "=== Comms, the app that goes online"
 run_tests "app.ownbridge.comms.test/androidx.test.runner.AndroidJUnitRunner" ""
+echo "=== The bench, a side app for trying AIs"
+adb install -r bench.apk
+adb install -r bench-tests.apk
+run_tests "app.ownbridge.bench.test/androidx.test.runner.AndroidJUnitRunner" ""
+# A picture of it. Then it goes, so the pictures of OwnBridge below are as on a phone without it.
+mkdir -p screens
+adb shell am start -W -n app.ownbridge.bench/.MainActivity >/dev/null; sleep 3
+adb exec-out screencap -p > screens/0-bench.png
+adb uninstall app.ownbridge.bench.test >/dev/null; adb uninstall app.ownbridge.bench >/dev/null
 
 mkdir -p screens
 # Small pictures in the log, because the log can be read where build files cannot.
