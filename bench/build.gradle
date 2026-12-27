@@ -55,6 +55,10 @@ android {
     }
 }
 
+// The engine for the open models was made with Java 21. Only the bench is built with that, so nothing changes for
+// the core and Comms. GitHub's machine has it (gradle.properties says where to look).
+java { toolchain { languageVersion = JavaLanguageVersion.of(21) } }
+
 androidComponents {
     beforeVariants(selector().withBuildType('release')) { it.enable = false }
 }
