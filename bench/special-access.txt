@@ -1,1 +1,3 @@
-# The bench has no special access at all, so it can never read notifications. This list stays empty.
+# The bench can never read notifications. The one line here is no access to anything of the owner: it is how Android
+# wakes a part of Google's library that sends usage figures to Google. It is a reason to keep that library out of the core.
+service com.google.android.datatransport.runtime.scheduling.jobscheduling.JobInfoSchedulerService android.permission.BIND_JOB_SERVICE
