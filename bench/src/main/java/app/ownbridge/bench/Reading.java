@@ -66,7 +66,9 @@ final class Reading {
             String name = line.group(2).replaceAll("(?i)^new(?: folder)?\\s*[:\\-]\\s*", "")
                     .replaceAll("[^\\p{L}\\p{N} &'\\-]", "").replaceAll("\\s+", " ").strip();
             if (number >= 1 && number <= files && !name.isEmpty()) {
-                places.put(number, known(name.substring(0, Math.min(name.length(), MOST_NAME_CHARS))));
+                String folder = known(name.substring(0, Math.min(name.length(), MOST_NAME_CHARS)));
+                // "boat" and "Boat" are one folder.
+                places.put(number, places.values().stream().filter(folder::equalsIgnoreCase).findFirst().orElse(folder));
             }
         }
         return places;

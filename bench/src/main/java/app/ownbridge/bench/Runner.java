@@ -36,6 +36,7 @@ final class Runner {
     private final Consumer<String> progress;
     private final DoubleAdder spent = new DoubleAdder();
     private volatile boolean stopped;
+    private volatile Thread working;
 
     Runner(Context context, Consumer<String> progress) {
         this.context = context.getApplicationContext();
@@ -45,10 +46,24 @@ final class Runner {
 
     void stop() {
         stopped = true;
+        Thread busy = working;
+        if (busy != null) {
+            busy.interrupt(); // Or it would first finish fetching a few gigabytes.
+        }
     }
 
     /** Returns how it ended, for the screen. */
     String run(List<Round> rounds, Prompts prompts) throws IOException {
+        working = Thread.currentThread();
+        try {
+            return runAll(rounds, prompts);
+        } finally {
+            working = null;
+            Thread.interrupted(); // This thread does other work after this.
+        }
+    }
+
+    private String runAll(List<Round> rounds, Prompts prompts) throws IOException {
         String end = "Finished.";
         for (int i = 0; i < rounds.size() && !stopped; i++) {
             Round round = rounds.get(i);
@@ -57,6 +72,9 @@ final class Runner {
                 String name = ai.prepare(words -> progress.accept(step + words));
                 run(round, ai, name, prompts, step);
             } catch (Ai.AiException failed) { // One AI that does not work must not cost the owner the others.
+                if (stopped) {
+                    break;
+                }
                 material.addResult(true, head(round, round.model().title(), prompts) + "\nCould not start: " + failed.getMessage());
             }
             if (spent.sum() >= MOST_DOLLARS) {
@@ -203,7 +221,7 @@ final class Runner {
                 if (!failed.busy || attempt == WAIT_SECONDS.length || stopped) {
                     return new Got(null, failed.getMessage(), 0, 0);
                 }
-            } catch (RuntimeException fault) { // Or this item would count as one that was not reached.
+            } catch (RuntimeException | Error fault) { // Or this item would count as one that was not reached.
                 return new Got(null, "A fault in the bench: " + fault, 0, 0);
             }
             try {
@@ -234,7 +252,11 @@ final class Runner {
                     spans.addAll(answer == null ? List.of() : Reading.privateWords(answer, text));
                     score.add(items.get(i), Mask.merge(spans), LoginCodes.mayHold(text));
                 }
-                return "The rules and this AI together.\n" + score.report(withNumbers);
+                long useless = answers.stream().filter(got -> got.answer() != null
+                        && Reading.field(got.answer(), "PRIVATE").isEmpty()).count();
+                long failed = answers.stream().filter(got -> got.why() != null).count();
+                return "The rules and this AI together. Without a usable answer: " + (useless + failed)
+                        + (Score.tooMany(useless + failed, items.size()) ? Score.WARNING : "") + "\n" + score.report(withNumbers);
             }
             default: {
                 List<Score.Said> said = new ArrayList<>();
@@ -256,7 +278,7 @@ final class Runner {
     /** All that is needed to compare this score with a later one. */
     private String head(Round round, String name, Prompts prompts) {
         return "== " + round.job().file + ", " + (round.isFinal() ? "final" : "practice") + ", " + name
-                + "\nPrompt " + round.prompt().name() + " of version " + prompts.version
+                + "\nPrompt " + round.prompt().name() + " of version " + prompts.version + " (" + Integer.toHexString(round.prompt().text().hashCode()) + ")"
                 + (round.prompt().thinking() ? ", thinking" : "")
                 // Claude chooses its own.
                 + (round.model().isOnPhone() ? ", temperature " + round.prompt().temperature() : "")

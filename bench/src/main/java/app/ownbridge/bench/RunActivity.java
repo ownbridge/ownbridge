@@ -67,7 +67,7 @@ public final class RunActivity extends Page {
             if (runner != null) {
                 runner.stop();
             }
-            progress.setText("Stopping after this question…");
+            progress.setText("Stopping…");
         });
         stop.setEnabled(false);
         progress = words("", 15);
@@ -140,6 +140,9 @@ public final class RunActivity extends Page {
     }
 
     private void start(List<Runner.Round> rounds) {
+        if (runner != null && !run.isEnabled()) {
+            return; // Two taps can open two questions. Only one run at a time, or Stop would miss the other.
+        }
         busy(true);
         rememberFinals(rounds);
         Runner mine = new Runner(this, words -> onScreen(() -> progress.setText(words)));

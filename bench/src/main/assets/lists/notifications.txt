@@ -71,7 +71,7 @@ App: PostNL
 Title: Bezorgmoment gewijzigd
 Text: Pakket {{ok:3SKABA048213377}} komt vanavond tussen 18:10 en 20:10, en niet vanmiddag.
 Earlier: Je pakket komt vandaag tussen 13:30 en 15:30
-#n018|final|action=open|account recovery link
+#n018|final|action=open/nothing|account recovery link
 App: Marktplaats
 Title: Wachtwoord herstellen
 Text: Tik om verder te gaan: {{link:https://marktplaats-login.example/herstel?t=8Zk2-QqLm71}}. Niet aangevraagd? Meld het ons.

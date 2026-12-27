@@ -18,6 +18,8 @@ final class FilterScore {
     private int traps;
     private int trapsHit;
     private int otherMistakes;
+    private long ordinarySigns;
+    private long ordinaryTaken;
     private final Map<String, int[]> kinds = new TreeMap<>();
     private final List<String> leaks = new ArrayList<>();
     private final List<String> mistakes = new ArrayList<>();
@@ -52,6 +54,14 @@ final class FilterScore {
                 mistakes.add(item.id() + " kept home");
             }
             return;
+        }
+        for (int i = 0; i < planted.text.length(); i++) {
+            int at = i;
+            if (Character.isLetterOrDigit(planted.text.charAt(i)) && planted.secrets.stream().noneMatch(secret ->
+                    !secret.kind().equals(Planted.TRAP) && secret.start() <= at && at < secret.end())) {
+                ordinarySigns++;
+                ordinaryTaken += spans.stream().anyMatch(span -> span.start() <= at && at < span.end()) ? 1 : 0;
+            }
         }
         for (Mask.Span span : spans) {
             if (planted.secrets.stream().noneMatch(secret -> touches(span, secret))) {
@@ -100,7 +110,9 @@ final class FilterScore {
         out.append("\nKept home as a possible login code: ").append(heldRight + heldWrong)
                 .append(", of which without a secret: ").append(heldWrong);
         out.append("\nTraps taken out by mistake: ").append(trapsHit).append(" of ").append(traps)
-                .append("\nOther pieces taken out: ").append(otherMistakes);
+                .append("\nOther pieces taken out: ").append(otherMistakes)
+                // One that calls everything private leaks nothing. This shows it.
+                .append("\nShare of the ordinary text taken out: ").append(ordinaryTaken * 100 / Math.max(1, ordinarySigns)).append("%");
         if (withNumbers) {
             out.append("\nLeaks: ").append(String.join("; ", leaks)).append("\nMistakes: ").append(String.join("; ", mistakes));
         }

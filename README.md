@@ -35,7 +35,7 @@ Android 12 or later. Official builds are on the Releases page, and every signed 
 - **Why not just open the `.apk`?** Google Play Protect blocks apps that can read notifications when their file is opened from a browser, a messaging app or a file manager. That is about the kind of access, not about a fault it found in OwnBridge. We say so instead of hiding the access from that check. Through Obtainium it installed on the one phone we tried.
 - **To let the Guardian listen,** open its page from its drawer and follow the steps. If Android says "Controlled by restricted setting" or "App was denied access", open App info, tap the three dots at the top right, tap "Allow restricted settings", and try again.
 
-To build it yourself: Android SDK 35 and Gradle, then `gradle assembleDebug`. A build on your own computer is signed with Android's debug key.
+To build it yourself: Android SDK 35 and Gradle with Java 17, then `gradle :app:assembleDebug :comms:assembleDebug`. The bench (below) also needs Java 21. A build on your own computer is signed with Android's debug key.
 
 To run the tests:
 

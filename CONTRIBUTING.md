@@ -36,7 +36,7 @@ There is nothing else to sign. Contributions are licensed under Apache 2.0, the 
 
 ## Safety rules for the code
 
-`.github/check_rules.py` checks the first seven on every pull request. It catches slips, not every way round. The rest is up to you and the reviewer.
+`.github/check_rules.py` checks the first eight on every pull request. It catches slips, not every way round. The rest is up to you and the reviewer.
 
 - **No logging** in the app, and no clipboard. Other apps, or a computer on the cable, may read them.
 - **Every text field** asks the keyboard not to learn from it (`IME_FLAG_NO_PERSONALIZED_LEARNING`). No `SearchView`, which hides its field.

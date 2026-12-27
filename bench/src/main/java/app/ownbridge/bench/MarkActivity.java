@@ -3,6 +3,7 @@
 package app.ownbridge.bench;
 
 import android.os.Bundle;
+import android.os.SystemClock;
 import android.widget.EditText;
 import android.widget.TextView;
 
@@ -13,10 +14,13 @@ import app.ownbridge.bench.Score.Mark;
 /** Where the owner says of each made-up notification what he would want. The AIs are measured against this. */
 public final class MarkActivity extends Page {
     private static final String[] NAMES = {"must see", "nice to see", "silent"};
+    /** Right after a new one comes up, a tap was still meant for the one before. */
+    private static final int TOO_SOON_MS = 500;
 
     private List<Lists.Item> items;
     private Marks marks;
     private int at;
+    private long shownAt;
     private TextView progress;
     private TextView notification;
     private TextView current;
@@ -30,7 +34,7 @@ public final class MarkActivity extends Page {
         at = firstOpen();
         progress = words("", 14);
         notification = words("", 18);
-        notification.setMinLines(7);
+        notification.setMinLines(9);
         current = words("", 14);
         button("Must see", () -> mark(Mark.MUST_SEE));
         button("Nice to see", () -> mark(Mark.NICE_TO_SEE));
@@ -56,6 +60,7 @@ public final class MarkActivity extends Page {
 
     private void go(int next) {
         at = Math.max(0, Math.min(items.size() - 1, next));
+        shownAt = SystemClock.uptimeMillis();
         Lists.Item item = items.get(at);
         progress.setText((at + 1) + " of " + items.size() + ". Marked: " + marks.all(items).size());
         notification.setText(item.planted().text);
@@ -64,6 +69,9 @@ public final class MarkActivity extends Page {
     }
 
     private void mark(Mark mark) {
+        if (SystemClock.uptimeMillis() - shownAt < TOO_SOON_MS) {
+            return;
+        }
         marks.set(items.get(at), mark);
         if (at == items.size() - 1) {
             go(firstOpen());

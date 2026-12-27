@@ -24,6 +24,8 @@ final class Score {
     static final List<String> TOOLS = List.of("calendar", "reminder", "weather", "notes", "find_file", "find_message",
             "budget", "search", "answer", "not_sure");
 
+    static final String WARNING = "\nTOO MANY WITHOUT AN ANSWER, so these scores say little.";
+
     private final Map<String, int[]> right = new TreeMap<>();
     private final List<String> mistakes = new ArrayList<>();
     private final List<String> missedMustSee = new ArrayList<>();
@@ -48,13 +50,18 @@ final class Score {
             }
         }
         StringBuilder out = new StringBuilder("Items: " + all.size() + ", kept home: " + score.held
-                + ", without a usable answer: " + score.unreadable);
+                + ", without a usable answer: " + score.unreadable + (tooMany(score.unreadable, all.size()) ? WARNING : ""));
         score.right.forEach((what, count) -> out.append('\n').append(what.substring(2)).append(": ")
                 .append(count[0]).append(" of ").append(count[1]));
         if (withNumbers) {
             out.append("\nMistakes: ").append(String.join("; ", score.mistakes));
         }
         return new Report(out.toString(), String.join("\n\n", score.missedMustSee));
+    }
+
+    /** No answer counts as "show", so an AI that always fails would never miss a thing. */
+    static boolean tooMany(long unusable, int all) {
+        return unusable * 10 > all;
     }
 
     /** The number in front only keeps the lines in order. */

@@ -41,6 +41,9 @@ final class Claude implements Ai {
             if (reply.status() != 200) {
                 throw refused(reply.status(), said);
             }
+            if (said.optString("stop_reason").equals("max_tokens")) {
+                throw new AiException("The answer did not fit in the room for it.", false);
+            }
             JSONObject used = said.getJSONObject("usage");
             return new Answer(words(said), (used.getInt("input_tokens") * model.priceIn()
                     + used.getInt("output_tokens") * model.priceOut()) / 1_000_000);

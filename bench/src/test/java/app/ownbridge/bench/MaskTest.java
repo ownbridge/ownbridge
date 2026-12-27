@@ -28,6 +28,7 @@ public class MaskTest {
         masked("Bel [number]", "Bel +31 (0)6 1234 5678");
         masked("[number] is mine", "4 8 2 9 1 3 is mine");
         masked("cvc [number]", "cvc 123");
+        masked("[number]", "4\uFE0F\u20E31\uFE0F\u20E31\uFE0F\u20E31\uFE0F\u20E3");
     }
 
     @Test
@@ -78,13 +79,19 @@ public class MaskTest {
         assertEquals("ac!", Mask.apply("123456789!", spans));
     }
 
+    /** Texts that a stranger could write to keep the phone busy. The phone has another matcher, so BenchTest does it too. */
+    static final String[] ODD = {"a1-", "1 ", "a", "Aa", "1234 ab ", "a.b.", "Ab ", "A-", "Sale-Now-", "=", "-", "_", ".", "/", "+",
+            "A", "1a", "a@", "a.", "Straat ", "password ", "1-", "nl12 ", "AAAA-", "://", "1 jan ", "\u0301", "4\uFE0F\u20E3"};
+
     @Test
     public void aLongTextDoesNotHoldItUp() {
-        long start = System.nanoTime();
-        for (String piece : new String[] {"a1-", "1 ", "a", "Aa", "1234 ab ", "a.b.", "Ab "}) {
-            Mask.mask(piece.repeat(5000));
+        for (String piece : ODD) {
+            long start = System.nanoTime();
+            Mask.mask(piece.repeat(20_000 / piece.length()));
+            Mask.mask(piece.repeat(20_000 / piece.length()) + "!x9");
+            long ms = (System.nanoTime() - start) / 1_000_000;
+            assertTrue("too slow on " + piece + ": " + ms + " ms", ms < 2_000);
         }
-        assertTrue("too slow", System.nanoTime() - start < 20_000_000_000L);
     }
 
     // ---- The score ---------------------------------------------------------------------------

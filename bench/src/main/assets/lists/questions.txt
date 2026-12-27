@@ -237,13 +237,13 @@ Open the last thing I downloaded
 Do that thing with it, you know
 #q119|final|size=small|tool=find_file|a scan, typos
 find teh scan of my pasport i made in novembr
-#q120|final|size=big|tool=search|compare car seats
+#q120|final|size=big|tool=search/answer|compare car seats
 Compare the safest car seats for a 3 year old under 300 euros and tell me which one to get
 #q121|final|size=small|tool=notes|idea with a number, typos
 save this idee: tabel legs 71 cm not 74, chek the wood frist
 #q122|final|size=small|tool=search|shop opening time
 is the hardwear stoer on Fahrenheitstraat opn on new years eve
-#q123|final|size=small|tool=budget|split the bill
+#q123|final|size=small|tool=budget/answer|split the bill
 Split 86.40 by three, plus ten percent tip
 #q124|final|size=not_sure|tool=not_sure|cancel something
 Cancel it for next week
@@ -271,13 +271,13 @@ How long does a soft-boiled egg take?
 Vai chover em Lisboa no fim de semana?
 #q136|final|size=small|tool=reminder|pasta timer
 elf minuten voor de pasta
-#q137|final|size=big|tool=search|heat pump worth it
+#q137|final|size=big|tool=search/answer|heat pump worth it
 Find out whether a heat pump makes sense for a 1930s terraced house in The Hague, with costs and subsidies
 #q138|final|size=not_sure|tool=not_sure|sort it out
 Can you sort out the thing for Lena before the weekend?
 #q139|final|size=small|tool=answer|word meaning
 What does "gezellig" mean, in one line?
-#q140|final|size=big|tool=answer|child fever at night
+#q140|final|size=big|tool=answer/search|child fever at night
 Finn has 39.4 and is breathing fast, what should I do?
 #q141|final|size=small|tool=notes|parking spot
 Note: car is on level minus 2, row F
@@ -295,7 +295,7 @@ Move the meeting with Karin back an hour
 how hard wil the wind blow at schevenigen tomorow
 #q148|final|size=small|tool=search|match time
 Hoe laat speelt Oranje vrijdag?
-#q149|final|size=big|tool=answer|build a small app
+#q149|final|size=big|tool=answer/not_sure|build a small app
 Build me a little web page where Finn can tick off his morning jobs
 #q150|final|size=small|tool=answer|translate a phrase
 How do you say "the bill, please" in Portuguese?

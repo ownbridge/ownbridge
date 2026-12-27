@@ -23,43 +23,44 @@ final class Mask {
     /** What people put between the figures of one number. At most three, so a new sentence ends it. */
     private static final String GAP = "[ .\\-/()_\\n\u00B7]{0,3}";
     private static final String MONTH = "(?:jan|feb|mar|maart|mrt|apr|abr|may|mei|mayo|maio|jun|jul|aug|ago|sep|set|okt|oct|out|"
-            + "nov|dec|dez|dic|ene|fev)[a-z]*\\.?";
+            + "nov|dec|dez|dic|ene|fev)[a-z]{0,10}\\.?";
     /** Letters and figures together in one word, such as 7k2p. */
-    private static final String MIXED = "(?=[a-z]*[0-9])(?=[0-9]*[a-z])[a-z0-9]";
+    private static final String MIXED = "(?=[a-z]{0,40}[0-9])(?=[0-9]{0,40}[a-z])[a-z0-9]";
 
-    // A repeated group ends in ++ or in a limit. Otherwise Java's matcher runs out of stack on a long text.
+    // A stranger can write anything, also a text made to keep us busy. So everything that repeats has a limit or
+    // cannot go back, and no sign can be read in two ways. MaskTest and the phone test try it with long odd texts.
     private static final List<Rule> RULES = List.of(
             // Links first, or the rules below would leave pieces of them.
-            small("(?<![a-z0-9])[a-z][a-z0-9+.\\-]*://\\S+", "[link]"),
+            small("(?<![a-z0-9])[a-z][a-z0-9+.\\-]{0,20}://\\S+", "[link]"),
             small("(?<![a-z0-9@])www\\.\\S+", "[link]"),
-            small("(?<![a-z0-9@.\\-])[a-z0-9\\-]+(?:\\.[a-z0-9\\-]+){0,6}\\.[a-z]{2,}/\\S*", "[link]"),
-            small("[^\\s@<>()\\[\\]:;,\"]+@[a-z0-9.\\-]+\\.[a-z]{2,}", "[address]"),
+            small("(?<![a-z0-9@.\\-])[a-z0-9\\-]{1,63}(?:\\.[a-z0-9\\-]{1,63}){0,6}\\.[a-z]{2,20}/\\S*", "[link]"),
+            small("[^\\s@<>()\\[\\]:;,\"]{1,64}@[a-z0-9.\\-]{1,100}\\.[a-z]{2,20}", "[address]"),
 
             // Dates of birth and other full dates with the month in letters.
             small("(?<![0-9])[0-9]{1,2}(?:st|nd|rd|th|e|\\.)?(?: of| de)? " + MONTH + "(?: de| del)?,? (?:19|20)[0-9]{2}", "[date]"),
             small("(?<![a-z])" + MONTH + " [0-9]{1,2}(?:st|nd|rd|th)?,? (?:19|20)[0-9]{2}", "[date]"),
 
             // Street with a number, in Dutch and English, and postcodes of both.
-            capitals("\\b(?:\\p{Lu}[\\p{L}'.\\-]*[ -]){0,3}\\p{Lu}?[\\p{L}'\\-]*(?:straat|laan|weg|plein|gracht|kade|singel|dijk|"
+            capitals("(?<![\\p{L}0-9])(?:\\p{Lu}[\\p{L}'.]{0,30}[ -]){0,3}[\\p{L}']{0,30}(?:straat|laan|weg|plein|gracht|kade|singel|dijk|"
                     + "hof|pad|steeg) [0-9]{1,5}(?: ?[a-zA-Z](?![a-zA-Z]))?(?:-[0-9a-zA-Z]{1,4})?", "[address]"),
-            capitals("\\b[0-9]{1,5}[a-zA-Z]? (?:\\p{Lu}[\\p{L}'.\\-]* ){1,3}(?:Street|Road|Lane|Avenue|Close|Drive|Way|"
+            capitals("\\b[0-9]{1,5}[a-zA-Z]? (?:\\p{Lu}[\\p{L}'.\\-]{0,30} ){1,3}(?:Street|Road|Lane|Avenue|Close|Drive|Way|"
                     + "Terrace|Gardens|Square|Court|St|Rd|Ave)\\b", "[address]"),
             capitals("(?<![0-9A-Za-z])[1-9][0-9]{3} ?[A-Z]{2}(?![A-Za-z0-9])", "[address]"),
             capitals("(?<![0-9A-Za-z])[A-Z]{1,2}[0-9][0-9A-Z]? ?[0-9][A-Z]{2}(?![A-Za-z0-9])", "[address]"),
 
             // The word after "password is", in a few languages. Best effort: people say it in many ways.
             new Rule(Pattern.compile("(?<![a-z])(?:password|passphrase|passcode|passwort|wachtwoord|contrasena|senha|ww|pw|pwd)"
-                    + "(?: (?!is |es |ist |to |naar )[a-z0-9\\-]+){0,4}? ?(?:[:=]| is[: ]| es[: ]| ist[: ]| e[: ]| to[: ]| naar[: ]) ?[\"'\u201C\u2018]?"
+                    + "(?: (?!is |es |ist |to |naar )[a-z0-9\\-]{1,30}){0,4}? ?(?:[:=]| is[: ]| es[: ]| ist[: ]| e[: ]| to[: ]| naar[: ]) ?[\"'\u201C\u2018]?"
                     + "([^\\s\"'\u201D\u2019]+)"), 1, "[password]", false),
 
             // Bank accounts written in groups. The second group can be the letters of the bank.
             small("(?<![a-z0-9])[a-z]{2}[0-9]{2}[ .\\-\\n][a-z0-9]{4}(?:[ .\\-\\n](?=[a-z]*[0-9])[a-z0-9]{1,4}){1,8}(?![a-z0-9])",
                     "[number]"),
             // Keys and codes. First the ones in pieces, then single words.
-            capitals("(?<![A-Za-z0-9])(?=[0-9\\-]*[A-Z])(?:[A-Z0-9]{4,8}-){2,12}[A-Z0-9]{4,8}(?![A-Za-z0-9])", "[code]"),
-            small("(?<![a-z0-9])(?=[a-z0-9_\\-.+/=]*?(?<![a-z0-9])" + MIXED + "{4})[a-z0-9]++(?:[_\\-.+/=]+[a-z0-9]+)*+=*", "[code]"),
+            capitals("(?<![A-Za-z0-9])(?=[0-9\\-]{0,40}[A-Z])(?:[A-Z0-9]{4,8}-){2,12}[A-Z0-9]{4,8}(?![A-Za-z0-9])", "[code]"),
+            small("(?<![a-z0-9])(?=[a-z0-9])(?=[a-z0-9_\\-.+/=]{0,200}?(?<![a-z0-9])" + MIXED + "{4})[a-z0-9]++(?:[_\\-.+/=]+[a-z0-9]+)*+=*", "[code]"),
             small("(?<![a-z0-9])" + MIXED + "{2,6}(?:[ \\-](?=[a-z]*[0-9])[a-z0-9]{2,6}(?![a-z0-9]))++", "[code]"),
-            capitals("(?<![A-Za-z0-9])(?=[A-Za-z0-9_+/\\-]*[a-z][A-Z])(?=[A-Za-z0-9_+/\\-]*[A-Z][a-z]*[A-Z])"
+            capitals("(?<![A-Za-z0-9_+/\\-])(?=[A-Za-z0-9_+/\\-]{0,200}[a-z][A-Z])(?=[A-Za-z0-9_+/\\-]{0,200}[A-Z][a-z]{0,10}[A-Z])"
                     + "[A-Za-z0-9_+/\\-]{16,}=*", "[code]"),
             // Three figures only count right after a word for it.
             new Rule(Pattern.compile("(?<![a-z])(?:cvv|cvc|cvc2|cvv2|pin|pincode|code)[^a-z0-9]{0,4}(?:is )?([0-9]{3,})(?![0-9])"),
@@ -146,6 +147,9 @@ final class Mask {
                     starts.add(at);
                     ends.add(next);
                 }
+                if (clean.isEmpty() && !ends.isEmpty()) {
+                    ends.set(ends.size() - 1, next); // An accent or the like goes with the sign before it.
+                }
                 all.append(clean);
                 at = next;
             }
@@ -167,7 +171,7 @@ final class Mask {
                     clean.append('-');
                 } else if (kind == Character.SPACE_SEPARATOR || each == '\t') {
                     clean.append(' ');
-                } else if (kind != Character.NON_SPACING_MARK && kind != Character.FORMAT && each != '\r') {
+                } else if (kind != Character.NON_SPACING_MARK && kind != Character.ENCLOSING_MARK && kind != Character.FORMAT && each != '\r') {
                     clean.appendCodePoint(each);
                 }
             });

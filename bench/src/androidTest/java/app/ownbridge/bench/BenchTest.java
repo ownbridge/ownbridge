@@ -10,6 +10,7 @@ import static org.junit.Assert.assertTrue;
 
 import android.content.Context;
 import android.content.Intent;
+import android.os.SystemClock;
 
 import androidx.test.core.app.ActivityScenario;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
@@ -65,6 +66,44 @@ public class BenchTest {
         assertEquals(Mark.NICE_TO_SEE, marks.of(items.get(1)));
         assertEquals(Mark.SILENT, marks.of(items.get(119)));
         assertEquals(3, marks.all(items).size());
+    }
+
+    /** Android has another matcher than the computer that runs the plain tests, so the filter is tried here too. */
+    @Test
+    public void theFilterWorksOnThePhoneItself() {
+        assertEquals("Card [number], naar [number] voor", Mask.mask("Card 4111 1111 1111 1111, naar NL91 ABNA 0417 1643 00 voor"));
+        assertEquals("Klik [link] of mail [address]", Mask.mask("Klik https://bank.example/login?t=abc of mail jan@post.example"));
+        assertEquals("[code] wachtwoord is [password]", Mask.mask("AB7 4RK 28 wachtwoord is tulp"));
+        assertEquals("See you at 18:05 on platform 5b.", Mask.mask("See you at 18:05 on platform 5b."));
+        FilterScore score = new FilterScore();
+        for (Lists.Item item : material.list(Job.FILTER).part(false, 999)) {
+            score.add(item, Mask.find(item.planted().text), LoginCodes.mayHold(item.planted().text));
+        }
+        assertEquals(score.report(true), 0, score.fixedLeaks());
+        for (String piece : new String[] {"A-", "Sale-Now-", "=", "-", "a", "1 ", "a1-", "a.b.", "Ab ", "1234 ab "}) {
+            long start = SystemClock.elapsedRealtime();
+            Mask.mask(piece.repeat(10_000 / piece.length()));
+            long ms = SystemClock.elapsedRealtime() - start;
+            assertTrue("too slow on " + piece + ": " + ms + " ms", ms < 5_000);
+        }
+    }
+
+    @Test
+    public void aSecondTapDoesNotMarkTheNextOne() {
+        try (ActivityScenario<MarkActivity> scenario = ActivityScenario.launch(new Intent(app, MarkActivity.class))) {
+            SystemClock.sleep(700);
+            scenario.onActivity(open -> {
+                android.view.View silent = null;
+                for (int i = 0; i < open.page.getChildCount(); i++) {
+                    if (open.page.getChildAt(i) instanceof android.widget.Button button && button.getText().toString().equals("Silent")) {
+                        silent = button;
+                    }
+                }
+                silent.performClick();
+                silent.performClick();
+            });
+            assertEquals(1, new Marks(app).all(items).size());
+        }
     }
 
     @Test

@@ -133,6 +133,7 @@ public class BenchRulesTest {
     public void placesOfFilesAreReadByNumber() {
         Map<Integer, String> places = Reading.places("Here you are:\n1: money\n2. New folder: Boat <b>\n- 3: Not sure\n99: Home", 3);
         assertEquals(Map.of(1, "Money", 2, "Boat b", 3, "Not sure"), places);
+        assertEquals(Map.of(1, "Boat", 2, "Boat"), Reading.places("1: Boat\n2: boat", 2));
     }
 
     @Test
@@ -160,6 +161,7 @@ public class BenchRulesTest {
                 new Score.Said(item("n004|final|action=open|x", "A code"), null, true));
         Map<String, Mark> marks = Map.of("n001", Mark.MUST_SEE, "n002", Mark.SILENT, "n003", Mark.NICE_TO_SEE, "n004", Mark.MUST_SEE);
         Score.Report report = Score.of(Job.NOTIFICATIONS, said, marks, false);
+        assertTrue("one of four failed", report.toShare().contains(Score.WARNING));
         assertTrue(report.toShare(), report.toShare().contains("Show or silent right: 3 of 4"));
         assertTrue(report.toShare(), report.toShare().contains("Must see, shown: 1 of 2"));
         assertTrue(report.toShare(), report.toShare().contains("kept home: 1, without a usable answer: 1"));
