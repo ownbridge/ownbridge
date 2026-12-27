@@ -97,8 +97,8 @@ final class Door {
             line.setUseCaches(false);
             line.setRequestMethod("POST");
             line.setRequestProperty("content-type", "application/json");
-            line.setRequestProperty("anthropic-version", "2023-06-01");
-            line.setRequestProperty("x-api-key", key);
+            line.setRequestProperty("anthropic-version", "2026-10-21");
+            line.setRequestProperty("authorization", "Bearer " + key);
             line.setDoOutput(true);
             byte[] bytes = question.getBytes(StandardCharsets.UTF_8);
             line.setFixedLengthStreamingMode(bytes.length);

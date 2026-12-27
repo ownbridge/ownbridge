@@ -42,6 +42,29 @@ final class LoginCodes {
             // in the same way as the words they are looked for in.
             + plain("|код|парол|κωδικ|رمز|كلمة|קוד|סיסמ|कोड|ओटीपी|验证|驗證|密码|密碼|认证|認証|コード|인증|비밀번호"));
 
+    /**
+     * A number that can be a code when only a word such as "enter" stands with it. Not a year, a price, a date
+     * or a time, or far too much would be left out. So a code from 1900 to 2099 is missed here.
+     */
+    private static final String NUMBER = "(?<![a-z0-9.,:/\\-])(?!(?:19|20)[0-9]{2}(?![0-9]))"
+            + "(?:[0-9]{4,8}|[0-9]{3}[ \\-][0-9]{3,4}|[0-9]{4}[ \\-][0-9]{4})(?![a-z0-9%]|[.,:/\\-][0-9])";
+    private static final Pattern HAS_NUMBER = Pattern.compile(NUMBER);
+    /** "Enter 482913 to continue": told to type a number, with no word for a code. */
+    private static final Pattern TYPE_IT = Pattern.compile("(?<![a-z])(?:"
+            + "enter|type|key in|"
+            // Dutch and German
+            + "voer|vul|typ|toets|gib|geben sie|tippe|tippen sie|"
+            // Spanish, Portuguese, Italian and French
+            + "ingresa|ingrese|introduce|introduzca|escribe|digite|digita|insira|introduza|inserisci|immetti|"
+            + "saisis|saisissez|entrez|tapez|"
+            // Polish, Swedish, Danish and Norwegian, Finnish, Indonesian
+            + "wpisz|ange|indtast|tast inn|syota|masukkan)"
+            + "(?![a-z])[^0-9\\n]{0,30}" + NUMBER + plain("|введите") + "[^0-9\\n]{0,30}" + NUMBER);
+    /** What is said about a code and hardly about another number. Only counts with such a number. */
+    private static final Pattern KEEP_IT_SECRET = Pattern.compile("(?:do not|don.?t|never) (?:share|give|tell|forward)|"
+            + "niet (?:delen|doorgeven)|deel [a-z ]{0,20}(?:niet|nooit)|nicht (?:weitergeben|teilen)|niemals? weiter|"
+            + "no (?:lo |la )?compart|nao (?:o |a )?compart|non (?:lo |la )?condivid|ne (?:le |la )?(?:partage|communique)");
+
     private LoginCodes() {
     }
 
@@ -58,8 +81,9 @@ final class LoginCodes {
         for (String name : names) {
             all.append(plain(name)).append('\n');
         }
-        return SIGN_IN.matcher(all).find()
-                && (HAS_CODE.matcher(all).find() || LINK.matcher(all).find());
+        return SIGN_IN.matcher(all).find() && (HAS_CODE.matcher(all).find() || LINK.matcher(all).find())
+                || TYPE_IT.matcher(plain).find()
+                || KEEP_IT_SECRET.matcher(plain).find() && HAS_NUMBER.matcher(plain).find();
     }
 
     /** Small letters without accents, plain figures, dashes and spaces, and none of the signs that nobody can see. */

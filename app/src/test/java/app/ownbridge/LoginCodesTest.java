@@ -27,6 +27,27 @@ public class LoginCodesTest {
     }
 
     @Test
+    public void aNumberToTypeOrToKeepSecretIsFound() {
+        for (String words : new String[] {"Enter 482913 to continue", "Enter 482-913 in the app", "Please type 4829",
+                "Voer 482913 in om door te gaan", "Vul 482 913 in", "Geben Sie 482913 ein", "Ingresa 482913 para continuar",
+                "Digite 482913 para continuar", "Saisissez 482913 pour continuer", "Inserisci 482913 per continuare",
+                "Wpisz 482913", "Введите 482913", "482913. Do not share this with anyone.", "482913, don\u2019t share it",
+                "482913 - deel dit met niemand, deel het nooit", "482913. No lo compartas", "482913. Não compartilhe"}) {
+            assertTrue(words, LoginCodes.mayHold(words));
+        }
+    }
+
+    @Test
+    public void otherNumbersAreKept() {
+        for (String words : new String[] {"Enter now and win 2026 prizes", "Enter to win \u20AC5,000", "Type 12 is out",
+                "Enter before 31-12-2026", "Your order 482913 is on its way", "Doors open 19:30, enter at gate 12",
+                "Do not share your seat", "Vul je tank voor 1.899 per liter", "Take 40% off your next three rides",
+                "Enter the 2027 marathon", "Call 0612345678 about the car"}) {
+            assertFalse(words, LoginCodes.mayHold(words));
+        }
+    }
+
+    @Test
     public void aCodeInAPartOfItsOwnIsFound() {
         assertTrue(LoginCodes.mayHold("482913", "Bank"));
         assertTrue(LoginCodes.mayHold("* 482-913 *", "Bank"));
@@ -57,7 +78,7 @@ public class LoginCodesTest {
     /** A stranger chooses the words, so no words may keep the Guardian busy. */
     @Test(timeout = 5000)
     public void noWordsTakeLong() {
-        for (String piece : new String[] {"a", "1", "-", "1 ", "12-", "code", "a1", "\u0301", "x.", ".a/"}) {
+        for (String piece : new String[] {"a", "1", "-", "1 ", "12-", "code", "a1", "\u0301", "x.", ".a/", "enter ", "enter 1", "deel ", "482913 "}) {
             StringBuilder many = new StringBuilder();
             while (many.length() < 20_000) {
                 many.append(piece);

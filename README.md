@@ -99,7 +99,7 @@ How they talk (`link`, `CommsLink` in the core and `LinkService` in Comms): the 
 
 **What is sent today:** one made-up message, when the owner taps the test or has switched on the test for a sleeping phone. There is no code yet that could send a real notification. Whoever puts in a key sends that message to Anthropic, under Anthropic's own terms.
 
-**To install Comms:** take `ownbridge-comms-…` from the same release page as OwnBridge, or add this repository to Obtainium a second time with the filter `ownbridge-comms-` (not tried yet). Update both together. If their versions no longer fit, they say so and nothing is sent.
+**To install Comms:** take `ownbridge-comms-…` from the same release page as OwnBridge, or add this repository to Obtainium a second time: "Include prereleases" on, `ownbridge-comms-` in "Filter links by regex", and "Try inferring app ID from source code" at the bottom off. With that last one on, Obtainium takes Comms for OwnBridge and says that the app was already added. Update both together. If their versions no longer fit, they say so and nothing is sent.
 
 Both apps come from this repository and have the same signing key. So this does not help against a poisoned update.
 
