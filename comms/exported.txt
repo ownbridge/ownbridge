@@ -1,0 +1,4 @@
+# What other apps can start in Comms. See exported.txt in the top folder for how to read it.
+#
+# Where the core knocks. Any app can connect, and it drops every message that is not from the core.
+service app.ownbridge.comms.LinkService no-permission

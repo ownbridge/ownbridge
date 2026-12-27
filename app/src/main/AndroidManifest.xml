@@ -14,6 +14,8 @@
 
     <!-- Lets a launcher see the other apps, and find the phone, messages, browser and camera apps. -->
     <queries>
+        <!-- Comms, the small app that goes online for OwnBridge. -->
+        <package android:name="app.ownbridge.comms" />
         <intent>
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LAUNCHER" />
@@ -97,6 +99,11 @@
         <activity
             android:name=".GuardianRulesActivity"
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden"
+            android:exported="false"
+            android:theme="@style/SettingsTheme" />
+
+        <activity
+            android:name=".CommsActivity"
             android:exported="false"
             android:theme="@style/SettingsTheme" />
 

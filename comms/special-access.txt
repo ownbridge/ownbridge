@@ -1,0 +1,1 @@
+# Comms has no special access at all, so it can never read notifications. This list stays empty.

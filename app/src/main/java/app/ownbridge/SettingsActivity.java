@@ -111,6 +111,8 @@ public final class SettingsActivity extends LookedActivity {
                 () -> startActivity(new Intent(this, StorageActivity.class))));
         content.addView(rows.action(R.string.guardian, getString(R.string.guardian_summary),
                 () -> startActivity(new Intent(this, GuardianActivity.class))));
+        content.addView(rows.action(R.string.comms, getString(R.string.comms_summary),
+                () -> startActivity(new Intent(this, CommsActivity.class))));
     }
 
     private void addLook() {
