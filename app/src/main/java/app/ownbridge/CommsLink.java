@@ -39,7 +39,7 @@ import app.ownbridge.link.Wire;
 final class CommsLink {
     static final int MOST_WAITING = 20;
     /** Longer than Comms takes at most, so its own words about what went wrong come first. */
-    static final long WAIT_MS = 25_000;
+    static final long WAIT_MS = Wire.CORE_WAITS_MS;
 
     /** What Comms says about itself, or why it says nothing. */
     static final class Status {
@@ -60,21 +60,50 @@ final class CommsLink {
         }
     }
 
-    /** One question on its way. Exactly one of the two is called, once. */
-    private abstract static class Waiting {
+    /** One question on its way. It ends once, whatever goes wrong. */
+    private abstract static class Waiting<T> {
         final int what;
         final Bundle data;
         final long askedAt = SystemClock.elapsedRealtime(); // This clock also runs while the phone sleeps.
+        private final Consumer<T> done;
         boolean sent;
+        private boolean ended;
 
-        Waiting(int what, Bundle data) {
+        Waiting(int what, Bundle data, Consumer<T> done) {
             this.what = what;
             this.data = data;
+            this.done = done;
         }
 
-        abstract void answered(Bundle reply);
+        abstract T read(Bundle reply);
 
-        abstract void failed(Outcome why);
+        abstract T none(Outcome why);
+
+        final void answered(Bundle reply) {
+            T answer;
+            try {
+                answer = read(reply);
+            } catch (RuntimeException unreadable) {
+                answer = none(Outcome.FAULT);
+            }
+            end(answer);
+        }
+
+        final void failed(Outcome why) {
+            end(none(why));
+        }
+
+        private void end(T answer) {
+            if (ended) {
+                return;
+            }
+            ended = true;
+            try {
+                done.accept(answer);
+            } catch (RuntimeException theirs) {
+                // A fault of whoever asked. The other questions go on.
+            }
+        }
     }
 
     private static final Handler WORK = startThread();
@@ -84,7 +113,7 @@ final class CommsLink {
     }));
 
     // Only for the link's own thread.
-    private static final SparseArray<Waiting> WAITING = new SparseArray<>();
+    private static final SparseArray<Waiting<?>> WAITING = new SparseArray<>();
     private static Context app;
     private static ServiceConnection connection;
     private static Messenger comms;
@@ -97,35 +126,31 @@ final class CommsLink {
     static void test(Context context, Consumer<Answer> done) {
         Slip madeUp = new Slip(context.getString(R.string.comms_test_app),
                 context.getString(R.string.comms_test_title), context.getString(R.string.comms_test_line));
-        ask(context, new Waiting(Wire.ASK, Wire.pack(madeUp)) {
+        ask(context, new Waiting<Answer>(Wire.ASK, Wire.pack(madeUp), done) {
             @Override
-            void answered(Bundle reply) {
-                done.accept(Wire.answer(reply));
+            Answer read(Bundle reply) {
+                return Wire.answer(reply);
             }
 
             @Override
-            void failed(Outcome why) {
-                done.accept(Answer.none(why));
+            Answer none(Outcome why) {
+                return Answer.none(why);
             }
         });
     }
 
     /** Asks Comms how it is. The answer comes on the link's own thread. Nothing goes online for this. */
     static void status(Context context, Consumer<Status> done) {
-        ask(context, new Waiting(Wire.HOW_ARE_YOU, new Bundle()) {
+        ask(context, new Waiting<Status>(Wire.HOW_ARE_YOU, new Bundle(), done) {
             @Override
-            void answered(Bundle reply) {
+            Status read(Bundle reply) {
                 String key = reply.getString(Wire.KEY);
-                done.accept(key == null ? none(Outcome.FAULT) : new Status(Outcome.ANSWERED, key,
-                        reply.getInt(Wire.USED_TODAY), reply.getInt(Wire.MOST_A_DAY), ticketIn(reply)));
+                return key == null ? none(Outcome.FAULT) : new Status(Outcome.ANSWERED, key,
+                        reply.getInt(Wire.USED_TODAY), reply.getInt(Wire.MOST_A_DAY), ticketIn(reply));
             }
 
             @Override
-            void failed(Outcome why) {
-                done.accept(none(why));
-            }
-
-            private Status none(Outcome why) {
+            Status none(Outcome why) {
                 return new Status(why, "", 0, 0, null);
             }
         });
@@ -133,28 +158,28 @@ final class CommsLink {
 
     // ---- On the link's own thread ----------------------------------------------------------
 
-    private static void ask(Context context, Waiting question) {
+    private static void ask(Context context, Waiting<?> question) {
         Context whole = context.getApplicationContext();
-        WORK.post(() -> carefully(() -> {
-            app = whole;
-            Outcome absent = whyNotThere();
-            if (absent != null) {
-                question.failed(absent);
-                return;
+        WORK.post(() -> {
+            try {
+                app = whole;
+                Outcome absent = WAITING.size() >= MOST_WAITING ? Outcome.TOO_MANY : whyNotThere();
+                if (absent != null) {
+                    question.failed(absent);
+                    return;
+                }
+                int number = ++lastNumber;
+                WAITING.put(number, question);
+                WORK.postDelayed(() -> fail(number, Outcome.NO_ANSWER), WAIT_MS);
+                if (comms != null) {
+                    send(number);
+                } else if (connection == null) {
+                    connect();
+                }
+            } catch (RuntimeException fault) { // If it does wait already, its time runs out, and it ends once.
+                question.failed(Outcome.FAULT);
             }
-            if (WAITING.size() >= MOST_WAITING) {
-                question.failed(Outcome.TOO_MANY);
-                return;
-            }
-            int number = ++lastNumber;
-            WAITING.put(number, question);
-            WORK.postDelayed(() -> carefully(() -> fail(number, Outcome.NO_ANSWER)), WAIT_MS);
-            if (comms != null) {
-                send(number);
-            } else if (connection == null) {
-                connect();
-            }
-        }));
+        });
     }
 
     /** Null if Comms is there and is ours. Asked again before each message, as an app can be replaced. */
@@ -181,13 +206,8 @@ final class CommsLink {
 
             @Override
             public void onServiceDisconnected(ComponentName name) {
-                if (connection == this) { // It died. Android connects again by itself.
-                    comms = null;
-                    for (int number : numbers()) {
-                        if (WAITING.get(number).sent) {
-                            fail(number, Outcome.NO_ANSWER);
-                        }
-                    }
+                if (connection == this) { // It died or was stopped. The next question connects anew.
+                    failAll(Outcome.NO_ANSWER);
                 }
             }
 
@@ -204,14 +224,20 @@ final class CommsLink {
             }
         };
         Intent service = new Intent().setComponent(new ComponentName(Wire.COMMS, Wire.SERVICE));
-        if (!app.bindService(service, Context.BIND_AUTO_CREATE,
-                command -> WORK.post(() -> carefully(command)), connection)) {
+        boolean bound;
+        try {
+            bound = app.bindService(service, Context.BIND_AUTO_CREATE,
+                    command -> WORK.post(() -> carefully(command)), connection);
+        } catch (RuntimeException refused) {
+            bound = false;
+        }
+        if (!bound) {
             failAll(Outcome.NO_CONTACT);
         }
     }
 
     private static void send(int number) {
-        Waiting question = WAITING.get(number);
+        Waiting<?> question = WAITING.get(number);
         if (question == null || question.sent) {
             return;
         }
@@ -226,7 +252,7 @@ final class CommsLink {
         try {
             comms.send(message);
             question.sent = true;
-        } catch (RemoteException gone) {
+        } catch (RemoteException | RuntimeException gone) {
             fail(number, Outcome.NO_CONTACT);
         }
     }
@@ -236,7 +262,7 @@ final class CommsLink {
         if (app == null || !SameOwner.sent(app, reply.sendingUid, Wire.COMMS)) {
             return;
         }
-        Waiting question = WAITING.get(reply.arg1);
+        Waiting<?> question = WAITING.get(reply.arg1);
         if (question == null) {
             return;
         }
@@ -252,7 +278,7 @@ final class CommsLink {
     }
 
     private static void fail(int number, Outcome why) {
-        Waiting question = WAITING.get(number);
+        Waiting<?> question = WAITING.get(number);
         if (question != null) {
             WAITING.remove(number);
             letGoIfIdle();
@@ -272,7 +298,11 @@ final class CommsLink {
             ServiceConnection old = connection;
             connection = null;
             comms = null;
-            app.unbindService(old);
+            try {
+                app.unbindService(old);
+            } catch (RuntimeException alreadyGone) {
+                // Then there is nothing to let go of.
+            }
         }
     }
 
@@ -292,16 +322,15 @@ final class CommsLink {
                 && SameOwner.sent(app, ticket.getCreatorUid(), Wire.COMMS) ? ticket : null;
     }
 
-    /** This thread is in the home screen's process, so a fault here must not take home down. */
+    /**
+     * This thread is in the home screen's process, so a fault here must not take home down. A question that
+     * was hit by it ends when its time is up. The others go on.
+     */
     private static void carefully(Runnable work) {
         try {
             work.run();
         } catch (RuntimeException fault) {
-            try {
-                failAll(Outcome.FAULT);
-            } catch (RuntimeException again) {
-                // What still waits is told so when its time is up.
-            }
+            // Said above.
         }
     }
 

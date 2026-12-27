@@ -238,6 +238,8 @@ guardian() {
   adb shell cat /sdcard/ui.xml | grep -oE 'text="[^"]+"' | head -40
   tap_text "Apps to log"; sleep 3; adb shell uiautomator dump /sdcard/ui.xml >/dev/null
   adb shell cat /sdcard/ui.xml | grep -oE 'text="[^"]+"' | head -12
+  local opened=no
+  if adb shell cat /sdcard/ui.xml | grep -q "Paste a key here"; then opened=yes; fi
   back
   # The numbers and the help hold nobody's words, so these are real pictures.
   tap_text "Summary"; shot 8-guardian-summary 3; back; sleep 1
@@ -282,11 +284,14 @@ comms() {
   tap_text "AI key"; shot 8-comms-key-must-be-black 4
   adb shell uiautomator dump /sdcard/ui.xml >/dev/null
   adb shell cat /sdcard/ui.xml | grep -oE 'text="[^"]+"' | head -12
+  local opened=no
+  if adb shell cat /sdcard/ui.xml | grep -q "Paste a key here"; then opened=yes; fi
   back
   adb uninstall app.ownbridge.comms >/dev/null
   tap_text "The Comms app"; shot 8-comms-missing 3
   adb install -r comms.apk >/dev/null
   adb shell input keyevent KEYCODE_HOME; sleep 2
+  [ "$opened" = yes ]
 }
 comms || echo "::warning::Not all pictures of Comms could be made."
 guardian || echo "::warning::Not all pictures of the Guardian could be made."

@@ -6,7 +6,8 @@ import java.util.regex.Pattern;
 
 /** Makes one short line of plain words out of a stranger's text. Plain Java, so it is tested on a computer. */
 public final class PlainLine {
-    private static final Pattern LINK = Pattern.compile("(?i)(?:[a-z][a-z0-9+.-]*://|www\\.)\\S*");
+    private static final Pattern LINK = Pattern.compile("(?i)(?:[a-z][a-z0-9+.-]*://|www\\.|mailto:)\\S*"
+            + "|(?i)\\b(?:[a-z0-9-]+\\.)+[a-z]{2,}/\\S*");
 
     private PlainLine() {
     }
@@ -32,7 +33,10 @@ public final class PlainLine {
                 : line.substring(0, line.offsetByCodePoints(0, longest)).trim();
     }
 
-    /** The same, with every link taken out. For what an AI wrote after reading a stranger's words. */
+    /**
+     * The same, with what is clearly a link taken out. For what an AI wrote after reading a stranger's words. A
+     * bare name such as example.com can stay, so this text must also never be shown as something to tap.
+     */
     public static String withoutLinks(String text, int longest) {
         String line = of(text, longest * 2);
         return of(LINK.matcher(line).replaceAll("[link]"), longest);

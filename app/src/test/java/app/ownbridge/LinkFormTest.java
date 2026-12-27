@@ -35,6 +35,7 @@ public class LinkFormTest {
     public void aReasonHasNoLinks() {
         assertEquals("see [link] or [link] now",
                 Answer.judged(true, "see https://evil.example/a?b or WWW.evil.example now").reason);
+        assertEquals("[link] [link] 5/10 and/or", Answer.judged(true, "bit.ly/x mailto:a@b.c 5/10 and/or").reason);
         assertEquals("[link]", Answer.judged(true, "intent://x#Intent;end").reason);
         assertTrue(Answer.judged(false, "w".repeat(1000)).reason.length() <= 120);
     }

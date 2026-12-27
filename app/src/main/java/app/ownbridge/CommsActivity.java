@@ -93,11 +93,15 @@ public final class CommsActivity extends LookedActivity {
         content.addView(rows.note(getString(R.string.comms_intro)));
         content.addView(rows.header(R.string.comms_section_status));
         content.addView(rows.action(R.string.comms_app, statusWords(), this::look));
-        if (status != null && status.outcome == Answer.Outcome.ANSWERED) {
+        boolean ready = status != null && status.outcome == Answer.Outcome.ANSWERED;
+        if (ready) {
             content.addView(rows.action(R.string.comms_key, keyWords(), this::openKeyPage));
             content.addView(rows.header(R.string.comms_section_test));
             content.addView(rows.action(R.string.comms_test,
                     tested.isEmpty() ? getString(R.string.comms_test_summary) : tested, this::test));
+        }
+        // Also without Comms, or a test that waits could not be switched off, nor its result read.
+        if (ready || SleepTest.isOn(this) || SleepTest.last(this) != null) {
             content.addView(rows.toggle(R.string.comms_sleep_test, sleepWords(), SleepTest.isOn(this), on -> {
                 SleepTest.set(this, on);
                 render();

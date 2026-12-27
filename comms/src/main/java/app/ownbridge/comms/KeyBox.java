@@ -61,10 +61,15 @@ final class KeyBox {
         return new String(cipher.doFinal(kept, NONCE_BYTES, kept.length - NONCE_BYTES), StandardCharsets.UTF_8);
     }
 
-    /** Keeps this key in place of the one before, with a new lock. */
+    /** Keeps this key in place of the one before. The lock stays, so if this fails the old key still opens. */
     static synchronized void keep(Context context, String key) throws IOException, GeneralSecurityException {
         Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
-        cipher.init(Cipher.ENCRYPT_MODE, newLock());
+        try {
+            SecretKey lock = lock();
+            cipher.init(Cipher.ENCRYPT_MODE, lock == null ? newLock() : lock);
+        } catch (GeneralSecurityException | RuntimeException broken) { // Then the old key is lost already.
+            cipher.init(Cipher.ENCRYPT_MODE, newLock());
+        }
         byte[] nonce = cipher.getIV();
         if (nonce.length != NONCE_BYTES) {
             throw new GeneralSecurityException("Wrong nonce length");

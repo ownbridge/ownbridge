@@ -163,7 +163,8 @@ class CheckRulesTest(unittest.TestCase):
     def test_network_code_is_found_except_in_the_door(self):
         for code in ('import java.net.URL;', 'import java.net.*;', 'new java.net.Socket();', 'WebView page;',
                      'import javax.net.ssl.HttpsURLConnection;', 'import android.webkit.WebSettings;',
-                     'address.openStream();', 'getSystemService(DownloadManager.class);',
+                     'address.openStream();', 'import android.net.*;', 'import java.nio.channels.*;',
+                     'player.setDataSource(address);', 'new ProcessBuilder("curl");', 'android.system.Os.socket();', 'getSystemService(DownloadManager.class);',
                      'import android.net.ConnectivityManager; Network n; android.net.Network m;'):
             self.assertTrue(self.java(code), code)
             self.assertEqual([], rules.java_faults('Door.java', code, is_door=True))
@@ -190,6 +191,13 @@ class CheckRulesTest(unittest.TestCase):
         self.assertEqual(2, len(rules.way_out_faults('A.java ACTION_VIEW 2\nA.java SEND 1', root)))
         self.assertEqual(1, len(rules.way_out_faults('A.java ACTION_VIEW 1', root)))
         self.assertTrue(rules.way_out_faults('', '/nonexistent'))
+
+    def test_a_way_out_is_found_in_every_folder_and_of_every_kind(self):
+        clean = self.folder(A='int a;')
+        for code in ('bindService(a, b, c);', 'startService(a);', 'Intent.ACTION_CREATE_DOCUMENT', 'new Slip(a, b, c);',
+                     'Intent.ACTION_INSERT_OR_EDIT', 'Intent.ACTION_TRANSLATE'):
+            self.assertEqual(1, len(rules.way_out_faults('', clean, self.folder(B=code))), code)
+        self.assertEqual([], rules.way_out_faults('', clean, clean))
 
     def asks(self, element, more=''):
         name = 'http://schemas.android.com/apk/res/android'
@@ -221,6 +229,8 @@ class CheckRulesTest(unittest.TestCase):
                 rules.main(['permissions', str(listed), str(dump)])
                 with self.assertRaises(SystemExit):
                     rules.main(['permissions', str(listed), str(dump), 'never=android.permission.INTERNET'])
+                with self.assertRaises(SystemExit): # An empty one must not switch the ban off.
+                    rules.main(['permissions', str(listed), str(dump), 'never='])
 
     def test_an_unreadable_dump_is_an_error_and_not_a_pass(self):
         with self.assertRaises(ValueError):

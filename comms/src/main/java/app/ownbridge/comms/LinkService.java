@@ -12,6 +12,7 @@ import android.os.Looper;
 import android.os.Message;
 import android.os.Messenger;
 import android.os.RemoteException;
+import android.os.SystemClock;
 
 import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.ExecutorService;
@@ -32,6 +33,7 @@ import app.ownbridge.link.Wire;
  */
 public final class LinkService extends Service {
     private static final int MOST_WAITING = 20;
+    private static final long SPARE_MS = 2_000;
 
     // Going online can take long, and a question about the key must not wait for that.
     private static final ExecutorService ONLINE = new ThreadPoolExecutor(1, 1, 0, TimeUnit.SECONDS,
@@ -59,9 +61,16 @@ public final class LinkService extends Service {
         try {
             if (asked.what == Wire.ASK) {
                 Slip slip = Wire.slip(asked.getData());
-                ONLINE.execute(() -> reply(to, Wire.ASK, number, Wire.pack(Door.ask(this, slip))));
+                long cameIn = SystemClock.elapsedRealtime();
+                ONLINE.execute(() -> reply(to, Wire.ASK, number, Wire.pack(judge(slip, cameIn))));
             } else if (asked.what == Wire.HOW_ARE_YOU) {
-                QUICK.execute(() -> reply(to, Wire.HOW_ARE_YOU, number, howItIs()));
+                QUICK.execute(() -> {
+                    try {
+                        reply(to, Wire.HOW_ARE_YOU, number, howItIs());
+                    } catch (RuntimeException fault) { // Without a key state in it, the core sees a fault.
+                        reply(to, Wire.HOW_ARE_YOU, number, new Bundle());
+                    }
+                });
             }
         } catch (RejectedExecutionException full) {
             reply(to, Wire.ASK, number, Wire.pack(Answer.none(Answer.Outcome.TOO_MANY)));
@@ -69,6 +78,12 @@ public final class LinkService extends Service {
             reply(to, Wire.ASK, number, Wire.pack(Answer.none(Answer.Outcome.FAULT)));
         }
         return true;
+    }
+
+    /** One that waited so long that the core will have given up is not sent. It would only cost money. */
+    private Answer judge(Slip slip, long cameIn) {
+        boolean inTime = SystemClock.elapsedRealtime() - cameIn < Wire.CORE_WAITS_MS - Door.WHOLE_MS - SPARE_MS;
+        return inTime ? Door.ask(this, slip) : Answer.none(Answer.Outcome.TOO_SLOW);
     }
 
     private Bundle howItIs() {

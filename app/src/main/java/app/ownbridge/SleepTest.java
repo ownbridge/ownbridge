@@ -77,7 +77,16 @@ final class SleepTest {
         follow(context);
     }
 
-    /** Called when the listener wakes too, so that the test goes on after OwnBridge was restarted. */
+    /** So that the test goes on after OwnBridge was restarted. A fault here is not the Guardian's. */
+    static void listenerWoke(Context context) {
+        try {
+            follow(context);
+        } catch (RuntimeException fault) {
+            on = false;
+        }
+    }
+
+    /** Starts or stops looking at the screen, as the owner has set it. */
     static synchronized void follow(Context context) {
         Context app = context.getApplicationContext();
         on = isOn(app);

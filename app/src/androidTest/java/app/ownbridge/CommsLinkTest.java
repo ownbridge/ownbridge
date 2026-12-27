@@ -34,6 +34,7 @@ import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.BooleanSupplier;
 
 import app.ownbridge.link.Answer;
@@ -73,20 +74,39 @@ public class CommsLinkTest {
     @Test
     public void manyAtOnceAllGetAnAnswer() throws Exception {
         int many = CommsLink.MOST_WAITING + 10;
-        CompletableFuture<?>[] all = new CompletableFuture<?>[many];
+        AtomicInteger answers = new AtomicInteger();
         for (int i = 0; i < many; i++) {
-            CompletableFuture<Answer> one = new CompletableFuture<>();
-            CommsLink.test(context, one::complete);
-            all[i] = one;
+            CommsLink.test(context, answer -> answers.incrementAndGet());
         }
-        CompletableFuture.allOf(all).get(40, TimeUnit.SECONDS);
+        until("not all were answered", () -> answers.get() >= many);
         assertEquals("and it still works", Outcome.NO_KEY, test().outcome);
+        assertEquals("each only once", many, answers.get());
     }
 
     @Test
     public void itConnectsAgainAfterCommsWasStopped() throws Exception {
         assertEquals(Outcome.NO_KEY, test().outcome);
         shell("am force-stop " + Wire.COMMS);
+        worksAgain();
+    }
+
+    @Test
+    public void whatWaitsWhenCommsStopsStillEndsOnce() throws Exception {
+        AtomicInteger answers = new AtomicInteger();
+        for (int i = 0; i < 10; i++) {
+            CommsLink.test(context, answer -> answers.incrementAndGet());
+        }
+        shell("am force-stop " + Wire.COMMS);
+        until("not all ended", () -> answers.get() >= 10);
+        worksAgain();
+        assertEquals("each only once", 10, answers.get());
+    }
+
+    @Test
+    public void aFaultOfWhoeverAskedHitsNobodyElse() throws Exception {
+        CommsLink.test(context, answer -> {
+            throw new IllegalStateException("made up");
+        });
         assertEquals(Outcome.NO_KEY, test().outcome);
     }
 
@@ -99,7 +119,7 @@ public class CommsLinkTest {
         } finally {
             shell("pm enable --user 0 " + Wire.COMMS);
         }
-        assertEquals(Outcome.NO_KEY, test().outcome);
+        worksAgain();
     }
 
     @Test
@@ -161,6 +181,14 @@ public class CommsLinkTest {
     }
 
     // ---- Helpers ---------------------------------------------------------------------------
+
+    /** Android can stop Comms once more, a moment after it was switched on or stopped. */
+    private void worksAgain() throws Exception {
+        for (int tries = 0; tries < 5 && test().outcome != Outcome.NO_KEY; tries++) {
+            SystemClock.sleep(1000);
+        }
+        assertEquals(Outcome.NO_KEY, test().outcome);
+    }
 
     private Answer test() throws Exception {
         CompletableFuture<Answer> answer = new CompletableFuture<>();
@@ -226,8 +254,9 @@ public class CommsLinkTest {
         return false;
     }
 
+    /** Longer than the core waits for an answer. */
     private static void until(String message, BooleanSupplier holds) {
-        long end = SystemClock.uptimeMillis() + Waits.LONG_MS;
+        long end = SystemClock.uptimeMillis() + CommsLink.WAIT_MS + Waits.LONG_MS;
         while (!holds.getAsBoolean()) {
             assertTrue(message, SystemClock.uptimeMillis() < end);
             SystemClock.sleep(50);

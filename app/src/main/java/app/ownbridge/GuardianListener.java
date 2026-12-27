@@ -24,7 +24,7 @@ public final class GuardianListener extends NotificationListenerService {
             if (!destroyed) {
                 Guardian.connected(this);
                 GuardianLog.woke(this);
-                SleepTest.follow(this);
+                SleepTest.listenerWoke(this);
             }
         });
     }

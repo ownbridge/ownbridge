@@ -16,6 +16,9 @@ public final class Wire {
     /** Goes up with every change of the form. Two apps with another version do not talk, and all shows. */
     public static final int VERSION = 1;
 
+    /** So long the core waits for an answer. Comms is done before that, or does not begin. */
+    public static final long CORE_WAITS_MS = 25_000;
+
     /** Judge this slip. */
     public static final int ASK = 1;
     /** How are you, and may I have the ticket to your key page? */

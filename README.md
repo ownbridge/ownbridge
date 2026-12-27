@@ -90,7 +90,7 @@ Each line says whether the owner or a stranger wrote it, so that later parts, su
 
 The app that sees your notifications can never go online by itself. So there are two:
 
-- **The core** (`app`, OwnBridge itself) sees the notifications and has no internet permission. The build fails if it ever asks for it, or has network code. `ways-out.txt` lists the places where it asks another app to open an address, to search or to share.
+- **The core** (`app`, OwnBridge itself) sees the notifications and has no internet permission. The build fails if it ever asks for it, and also on the usual kinds of network code. `ways-out.txt` lists the places where it asks another app to open an address, to search, to share or to save.
 - **Comms** (`comms`) has the internet permission and no other, no access to notifications, and no icon. Its whole list is in `comms/permissions.txt`.
 
 How they talk (`link`, `CommsLink` in the core and `LinkService` in Comms): the core connects and asks, Comms answers and never starts anything in the core. With every message each checks that the other is signed with the same key as itself. The core does this on a thread of its own, with a time limit, so Comms can never hold up the home screen or the Guardian.
@@ -98,6 +98,8 @@ How they talk (`link`, `CommsLink` in the core and `LinkService` in Comms): the 
 `Door` is the only network code. It knows one address, `api.anthropic.com`, uses encrypted connections only, follows no redirects and sends at most 200 questions a day. That it goes nowhere else is our code and not something Android enforces. The owner's AI key is kept in Comms, locked by a key in Android's key store, and the core never sees it.
 
 **What is sent today:** one made-up message, when the owner taps the test or has switched on the test for a sleeping phone. There is no code yet that could send a real notification. Whoever puts in a key sends that message to Anthropic, under Anthropic's own terms.
+
+**To install Comms:** take `ownbridge-comms-…` from the same release page as OwnBridge, or add this repository to Obtainium a second time with the filter `^ownbridge-comms-` (not tried yet). Update both together. If their versions no longer fit, they say so and nothing is sent.
 
 Both apps come from this repository and have the same signing key. So this does not help against a poisoned update.
 

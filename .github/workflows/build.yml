@@ -94,7 +94,7 @@ jobs:
           python3 .github/check_rules.py source app/src/main
           python3 .github/check_rules.py source link no-layouts
           python3 .github/check_rules.py source comms/src/main no-layouts door=Door.java
-          python3 .github/check_rules.py ways-out ways-out.txt app/src/main
+          python3 .github/check_rules.py ways-out ways-out.txt app/src/main link
       - name: Build, test the plain Java, and run Android's code checks
         run: |
           gradle --no-daemon -PbuildNumber=$GITHUB_RUN_NUMBER testDebugUnitTest lintDebug assembleDebug assembleDebugAndroidTest assembleRelease

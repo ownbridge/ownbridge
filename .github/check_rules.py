@@ -11,9 +11,11 @@
       - no containsAlias. Android also says no there when its key store is only in trouble.
       - no network code and no web page, except in the one file named as the door.
 
-  check_rules.py ways-out <ways-out.txt> <folder of app/src/main>
-      An app without internet can still ask another app to open an address, to search or to share. Compares
-      those places in the code with the list, with how often each is there.
+  check_rules.py ways-out <ways-out.txt> <folder of app/src/main> [more folders of the same app]
+      An app without internet can still ask another app to open an address, to search, to share or to save, or
+      talk to a service of another app. Compares the usual ways to do that with the list, with how often each is
+      there. "Slip" is a place that makes what goes to Comms. It finds what people write by habit, not somebody
+      who hides it. That is what the review is for.
 
   check_rules.py permissions <permissions.txt> <manifest dump> [never=<permission>]
       Compares what the finished app asks for, in any of Android's ways of asking, with the list. A
@@ -58,9 +60,12 @@ NETWORK = re.compile(
     r'\bjava\.net\.(?!URLEncoder\b|URLDecoder\b)|\bjavax\.net\b|\bandroid\.webkit\b|\bandroid\.net\.http\b'
     r'|\bandroid\.net\.(?:ssl|Network|LocalSocket|TrafficStats|VpnService)|\bjava\.nio\.channels\.\w*(?:Socket|Datagram)'
     r'|\bWebView\b|\bDownloadManager\b|\bDOWNLOAD_SERVICE\b|"download"|\bopenConnection\s*\(|\bopenStream\s*\('
-    r'|\bOkHttp\w*|\bCronet\w*')
-WAY_OUT = re.compile(r'\b(ACTION_(?:VIEW|WEB_SEARCH|SEARCH|SEND|SENDTO|SEND_MULTIPLE|PROCESS_TEXT|ASSIST|DIAL|CALL|INSERT))\b'
-                     r'|"android\.intent\.action\.(\w+)"|\b(parseUri)\s*\(|\b(sendBroadcast\w*)\s*\(')
+    r'|\bOkHttp\w*|\bCronet\w*|\bimport\s+(?:java\.nio\.channels|android\.net|android\.system)\.\*'
+    r'|\bLocalSocket\b|\bsetDataSource\s*\(|\bandroid\.system\.Os\b|\bProcessBuilder\b|\bgetRuntime\s*\(')
+WAY_OUT = re.compile(r'\b(ACTION_(?:VIEW|WEB_SEARCH|SEARCH|SEND|SENDTO|SEND_MULTIPLE|PROCESS_TEXT|ASSIST|DIAL|CALL|INSERT|INSERT_OR_EDIT'
+                     r'|EDIT|TRANSLATE|DEFINE|CREATE_DOCUMENT|OPEN_DOCUMENT_TREE))\b'
+                     r'|"android\.intent\.action\.(\w+)"|\b(parseUri)\s*\(|\b(sendBroadcast\w*)\s*\('
+                     r'|\b((?:bind|start|startForeground)Service\w*)\s*\(|\bnew\s+(Slip)\s*\(')
 
 
 def without_comments(code):
@@ -132,20 +137,21 @@ def source_faults(root, with_layouts=True, door=None):
     return faults
 
 
-def ways_out(root):
+def ways_out(*roots):
     """Each way out of the app, as 'File.java way count'."""
     found = {}
-    for file in sorted(pathlib.Path(root).glob('java/**/*.java')):
+    for file in (file for root in roots for file in sorted(pathlib.Path(root).glob('java/**/*.java'))):
         for match in WAY_OUT.finditer(without_comments(file.read_text(encoding='utf-8'))):
             place = f'{file.name} {next(filter(None, match.groups()))}'
             found[place] = found.get(place, 0) + 1
     return {f'{place} {count}' for place, count in found.items()}
 
 
-def way_out_faults(listed, root):
-    if not list(pathlib.Path(root).glob('java/**/*.java')):
-        return [f'{root}: no code found, so nothing was checked']
-    allowed, found = lines_of(listed), ways_out(root)
+def way_out_faults(listed, *roots):
+    for root in roots:
+        if not list(pathlib.Path(root).glob('java/**/*.java')):
+            return [f'{root}: no code found, so nothing was checked']
+    allowed, found = lines_of(listed), ways_out(*roots)
     return ([f'a way out of the app that is not in the list: {way}' for way in sorted(found - allowed)]
             + [f'in the list of ways out but not in the code: {way}' for way in sorted(allowed - found)])
 
@@ -253,13 +259,13 @@ def part_faults(listed, dump):
 
 def main(arguments):
     kind, rest = arguments[0] if arguments else '', arguments[1:]
-    options = dict(each.split('=', 1) for each in rest if re.match(r'(?:door|never)=', each))
+    options = dict(each.split('=', 1) for each in rest if re.match(r'(?:door|never)=.', each))
     plain = [each for each in rest if each.split('=', 1)[0] not in options and each != 'no-layouts']
     checks = {'parts': part_faults, 'access': access_faults}
     if kind == 'source' and len(plain) == 1:
         faults = source_faults(plain[0], 'no-layouts' not in rest, options.get('door'))
-    elif kind == 'ways-out' and len(plain) == 2:
-        faults = way_out_faults(pathlib.Path(plain[0]).read_text(encoding='utf-8'), plain[1])
+    elif kind == 'ways-out' and len(plain) >= 2:
+        faults = way_out_faults(pathlib.Path(plain[0]).read_text(encoding='utf-8'), *plain[1:])
     elif kind in checks and len(plain) == 2:
         faults = checks[kind](*(pathlib.Path(file).read_text(encoding='utf-8') for file in plain))
     elif kind == 'permissions' and len(plain) == 2:

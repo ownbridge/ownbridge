@@ -14,7 +14,7 @@ The layout follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
 ### Changed
 
 - A release now holds two files, `ownbridge-…` and `ownbridge-comms-…`. In Obtainium, give OwnBridge the APK filter `^ownbridge-[0-9]`, so that it always takes the right one.
-- The build fails if OwnBridge itself ever asks for the internet, in any of Android's ways, or gets network code or a new way to hand words to another app.
+- The build fails if OwnBridge itself ever asks for the internet, in any of Android's ways, and it looks for network code in it and for new ways to hand words to another app.
 
 ## [0.3.118] - 2026-12-26
 
