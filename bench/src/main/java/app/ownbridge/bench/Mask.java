@@ -31,7 +31,7 @@ final class Mask {
     // cannot go back, and no sign can be read in two ways. MaskTest and the phone test try it with long odd texts.
     private static final List<Rule> RULES = List.of(
             // Links first, or the rules below would leave pieces of them.
-            small("(?<![a-z0-9])[a-z][a-z0-9+.\\-]{0,20}://\\S+", "[link]"),
+            small("(?:https?|(?<![a-z0-9+.\\-])[a-z][a-z0-9+.\\-]*+)://\\S+", "[link]"),
             small("(?<![a-z0-9@])www\\.\\S+", "[link]"),
             small("(?<![a-z0-9@.\\-])[a-z0-9\\-]{1,63}(?:\\.[a-z0-9\\-]{1,63}){0,6}\\.[a-z]{2,20}/\\S*", "[link]"),
             small("[^\\s@<>()\\[\\]:;,\"]{1,64}@[a-z0-9.\\-]{1,100}\\.[a-z]{2,20}", "[address]"),

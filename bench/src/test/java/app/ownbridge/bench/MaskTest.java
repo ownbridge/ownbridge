@@ -53,6 +53,8 @@ public class MaskTest {
         masked("Klik [link]", "Klik https://bank.example/login?t=abc");
         masked("Klik [link]", "Klik bank.example/reset/abc");
         masked("Open [link]", "Open myapp://signin?token=abc");
+        masked("Open [link]", "Open mycompanyauthenticatorapp://signin?token=abc");
+        masked("[code]", "1https://bank.example/login");
         masked("mail [address]", "mail jan.jansen@post.example");
         masked("Kom naar [address], [address] Den Haag", "Kom naar Lange Voorhout-straat 12b, 2514 AB Den Haag");
         masked("geboren op [date]", "geboren op 3 maart 1984");

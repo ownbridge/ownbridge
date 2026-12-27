@@ -36,7 +36,8 @@ final class Runner {
     private final Consumer<String> progress;
     private final DoubleAdder spent = new DoubleAdder();
     private volatile boolean stopped;
-    private volatile Thread working;
+    /** Only touched while holding this object, so an interrupt can never land on other work. */
+    private Thread working;
 
     Runner(Context context, Consumer<String> progress) {
         this.context = context.getApplicationContext();
@@ -44,22 +45,25 @@ final class Runner {
         this.progress = progress;
     }
 
-    void stop() {
+    synchronized void stop() {
         stopped = true;
-        Thread busy = working;
-        if (busy != null) {
-            busy.interrupt(); // Or it would first finish fetching a few gigabytes.
+        if (working != null) {
+            working.interrupt(); // Or it would first finish fetching a few gigabytes.
         }
     }
 
     /** Returns how it ended, for the screen. */
     String run(List<Round> rounds, Prompts prompts) throws IOException {
-        working = Thread.currentThread();
+        synchronized (this) {
+            working = Thread.currentThread();
+        }
         try {
             return runAll(rounds, prompts);
         } finally {
-            working = null;
-            Thread.interrupted(); // This thread does other work after this.
+            synchronized (this) {
+                working = null;
+                Thread.interrupted(); // This thread does other work after this.
+            }
         }
     }
 
@@ -278,7 +282,8 @@ final class Runner {
     /** All that is needed to compare this score with a later one. */
     private String head(Round round, String name, Prompts prompts) {
         return "== " + round.job().file + ", " + (round.isFinal() ? "final" : "practice") + ", " + name
-                + "\nPrompt " + round.prompt().name() + " of version " + prompts.version + " (" + Integer.toHexString(round.prompt().text().hashCode()) + ")"
+                + "\nPrompt " + round.prompt().name() + " of version " + prompts.version + " (" + Integer.toHexString((round.prompt().text()
+                + (round.filtered() ? prompts.note() : "")).hashCode()) + ")"
                 + (round.prompt().thinking() ? ", thinking" : "")
                 // Claude chooses its own.
                 + (round.model().isOnPhone() ? ", temperature " + round.prompt().temperature() : "")

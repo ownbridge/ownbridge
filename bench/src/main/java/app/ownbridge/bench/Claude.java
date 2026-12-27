@@ -41,11 +41,10 @@ final class Claude implements Ai {
             if (reply.status() != 200) {
                 throw refused(reply.status(), said);
             }
-            if (said.optString("stop_reason").equals("max_tokens")) {
-                throw new AiException("The answer did not fit in the room for it.", false);
-            }
             JSONObject used = said.getJSONObject("usage");
-            return new Answer(words(said), (used.getInt("input_tokens") * model.priceIn()
+            // An answer that was cut off is paid for, but it is no answer.
+            boolean whole = !said.optString("stop_reason").equals("max_tokens");
+            return new Answer(whole ? words(said) : "", (used.getInt("input_tokens") * model.priceIn()
                     + used.getInt("output_tokens") * model.priceOut()) / 1_000_000);
         } catch (IOException noNetwork) {
             throw new AiException("Could not reach Claude. Is there internet?", true);

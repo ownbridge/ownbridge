@@ -138,6 +138,7 @@ final class Nano implements Ai {
             answer.cancel(true);
             throw new AiException("Google's AI took too long.", false);
         } catch (InterruptedException stopped) {
+            answer.cancel(true); // The model is closed right after this.
             Thread.currentThread().interrupt();
             throw new AiException("Stopped.", false);
         }
