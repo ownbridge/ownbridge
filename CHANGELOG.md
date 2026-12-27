@@ -9,7 +9,7 @@ The layout follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
 
 ### Fixed
 
-- The Guardian's log now also leaves out the words of a message that tells you to type a number, such as "Enter 482913 to continue", or not to share it, in more languages. Before, it needed a word such as "code" or "password".
+- The Guardian's log now also leaves out the words of a message that tells you to type a number, such as "Enter 482913 to continue", or not to share it. It knows how that is said in about a dozen languages, and will still miss some. Before, it needed a word such as "code" or "password".
 
 ### Changed
 
