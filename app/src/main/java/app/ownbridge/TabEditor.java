@@ -15,6 +15,7 @@ import android.widget.ImageButton;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
+import android.widget.Toast;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -51,7 +52,8 @@ final class TabEditor {
     void addChoices(List<String> labels, List<Boolean> enabled, List<Runnable> actions) {
         TabBook book = tabs.book();
         boolean room = book.hasRoom();
-        labels.add(home.getString(room ? R.string.add_tab : R.string.add_tab_full));
+        labels.add(home.getString(room ? R.string.add_tab : book.own().size() < TabBook.MOST_OWN
+                ? R.string.add_tab_full : R.string.add_tab_most));
         enabled.add(room);
         actions.add(this::askNew);
 
@@ -61,7 +63,9 @@ final class TabEditor {
 
         TabBook.Own removed = book.removed();
         if (removed != null) {
-            labels.add(home.getString(room ? R.string.bring_back_tab : R.string.bring_back_full,
+            // Never the advice to remove one: that is how the waiting tab goes for good.
+            labels.add(home.getString(room ? R.string.bring_back_tab
+                    : book.own().size() < TabBook.MOST_OWN ? R.string.bring_back_full : R.string.bring_back_most,
                     tabs.nameOf(removed)));
             enabled.add(room);
             actions.add(this::bringBack);
@@ -95,8 +99,15 @@ final class TabEditor {
     void remove(TabBook.Own tab) {
         TabBook book = tabs.book();
         TabBook.Own gone = book.remove(tab.id);
+        List<String> before = tabs.shownIds();
         tabs.save(book, gone);
         letGoOfGone();
+        for (BarTab each : tabs.shown()) {
+            if (!before.contains(each.id)) { // The bar never has fewer than three.
+                Toast.makeText(home, home.getString(R.string.tab_is_back_on, TabsOff.LEAST, each.name),
+                        Toast.LENGTH_LONG).show();
+            }
+        }
         changed.run();
     }
 
@@ -136,18 +147,20 @@ final class TabEditor {
 
     private void askWhich() {
         List<TabBook.Own> own = new ArrayList<>();
-        for (BarTab shown : tabs.shown()) { // In the order of the bar.
+        for (BarTab shown : tabs.all()) { // In the order of the bar, with those that are off.
             for (TabBook.Own each : tabs.book().own()) {
                 if (each.id.equals(shown.id)) {
                     own.add(each);
                 }
             }
         }
+        List<String> off = tabs.offIds();
         String[] labels = new String[own.size()];
         Drawable[] icons = new Drawable[own.size()];
         boolean[] enabled = new boolean[own.size()];
         for (int i = 0; i < labels.length; i++) {
-            labels[i] = tabs.nameOf(own.get(i));
+            String name = tabs.nameOf(own.get(i));
+            labels[i] = off.contains(own.get(i).id) ? home.getString(R.string.tab_that_is_off, name) : name;
             icons[i] = home.getDrawable(tabs.iconOf(own.get(i)).symbol);
             enabled[i] = true;
         }

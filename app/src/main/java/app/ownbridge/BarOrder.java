@@ -3,6 +3,7 @@
 package app.ownbridge;
 
 import java.util.ArrayList;
+import java.util.Iterator;
 import java.util.List;
 
 /**
@@ -41,6 +42,32 @@ final class BarOrder {
             }
         }
         return TabOrder.format(all);
+    }
+
+    /**
+     * A tab that came with an update stands first until the owner moves a tab. After that its place is
+     * in {@code saved}, like that of any other.
+     */
+    static List<String> newcomerFirst(List<String> order, String id, String saved) {
+        List<String> next = new ArrayList<>(order);
+        if (!TabBook.readIds(saved).contains(id) && next.remove(id)) {
+            next.add(0, id);
+        }
+        return next;
+    }
+
+    /**
+     * The order of all tabs after the owner changed that of the ones on the bar. A tab that is off
+     * keeps its place between the others, for when it is switched on again.
+     */
+    static List<String> merged(List<String> all, List<String> onTheBar) {
+        List<String> next = new ArrayList<>();
+        Iterator<String> moved = onTheBar.iterator();
+        for (String each : all) {
+            next.add(onTheBar.contains(each) && moved.hasNext() ? moved.next() : each);
+        }
+        moved.forEachRemaining(next::add);
+        return next;
     }
 
     static boolean isId(String text) {

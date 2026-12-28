@@ -63,6 +63,24 @@ public class BarOrderTest {
     }
 
     @Test
+    public void aTabThatCameWithAnUpdateIsFirstUntilTheOwnerMovesOne() {
+        List<String> order = Arrays.asList("T1", "GUARDIAN", "SUMMARY");
+        assertEquals(Arrays.asList("SUMMARY", "T1", "GUARDIAN"), BarOrder.newcomerFirst(order, "SUMMARY", ""));
+        assertEquals(Arrays.asList("SUMMARY", "T1", "GUARDIAN"), BarOrder.newcomerFirst(order, "SUMMARY", "T1,GUARDIAN"));
+        assertEquals(order, BarOrder.newcomerFirst(order, "SUMMARY", "T1,GUARDIAN,SUMMARY"));
+        assertEquals("not there", Arrays.asList("T1"), BarOrder.newcomerFirst(Arrays.asList("T1"), "SUMMARY", ""));
+    }
+
+    @Test
+    public void aTabThatIsOffKeepsItsPlaceWhenTheOthersMove() {
+        List<String> all = Arrays.asList("A", "OFF", "B", "C", "LAST");
+        assertEquals(Arrays.asList("C", "OFF", "A", "B", "LAST"), BarOrder.merged(all, Arrays.asList("C", "A", "B")));
+        assertEquals(all, BarOrder.merged(all, Arrays.asList("A", "B", "C")));
+        assertEquals("a tab that is not known is not lost", Arrays.asList("B", "OFF", "A", "C", "LAST", "NEW"),
+                BarOrder.merged(all, Arrays.asList("B", "A", "C", "NEW")));
+    }
+
+    @Test
     public void aCarriedTabTakesItsPlaceAndTheOthersShift() {
         List<String> order = Arrays.asList("A", "B", "C", "D");
         assertEquals(Arrays.asList("B", "C", "A", "D"), BarOrder.moved(order, 0, 2));

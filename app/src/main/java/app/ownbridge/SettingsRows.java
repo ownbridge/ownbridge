@@ -148,6 +148,17 @@ final class SettingsRows {
         return row;
     }
 
+    /** A switch that cannot be flipped now. The words under its name have to say why. */
+    View fixedToggle(String title, String why, boolean on) {
+        LinearLayout row = (LinearLayout) toggle(title, why, on, flipped -> { });
+        row.setOnClickListener(null);
+        row.setClickable(false);
+        row.setEnabled(false);
+        row.setForeground(null);
+        row.getChildAt(1).setAlpha(GREYED);
+        return row;
+    }
+
     /** A row that opens a list of choices. The summary says what is chosen now. */
     View choice(int title, String summary, String[] options, int selected, IntConsumer picked) {
         LinearLayout row = row(context.getString(title), summary);

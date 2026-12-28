@@ -130,10 +130,12 @@ final class LayoutFile {
     /** The day it was saved and the version that did it, for people to read. */
     String saved = "";
     final Map<String, String> settings = new LinkedHashMap<>();
-    /** The owner's own tabs. OwnBridge's three are always there, so they are not in the file. */
+    /** The owner's own tabs. OwnBridge's own are always there, so they are not in the file. */
     final List<TabBook.Own> tabs = new ArrayList<>();
-    /** The order of all tabs on the bar. */
+    /** The order of all tabs, on the bar and off it. */
     final List<String> order = new ArrayList<>();
+    /** The tabs that are off the bar. Null if the file does not say, as those of 0.3.134 and before. */
+    List<String> off;
     final List<Part> pinned = new ArrayList<>();
     /** The bottom bar: a place, counted from 0, and the app in it. */
     final Map<Integer, Part> bar = new LinkedHashMap<>();
@@ -157,6 +159,9 @@ final class LayoutFile {
             line(text, "tab", each.id, each.name, each.icon);
         }
         line(text, "order", String.join(",", order));
+        if (off != null) {
+            line(text, "off", String.join(",", off)); // Also when none is, to tell that from not knowing.
+        }
         for (Part each : pinned) {
             line(text, "pinned", each.profile, each.component);
         }
@@ -268,6 +273,12 @@ final class LayoutFile {
                 }
                 order.addAll(TabBook.readIds(parts[1]));
                 return true;
+            case "off":
+                if (parts.length != 2 || off != null || parts[1].length() > LONGEST_ORDER) {
+                    return false;
+                }
+                off = TabBook.readIds(parts[1]);
+                return true;
             case "pinned":
                 Part pin = parts.length == 3 ? part(parts[1], parts[2]) : null;
                 return pin != null && pinned.size() < PinStore.PINNED_LIMIT && addOnce(pinned, pin);
@@ -296,23 +307,13 @@ final class LayoutFile {
     }
 
     private boolean takeTab(String id, String name, String icon) {
-        Drawer first = Drawer.named(id);
-        if (!isTabId(id) || first != null && first.isFixed()
-                || tabs.size() >= TabBook.MOST - fixedTabs()
+        if (!isTabId(id) || Drawer.isFixed(id) || tabs.size() >= TabBook.MOST_OWN
                 || tabs.stream().anyMatch(each -> each.id.equals(id))) {
             return false;
         }
         // An icon from a later build is no reason to lose the tab: it gets the usual one.
         return tabs.add(new TabBook.Own(id, OneLine.fromFile(name, TabBook.LONGEST_NAME),
                 TabIcon.named(icon) == null ? "" : icon));
-    }
-
-    private static int fixedTabs() {
-        int fixed = 0;
-        for (Drawer each : Drawer.values()) {
-            fixed += each.isFixed() ? 1 : 0;
-        }
-        return fixed;
     }
 
     private boolean takeWidget(String[] parts) {
@@ -338,6 +339,9 @@ final class LayoutFile {
             places.add(each.id);
         }
         order.retainAll(places);
+        if (off != null) {
+            off.retainAll(places);
+        }
         places.add(WidgetLayout.DESKTOP);
         int before = widgets.size();
         widgets.removeIf(each -> !places.contains(each.place));

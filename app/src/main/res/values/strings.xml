@@ -165,7 +165,12 @@
     <string name="version">OwnBridge %1$s</string>
     <string name="search_web">Search the web for “%1$s”</string>
     <string name="cannot_open">That app could not be opened</string>
-    <!-- The three jobs: what the tab says, the title inside the drawer, and the line under it. -->
+    <!-- The four key pages: what the icon and the tab say, the title inside the drawer, and the line under it. -->
+    <string name="summary">Summary</string>
+    <string name="summary_job">What came in, the important things first</string>
+    <string name="summary_empty">Empty for now. In a later version this page lists what came in, with the important things first. Nothing is collected for it yet.</string>
+    <string name="your_widgets">Your widgets</string>
+    <string name="your_widgets_summary">Opens the drawer with the widgets you put here, also when this tab is off.</string>
     <string name="assistant">Assistant</string>
     <string name="assistant_job">Asks, reminds and fetches</string>
     <string name="librarian">Librarian</string>
@@ -188,6 +193,13 @@
     <string name="bar_right">Move to the right</string>
     <string name="bar_bottom">Move to the bottom</string>
     <string name="section_tab_bar">Tab bar</string>
+    <string name="bar_on">Show the tab bar</string>
+    <string name="bar_on_summary">Tap the grip on the bar to add, edit or bring back a tab.</string>
+    <string name="bar_off_summary">Your own tabs and their widgets are kept, and come back with the bar. So does its menu to add, edit or bring back a tab. Summary, Guardian, Assistant and Librarian still open from above your pinned apps.</string>
+    <string name="tab_off_own">Off. Its widgets are kept.</string>
+    <string name="tab_off_key">Off. Its widgets are kept. You still get to them by its icon above your pinned apps.</string>
+    <string name="tab_least">At least %1$d tabs stay on. For fewer, switch the whole bar off.</string>
+    <string name="tab_most">Off. The bar is full with %1$d tabs. Switch another one off first. Its widgets are kept.</string>
     <string name="bar_width">Width of the bar</string>
     <string name="bar_slim">Slim</string>
     <string name="bar_wide">Wide. It lies over the edge of your desktop.</string>
@@ -226,13 +238,19 @@
     <string name="shade_failed">This phone would not pull down its notifications</string>
     <!-- The owner's own tabs. -->
     <string name="add_tab">Add a tab</string>
-    <string name="add_tab_full">Add a tab (full: remove one first)</string>
+    <string name="add_tab_full">Add a tab (full: switch one off first)</string>
+    <string name="add_tab_most">Add a tab (you have the most there can be)</string>
+    <string name="tab_went_off">Now off the full tab bar: %1$s. Nothing in it is lost.</string>
+    <string name="moved_out_of_reach">%1$s is now in %2$s, which is out of sight.</string>
+    <string name="tab_that_is_off">%1$s (off)</string>
+    <string name="tab_is_back_on">At least %1$d tabs stay on the bar, so %2$s is back on.</string>
     <string name="edit_tab">Edit a tab</string>
     <string name="edit">Edit</string>
     <string name="tab_name_and_icon">Name and icon</string>
     <string name="which_tab">Which tab?</string>
     <string name="bring_back_tab">Bring back %1$s</string>
-    <string name="bring_back_full">Bring back %1$s (no free place)</string>
+    <string name="bring_back_full">Bring back %1$s (full: switch one off first)</string>
+    <string name="bring_back_most">Bring back %1$s (you have the most tabs there can be)</string>
     <string name="tab_name">Name</string>
     <string name="save">Save</string>
     <string name="add">Add</string>
@@ -243,7 +261,7 @@
         <item quantity="other">It holds %1$d widgets.</item>
     </plurals>
     <string name="tab_holds_none">It holds no widgets.</string>
-    <string name="tab_can_come_back">You can bring it back from the menu of the tab bar, with its widgets, until you remove another tab.</string>
+    <string name="tab_can_come_back">You can bring it back from the menu of the tab bar, with its widgets, when the bar has room and until you remove another tab.</string>
     <string name="tab_gone_for_good">%1$s, which you removed before, is then gone for good, with its widgets.</string>
     <!-- What the icons for a tab show. -->
     <string name="icon_heart">Heart</string>
@@ -284,6 +302,8 @@
     <string name="layout_file_saved">Read. The file says it was saved on %1$s.</string>
     <string name="layout_file_tiles">Widgets to set up again: %1$d. A grey tile keeps the place of each. Tap it when you are ready.</string>
     <string name="layout_file_missing">Apps that are not on this phone: %1$d. They come back when you install them.</string>
+    <string name="layout_file_bar_off">It switches the whole tab bar off. You can switch it on again in settings.</string>
+    <string name="layout_file_tabs_off">Tabs that will be off the bar, with their widgets kept: %1$d.</string>
     <string name="layout_file_left_out">Left out: %1$d. They belong to a work profile that this phone does not have, or could not be understood.</string>
     <string name="layout_file_renames">Apps that get another name:</string>
     <string name="layout_file_rename">%1$s gets the name “%2$s”</string>
@@ -314,6 +334,7 @@
     <string name="layout_save_failed">Not saved. Try again, or choose another place. If a file was made there, do not use it.</string>
     <!-- The status of OwnBridge's own services, above the pinned apps. -->
     <string name="comes_later">Comes later</string>
+    <string name="nothing_yet">Nothing yet</string>
     <string name="not_set_up">Not set up</string>
     <string name="switched_off">Switched off</string>
     <string name="waking">Waking up</string>

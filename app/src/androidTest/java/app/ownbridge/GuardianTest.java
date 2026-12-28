@@ -217,9 +217,7 @@ public class GuardianTest {
             Waits.until(home, "the places did not show", activity ->
                     activity.findViewById(R.id.info_services).getHeight() > 0);
             home.onActivity(activity -> {
-                ViewGroup places = activity.findViewById(R.id.info_services);
-                assertTrue(places.getChildAt(0).performClick());
-                assertFalse("nothing to open yet", places.getChildAt(1).performClick());
+                assertTrue(activity.findViewById(R.id.place_guardian).performClick());
             });
             Activity page = phone.waitForMonitorWithTimeout(pages, Waits.LONG_MS);
             assertNotNull("its page did not open", page);
@@ -245,7 +243,7 @@ public class GuardianTest {
             Waits.until(home, "the places did not show", activity ->
                     activity.findViewById(R.id.info_services).getHeight() > 0);
             home.onActivity(activity -> {
-                View place = ((ViewGroup) activity.findViewById(R.id.info_services)).getChildAt(0);
+                View place = activity.findViewById(R.id.place_guardian);
                 float dp = activity.getResources().getDisplayMetrics().density;
                 long start = SystemClock.uptimeMillis();
                 for (int step = 0; step <= 10; step++) {
@@ -282,8 +280,8 @@ public class GuardianTest {
 
     private static String place(ActivityScenario<HomeActivity> home) {
         String[] words = new String[1];
-        home.onActivity(activity -> words[0] = ((TextView) ((ViewGroup) activity.findViewById(
-                R.id.info_services)).getChildAt(0).findViewById(R.id.service_status))
+        home.onActivity(activity -> words[0] = ((TextView) activity.findViewById(
+                R.id.place_guardian).findViewById(R.id.service_status))
                 .getText().toString());
         return words[0];
     }

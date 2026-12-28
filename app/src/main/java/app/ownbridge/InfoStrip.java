@@ -8,6 +8,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.text.format.DateFormat;
 import android.view.View;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextClock;
 import android.widget.TextView;
@@ -15,12 +16,14 @@ import android.widget.TextView;
 import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.Locale;
+import java.util.function.Consumer;
 
 /**
  * OwnBridge's own space above the pinned and most used apps. It says the time, the date and the next
- * alarm. Below that, each of OwnBridge's services has a place for its status. Only the Guardian is
- * built, and a tap on its place opens its page. The Assistant and the Librarian are grey and say that they
- * come later. The last place is a ring without words, kept free. Below them is a box for what OwnBridge has to
+ * alarm. Below that are the four fixed ways into OwnBridge itself: Summary, Guardian, Assistant and
+ * Librarian. They always show, also when a tab or the whole bar is off. A tap on the first two opens
+ * their page, and on the other two, which have no page yet, their drawer. Each has its status under it.
+ * Only the Guardian is built, so only its light means something. Below them is a box for what OwnBridge has to
  * tell, such as that the Guardian is asleep (see {@link News}). When there is
  * nothing it says so in a softer colour, and "All quiet" only if everything is known to be well. Other apps' widgets
  * do not go here. It needs no permission: Android tells any app when the next alarm clock goes off.
@@ -33,27 +36,26 @@ final class InfoStrip {
     private final TextView alarm;
     private final LinearLayout services;
     private final TextView newsBox;
+    private final View guardian;
     private final Runnable lookAgain = this::lookAgainIfSeen;
     /** What the Guardian's place says now, or null before the first time. */
     private GuardianState.Status shown;
     private News news = News.NONE;
 
-    InfoStrip(Activity home) {
+    /** @param openDrawer shuts the panel and opens the drawer of one of OwnBridge's own tabs */
+    InfoStrip(Activity home, Consumer<Drawer> openDrawer) {
         this.home = home;
         strip = home.findViewById(R.id.info_strip);
         alarm = home.findViewById(R.id.info_alarm);
         services = home.findViewById(R.id.info_services);
-        View guardian = addPlace(R.string.guardian, R.string.not_set_up);
-        guardian.setBackgroundResource(R.drawable.place_press);
-        guardian.setMinimumHeight(Math.round(48 * home.getResources().getDisplayMetrics().density));
-        guardian.setOnClickListener(view -> {
-            if (strip.isShown()) { // Not after a swipe that has just shut the panel.
-                home.startActivity(new Intent(home, GuardianActivity.class));
-            }
-        });
-        addPlace(R.string.assistant, R.string.comes_later);
-        addPlace(R.string.librarian, R.string.comes_later);
-        addPlace(0, 0).setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
+        addPlace(R.id.place_summary, Drawer.SUMMARY, R.string.nothing_yet,
+                () -> home.startActivity(new Intent(home, SummaryActivity.class)));
+        guardian = addPlace(R.id.place_guardian, Drawer.GUARDIAN, R.string.not_set_up,
+                () -> home.startActivity(new Intent(home, GuardianActivity.class)));
+        addPlace(R.id.place_assistant, Drawer.ASSISTANT, R.string.comes_later,
+                () -> openDrawer.accept(Drawer.ASSISTANT));
+        addPlace(R.id.place_librarian, Drawer.LIBRARIAN, R.string.comes_later,
+                () -> openDrawer.accept(Drawer.LIBRARIAN));
         newsBox = home.findViewById(R.id.news);
         newsBox.setOnClickListener(view -> {
             if (strip.isShown() && news.isTrouble()) {
@@ -69,20 +71,28 @@ final class InfoStrip {
         day.setFormat24Hour(date);
     }
 
-    /** Adds a place for a service, grey, with these words. Zero is for none. */
-    private View addPlace(int name, int status) {
+    /** Adds a place with this icon, name and status. Its light is grey until something sets it. */
+    private View addPlace(int id, Drawer which, int status, Runnable onTap) {
         View place = home.getLayoutInflater().inflate(R.layout.service_place, services, false);
-        ((TextView) place.findViewById(R.id.service_name)).setText(name == 0 ? "" : home.getString(name));
-        ((TextView) place.findViewById(R.id.service_status)).setText(
-                status == 0 ? "" : home.getString(status));
+        place.setId(id);
+        ((ImageView) place.findViewById(R.id.service_icon)).setImageResource(which.symbol);
+        ((TextView) place.findViewById(R.id.service_name)).setText(which.label);
+        ((TextView) place.findViewById(R.id.service_status)).setText(status);
+        place.setOnClickListener(view -> {
+            if (strip.isShown()) { // Not after a swipe that has just shut the panel.
+                onTap.run();
+            }
+        });
         services.addView(place);
         return place;
     }
 
-    /** The Guardian's place and the box take touches for their tap, so they hand the panel its swipes. */
+    /** The four places and the box take touches for their tap, so they hand the panel its swipes. */
     void passSwipesTo(SwipeListener.Gestures panel) {
         newsBox.setOnTouchListener(new SwipeListener(home, false, panel));
-        services.getChildAt(0).setOnTouchListener(new SwipeListener(home, false, panel));
+        for (int i = 0; i < services.getChildCount(); i++) {
+            services.getChildAt(i).setOnTouchListener(new SwipeListener(home, false, panel));
+        }
     }
 
     /** Shows or hides the strip. The alarm is read again each time it is shown. */
@@ -107,10 +117,9 @@ final class InfoStrip {
             shown = now;
             news = newest;
             boolean needsOwner = now == GuardianState.Status.AWAKE && news.needsOwner();
-            View place = services.getChildAt(0);
-            ((TextView) place.findViewById(R.id.service_status)).setText(
+            ((TextView) guardian.findViewById(R.id.service_status)).setText(
                     needsOwner ? R.string.needs_you : GuardianActivity.words(now));
-            ((TextView) place.findViewById(R.id.service_name)).setCompoundDrawablesRelativeWithIntrinsicBounds(
+            ((TextView) guardian.findViewById(R.id.service_name)).setCompoundDrawablesRelativeWithIntrinsicBounds(
                     needsOwner ? R.drawable.light_attention : light(now), 0, 0, 0);
             showNews();
         }

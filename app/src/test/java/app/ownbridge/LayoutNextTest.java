@@ -35,6 +35,8 @@ public class LayoutNextTest {
         look.put("columns", 5);
         look.put("iconSize", 2);
         look.put("tabs.removed", "HEALTH");
+        look.put("tabs.off", "MUSIC");
+        look.put("bar.on", false);
         look.put("tab.name.MUSIC", "Old");
         look.put("tabOrder.left", "MUSIC,PLUM");
         return new LayoutNext(file, look, name -> name.equals(LayoutFile.MAIN) ? 7 : -1,
@@ -112,6 +114,19 @@ public class LayoutNextTest {
         assertNull(next.look.get("tab.name.MUSIC"));
         assertNull(next.look.get("tabs.removed"));
         assertEquals("CALENDAR,GUARDIAN,T12", next.look.get("bar.order"));
+    }
+
+    @Test
+    public void whatIsOffIsThatOfTheFileAndNeverThatOfThePhone() {
+        LayoutFile file = new LayoutFile();
+        assertFalse("the home screen decides, as after an update", next(file).look.containsKey("tabs.off"));
+        file.off = Arrays.asList("T12", "GUARDIAN");
+        assertEquals("T12,GUARDIAN", next(file).look.get("tabs.off"));
+        file.off = Collections.emptyList();
+        assertEquals("", next(file).look.get("tabs.off"));
+        assertNull("the bar is on, unless the file says so", next(file).look.get("bar.on"));
+        file.settings.put("bar.on", "off");
+        assertEquals(false, next(file).look.get("bar.on"));
     }
 
     @Test

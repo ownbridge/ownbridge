@@ -35,6 +35,9 @@ final class AppPanel {
 
         /** The panel was drawn, open or shut. What lies behind it may have to hide or come back. */
         void panelDrawn(boolean open);
+
+        /** One of OwnBridge's own icons above the apps was tapped, and it has a drawer and no page. */
+        void openDrawer(Drawer which);
     }
 
     private final Activity home;
@@ -58,7 +61,7 @@ final class AppPanel {
         this.look = look;
         this.apps = apps;
         this.host = host;
-        infoStrip = new InfoStrip(home);
+        infoStrip = new InfoStrip(home, host::openDrawer);
         search = home.findViewById(R.id.search);
     }
 

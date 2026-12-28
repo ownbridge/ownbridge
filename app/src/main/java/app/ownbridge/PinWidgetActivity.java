@@ -46,7 +46,7 @@ public final class PinWidgetActivity extends Activity {
     }
 
     private void askWhere() {
-        List<BarTab> tabs = new TabStore(this, new LookStore(this)).shown();
+        List<BarTab> tabs = new TabStore(this, new LookStore(this)).withinReach();
         String[] places = new String[tabs.size() + 1];
         places[0] = getString(R.string.pin_desktop);
         for (int i = 0; i < tabs.size(); i++) {

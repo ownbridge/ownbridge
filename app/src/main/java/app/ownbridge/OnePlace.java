@@ -33,7 +33,8 @@ final class OnePlace {
 
     /**
      * @param all every place that has something saved
-     * @param shown the places the owner can see. A widget never goes to any other.
+     * @param shown the places that are in use, also the drawer of a tab that is off. A widget never
+     *     goes to any other.
      */
     OnePlace(Map<String, LayoutHistory> all, Collection<String> shown, Words words) {
         this.all = all;

@@ -3,12 +3,15 @@
 package app.ownbridge;
 
 import java.util.ArrayList;
+import java.util.Collection;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.function.Predicate;
 
 /**
  * The owner's own tabs: adding, changing, removing, and bringing the last removed one back. The tabs
- * of OwnBridge itself (Assistant, Librarian, Guardian) are always there and are only counted here.
+ * of OwnBridge itself (see {@link Drawer}) are always there and are only counted here.
  * Plain Java, so it can be tested on a computer. {@link TabStore} keeps it on the phone.
  *
  * <p>Widgets are saved under a tab's id, so an id never changes and is never used twice. A removed
@@ -18,6 +21,8 @@ import java.util.function.Predicate;
 final class TabBook {
     /** The most tabs on the bar, OwnBridge's own among them. */
     static final int MOST = 8;
+    /** The most tabs of the owner's own, on the bar and off it. */
+    static final int MOST_OWN = 12;
     static final int LONGEST_NAME = 24;
 
     /** One of the owner's tabs. An empty name or icon is the one the tab came with. */
@@ -33,19 +38,22 @@ final class TabBook {
         }
     }
 
-    private final int fixed;
+    private final int fixedOn;
     private final List<Own> own;
+    private final Set<String> off;
     private Own removed;
     private int next;
 
     /**
-     * @param fixed how many tabs OwnBridge itself has
+     * @param fixedOn how many of OwnBridge's own tabs are on the bar
+     * @param off the ids of the tabs that are off the bar
      * @param removed the last tab taken off, or null
      * @param next the number for the next new tab
      */
-    TabBook(int fixed, List<Own> own, Own removed, int next) {
-        this.fixed = fixed;
+    TabBook(int fixedOn, List<Own> own, Collection<String> off, Own removed, int next) {
+        this.fixedOn = fixedOn;
         this.own = new ArrayList<>(own);
+        this.off = new HashSet<>(off);
         this.removed = removed;
         this.next = Math.max(1, next);
     }
@@ -63,12 +71,17 @@ final class TabBook {
         return next;
     }
 
+    /** Whether one more tab can come. A new one, or one that is brought back, goes on the bar. */
     boolean hasRoom() {
-        return fixed + own.size() < MOST;
+        return !isBarFull() && own.size() < MOST_OWN;
+    }
+
+    private boolean isBarFull() {
+        return fixedOn + own.stream().filter(each -> !off.contains(each.id)).count() >= MOST;
     }
 
     /**
-     * Adds a tab, after the others. Null if the bar is full.
+     * Adds a tab, after the others. Null if there is no room.
      *
      * @param taken whether anything was ever saved under an id. Such an id is passed over.
      */
@@ -95,6 +108,7 @@ final class TabBook {
             if (each.id.equals(id)) {
                 Own gone = removed;
                 own.remove(each);
+                off.remove(id); // If it comes back, it comes back on the bar.
                 removed = each;
                 return gone;
             }

@@ -12,16 +12,22 @@ import org.junit.Test;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 
 /** Adding, changing, removing and bringing back the owner's own tabs. */
 public class TabBookTest {
+    /** With OwnBridge's own four on the bar, and nothing off it. */
     private static TabBook book(String... ids) {
+        return book(4, Collections.emptyList(), ids);
+    }
+
+    private static TabBook book(int fixedOn, List<String> off, String... ids) {
         List<TabBook.Own> own = new ArrayList<>();
         for (String id : ids) {
             own.add(new TabBook.Own(id, "", ""));
         }
-        return new TabBook(3, own, null, 1);
+        return new TabBook(fixedOn, own, off, null, 1);
     }
 
     private static String ids(TabBook book) {
@@ -34,12 +40,42 @@ public class TabBookTest {
 
     @Test
     public void eightTabsAreFullAndRemovingOneMakesRoom() {
-        TabBook book = book("MUSIC", "CALENDAR", "HEALTH", "BUDGET", "NOTEPAD");
+        TabBook book = book("MUSIC", "CALENDAR", "HEALTH", "BUDGET");
         assertFalse(book.hasRoom());
         assertNull(book.add("Fishing", "FISH", id -> false));
         assertNull("nothing is gone for good yet", book.remove("HEALTH"));
         assertEquals("T1", book.add("Fishing", "FISH", id -> false).id);
-        assertEquals("MUSIC,CALENDAR,BUDGET,NOTEPAD,T1", ids(book));
+        assertEquals("MUSIC,CALENDAR,BUDGET,T1", ids(book));
+    }
+
+    @Test
+    public void aTabThatIsOffTakesNoRoomOnTheBar() {
+        assertTrue(book(4, Arrays.asList("NOTEPAD", "BUDGET"), "MUSIC", "CALENDAR", "HEALTH", "BUDGET", "NOTEPAD").hasRoom());
+        assertFalse(book(4, Arrays.asList("NOTEPAD"), "MUSIC", "CALENDAR", "HEALTH", "BUDGET", "NOTEPAD").hasRoom());
+        assertTrue("one of ours is off", book(3, Collections.emptyList(), "MUSIC", "CALENDAR", "HEALTH", "BUDGET").hasRoom());
+    }
+
+    @Test
+    public void removingATabThatIsOffMakesNoRoomOnAFullBar() {
+        TabBook book = book(4, Arrays.asList("NOTEPAD"), "MUSIC", "CALENDAR", "HEALTH", "BUDGET", "NOTEPAD");
+        assertNull(book.remove("NOTEPAD"));
+        assertFalse("it would come back on the bar, and that is full", book.bringBack());
+        assertEquals("and is not lost", "NOTEPAD", book.removed().id);
+        book.remove("NOBODY");
+        assertEquals("NOTEPAD", book.removed().id);
+    }
+
+    @Test
+    public void thereAreAtMostTwelveOfTheOwnersOwn() {
+        String[] ids = new String[TabBook.MOST_OWN];
+        for (int i = 0; i < ids.length; i++) {
+            ids[i] = "OWN" + i;
+        }
+        TabBook book = book(0, Arrays.asList(ids), ids);
+        assertFalse(book.hasRoom());
+        assertNull(book.add("", "FISH", id -> false));
+        book.remove("OWN3");
+        assertEquals("T1", book.add("", "FISH", id -> false).id);
     }
 
     @Test
@@ -75,7 +111,7 @@ public class TabBookTest {
 
     @Test
     public void aRemovedTabCannotComeBackToAFullBarAndIsNotLost() {
-        TabBook book = book("MUSIC", "CALENDAR", "HEALTH", "BUDGET", "NOTEPAD");
+        TabBook book = book("MUSIC", "CALENDAR", "HEALTH", "BUDGET");
         book.remove("MUSIC");
         book.add("", "FISH", id -> false);
         assertFalse(book.bringBack());

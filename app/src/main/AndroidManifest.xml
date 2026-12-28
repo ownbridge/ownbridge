@@ -72,6 +72,11 @@
             android:theme="@style/SettingsTheme" />
 
         <activity
+            android:name=".SummaryActivity"
+            android:exported="false"
+            android:theme="@style/SettingsTheme" />
+
+        <activity
             android:name=".GuardianActivity"
             android:exported="false"
             android:theme="@style/SettingsTheme" />

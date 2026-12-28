@@ -4,6 +4,7 @@ package app.ownbridge;
 
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
@@ -152,6 +153,7 @@ public class LayoutFileTest {
         String[] bad = {
                 "set\tcolumns\t99", "set\tusage\ton", "set\ttabs.next\t5", "set\tcolumns",
                 "tab\tASSISTANT\tMine\tFISH", "tab\ta,b\tx\tFISH", "tab\tdesktop\tx\tFISH", "tab\tPLUM\tx\tFISH",
+                "tab\tSUMMARY\tMine\tFISH", "off", "off\tT1\tT2",
                 "pinned\tmain\tnot a component", "pinned\tmain\tcom.a/.B;0", "pinned\tmain\tcom.a/.B,1",
                 "pinned\tmain\tcom.a/.B#0", "pinned\troot\tcom.a/.B", "pinned\tmain\t/.B", "pinned\tmain\tcom.a/",
                 "bar\t0\tmain\tcom.a/.B", "bar\t5\tmain\tcom.a/.B", "bar\t-1\tmain\tcom.a/.B",
@@ -188,7 +190,7 @@ public class LayoutFileTest {
             many.append("tab\tT").append(i).append("\t\tFISH\npinned\tmain\tcom.a").append(i).append("/.B\n");
         }
         LayoutFile back = LayoutFile.parse(made(many.toString()));
-        assertEquals(5, back.tabs.size());
+        assertEquals(TabBook.MOST_OWN, back.tabs.size());
         assertEquals(PinStore.PINNED_LIMIT, back.pinned.size());
     }
 
@@ -247,11 +249,48 @@ public class LayoutFileTest {
         assertEquals("the usual icon", "", back.tabs.get(0).icon);
     }
 
+    @Test
+    public void whatIsOffComesBackAndAFileThatDoesNotSayIsToldApart() throws Exception {
+        LayoutFile file = full();
+        assertNull("as in a file of 0.3.134", LayoutFile.parse(file.format()).off);
+        file.off = new java.util.ArrayList<>();
+        assertEquals("nothing is off", java.util.Collections.emptyList(), LayoutFile.parse(file.format()).off);
+        file.off.addAll(Arrays.asList("T1", "GUARDIAN"));
+        LayoutFile back = LayoutFile.parse(file.format());
+        assertEquals(Arrays.asList("T1", "GUARDIAN"), back.off);
+        assertEquals("a tab that is off keeps its widgets", "T1", back.widgets.get(1).place);
+        assertEquals(0, back.skipped);
+    }
+
+    @Test
+    public void onlyATabThatExistsCanBeOffAndItIsSaidOnce() throws Exception {
+        LayoutFile back = LayoutFile.parse(made("off\tT9,T7,T7,desktop,a b,SUMMARY", "off\tGUARDIAN", "tab\tT7\tFish\tFISH"));
+        assertEquals(Arrays.asList("T7", "SUMMARY"), back.off);
+        assertEquals(1, back.skipped);
+    }
+
+    @Test
+    public void aFileWithEveryTabThereCanBeLosesNone() throws Exception {
+        LayoutFile file = new LayoutFile();
+        for (int i = 1; i <= TabBook.MOST_OWN; i++) {
+            file.tabs.add(new TabBook.Own("T" + i, "Tab " + i, "FISH"));
+            file.order.add("T" + i);
+            file.widgets.add(new LayoutFile.Widget("T" + i, 100, CELLS, app("clock"), "Clock"));
+        }
+        file.widgets.add(new LayoutFile.Widget("SUMMARY", 100, CELLS, app("clock"), "Clock"));
+        LayoutFile back = LayoutFile.parse(file.format());
+        assertEquals(0, back.skipped);
+        assertEquals(TabBook.MOST_OWN, back.tabs.size());
+        assertEquals(TabBook.MOST_OWN + 1, back.widgets.size());
+    }
+
     /** Files made of good lines with random damage, and a right checksum. None may do more than be read. */
     @Test
     public void noFileOfAnyKindBreaksTheReader() throws Exception {
         Random random = new Random(46);
-        String good = new String(full().format(), StandardCharsets.UTF_8);
+        LayoutFile whole = full();
+        whole.off = Arrays.asList("MUSIC", "GUARDIAN");
+        String good = new String(whole.format(), StandardCharsets.UTF_8);
         String[] lines = good.substring(0, good.lastIndexOf("end\t")).split("\n");
         String signs = "\t,;#/\\\"-0129.\u0000\u200B\uFFFE٣é🐟\r ";
         int read = 0;

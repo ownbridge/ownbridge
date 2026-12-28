@@ -262,6 +262,15 @@ final class LookStore {
         saved.edit().putString(BAR_ORDER, order).apply();
     }
 
+    /** Whether the floating bar is there at all. */
+    boolean barIsOn() {
+        return saved.getBoolean("bar.on", true);
+    }
+
+    void setBarIsOn(boolean on) {
+        saved.edit().putBoolean("bar.on", on).apply();
+    }
+
     /** Whether the bar has Google's width instead of the slim one. */
     boolean barIsWide() {
         return saved.getBoolean("bar.wide", false);

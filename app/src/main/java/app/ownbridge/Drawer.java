@@ -3,14 +3,15 @@
 package app.ownbridge;
 
 /**
- * The tabs of the first day, in the order they have then. Assistant, Librarian and Guardian are
- * OwnBridge's own and are always there. The others are the owner's to rename or remove, and more can
+ * The tabs of the first day, in the order they have then. Summary, Assistant, Librarian and Guardian
+ * are OwnBridge's own: they can be switched off but not removed. The others are the owner's to rename or remove, and more can
  * be added, so this is not the list of tabs there are now: that is {@link TabStore#shown}.
  *
  * <p>The constant's name is what the phone saves (see {@link DrawerIds}), so renaming a constant
  * needs a migration for what is already stored, with a test.
  */
 enum Drawer {
+    SUMMARY(R.id.tab_summary, R.string.summary, R.string.summary_job, R.drawable.ic_summary),
     ASSISTANT(R.id.tab_assistant, R.string.assistant, R.string.assistant_job, R.drawable.ic_assistant),
     LIBRARIAN(R.id.tab_librarian, R.string.librarian, R.string.librarian_job, R.drawable.ic_librarian),
     GUARDIAN(R.id.tab_guardian, R.string.guardian, R.string.guardian_job, R.drawable.ic_guardian),
@@ -32,7 +33,7 @@ enum Drawer {
     /** Which side its tab was on before there was one bar. Only for reading the old saved order. */
     final boolean wasOnRight;
     final int symbol;
-    /** The icon it starts with, or null for OwnBridge's own three. */
+    /** The icon it starts with, or null for OwnBridge's own four. */
     final TabIcon icon;
 
     /** One of OwnBridge's own, with a drawing of our own. */
@@ -56,6 +57,12 @@ enum Drawer {
 
     boolean isFixed() {
         return icon == null;
+    }
+
+    /** Whether this is the id of one of OwnBridge's own. */
+    static boolean isFixed(String id) {
+        Drawer found = named(id);
+        return found != null && found.isFixed();
     }
 
     /** The drawer saved under this name, or null for a tab that was added later. */
