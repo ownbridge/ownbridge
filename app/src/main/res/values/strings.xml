@@ -238,10 +238,10 @@
     <string name="shade_failed">This phone would not pull down its notifications</string>
     <!-- The owner's own tabs. -->
     <string name="add_tab">Add a tab</string>
-    <string name="add_tab_full">Add a tab (full: switch one off or remove one)</string>
+    <string name="add_tab_full">Add a tab (full: switch one off first)</string>
     <string name="add_tab_most">Add a tab (you have the most there can be)</string>
     <string name="tab_went_off">Now off the full tab bar: %1$s. Nothing in it is lost.</string>
-    <string name="moved_out_of_reach">%1$s is now in %2$s, which is switched off.</string>
+    <string name="moved_out_of_reach">%1$s is now in %2$s, which is out of sight.</string>
     <string name="tab_that_is_off">%1$s (off)</string>
     <string name="tab_is_back_on">At least %1$d tabs stay on the bar, so %2$s is back on.</string>
     <string name="edit_tab">Edit a tab</string>
