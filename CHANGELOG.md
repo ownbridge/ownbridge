@@ -9,7 +9,9 @@ The layout follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
 
 ### Added
 
-- For the makers, and not part of a release: a test bench, a side app in the repository that tries AIs on made-up lists. OwnBridge and Comms do not use it and do not change.
+- For the makers, and not part of a release: a test bench, a side app in the repository that tries AIs on made-up lists. For notifications it asks for one of five steps, from junk to act now. OwnBridge and Comms do not use it and do not change.
+
+## [0.3.134] - 2026-12-28
 
 ### Fixed
 
@@ -301,7 +303,7 @@ The first public version. It was not put on the Releases page.
 - Locked storage: two encrypted stores on the phone. One opens by itself, the other only with your fingerprint, face or screen lock. Nothing is stored in them yet.
 - No internet permission. The app asks for three permissions, listed in `permissions.txt`.
 
-[Unreleased]: https://github.com/ownbridge/ownbridge/compare/v0.3.122...HEAD
+[Unreleased]: https://github.com/ownbridge/ownbridge/compare/v0.3.134...HEAD
 [0.3.80]: https://github.com/ownbridge/ownbridge/releases/tag/v0.3.80
 [0.3.75]: https://github.com/ownbridge/ownbridge/releases/tag/v0.3.75
 [0.3.70]: https://github.com/ownbridge/ownbridge/releases/tag/v0.3.70
