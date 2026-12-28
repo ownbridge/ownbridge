@@ -12,7 +12,9 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.stream.Collectors;
 
 /** The lists, prompts and models that come with the bench, newer prompts from GitHub, and the results. */
 final class Material {
@@ -27,7 +29,49 @@ final class Material {
     }
 
     List<Models.Model> models() {
-        return Models.read(asset("models.txt"));
+        List<Models.Model> models = new ArrayList<>(Models.read(asset("models.txt")));
+        for (Models.Model own : ownModels()) {
+            if (models.stream().noneMatch(each -> each.sha256().equals(own.sha256()))) {
+                models.add(own);
+            }
+        }
+        return models;
+    }
+
+    // ---- Models that the owner added -------------------------------------------------------
+
+    private List<Models.Model> ownModels() {
+        try {
+            return ownFile().getBaseFile().exists()
+                    ? Models.read(new String(ownFile().readFully(), StandardCharsets.UTF_8)) : List.of();
+        } catch (IOException | RuntimeException damaged) {
+            return List.of(); // They can be looked up again. The files on the phone stay, and are found by their hash.
+        }
+    }
+
+    /** Returns false if it is there already. */
+    boolean addOwnModel(Models.Model model) throws IOException {
+        if (models().stream().anyMatch(each -> each.sha256().equals(model.sha256()))) {
+            return false;
+        }
+        List<Models.Model> own = new ArrayList<>(ownModels());
+        own.add(model);
+        keepOwn(own);
+        return true;
+    }
+
+    void removeOwnModel(Models.Model model) throws IOException {
+        List<Models.Model> own = new ArrayList<>(ownModels());
+        own.removeIf(each -> each.sha256().equals(model.sha256()));
+        keepOwn(own);
+    }
+
+    private void keepOwn(List<Models.Model> own) throws IOException {
+        keep(ownFile(), own.stream().map(Finder::line).collect(Collectors.joining("\n")));
+    }
+
+    private AtomicFile ownFile() {
+        return new AtomicFile(new File(context.getFilesDir(), "own-models.txt"));
     }
 
     // ---- Prompts ---------------------------------------------------------------------------

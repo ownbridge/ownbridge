@@ -5,6 +5,9 @@
          bench/permissions.txt has the whole list. No access to notifications, and the build fails if that changes. -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- An open model is a few gigabytes. Android lets such a download go on in the background, with a notification. -->
+    <uses-permission android:name="android.permission.RUN_USER_INITIATED_JOBS" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <application
         android:allowBackup="false"
@@ -37,5 +40,8 @@
         <activity android:name=".RunActivity" android:exported="false"
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|keyboard|navigation|uiMode|density|fontScale|locale|layoutDirection" />
         <activity android:name=".ResultsActivity" android:exported="false" />
+        <activity android:name=".DownloadsActivity" android:exported="false" android:windowSoftInputMode="adjustResize" />
+        <service android:name=".DownloadService" android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
     </application>
 </manifest>

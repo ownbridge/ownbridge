@@ -44,8 +44,10 @@ public final class RunActivity extends Page {
             jobs.put(job, tick(job.title, job == Job.EMAILS));
         }
         words("AIs", 18);
+        ModelFiles files = new ModelFiles(this);
         for (Models.Model model : material.models()) {
-            models.put(model, tick(model.title(), model.id().equals("haiku")));
+            boolean missing = model.kind() == Models.Kind.OPEN && !files.isReady(model);
+            models.put(model, tick(model.title() + (missing ? ", not on the phone yet" : ""), model.id().equals("haiku")));
         }
         words("Prompts, version " + prompts.version, 18);
         TreeSet<String> all = new TreeSet<>();
@@ -135,7 +137,7 @@ public final class RunActivity extends Page {
         }
         String before = finalPart.isChecked() ? finalsBefore(rounds) : "";
         ask("Ask " + questions + " questions?", before + String.format(Locale.ROOT, "Claude costs about $%.2f, a rough guess. "
-                + "The run stops at $%.0f.\n\nOpen models are fetched first if they are missing, over wifi. Keep this page "
+                + "The run stops at $%.0f.\n\nOpen models must be on the phone already, see Downloads. Keep this page "
                 + "open until it is finished.", guess, Runner.MOST_DOLLARS), "Run", () -> start(rounds));
     }
 

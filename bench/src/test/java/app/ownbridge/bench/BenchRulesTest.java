@@ -73,7 +73,7 @@ public class BenchRulesTest {
         }
         List<Models.Model> models = Models.read(asset("models.txt"));
         assertEquals(3, models.stream().filter(model -> !model.isOnPhone()).count());
-        assertTrue(models.stream().filter(model -> model.kind() == Models.Kind.GEMMA)
+        assertTrue(models.stream().filter(model -> model.kind() == Models.Kind.OPEN)
                 .allMatch(model -> model.bytes() > 2_000_000_000L));
     }
 
@@ -177,6 +177,15 @@ public class BenchRulesTest {
         assertTrue(Reading.privateWords("PRIVATE: none", text).isEmpty());
         assertTrue(Reading.privateWords("PRIVATE: words that are not there", text).isEmpty());
         assertEquals("both", 2, Reading.privateWords("PRIVATE: \"depression\"", text).size());
+    }
+
+    @Test
+    public void unreadableAnswersAreShownForPracticeOnly() {
+        List<Score.Said> said = List.of(new Score.Said(item("e1|practice|type=needs_you|action=pay|labels=Money|x", "Bill"),
+                "It needs you.\nReally.", false), new Score.Said(item("e2|practice|type=info|action=nothing|labels=Money|x", "Hi"), "", false));
+        String practice = Score.of(Job.EMAILS, said, Map.of(), true).toShare();
+        assertTrue(practice, practice.endsWith("Answers that could not be read:\ne1: It needs you. / Really.\ne2: (empty)"));
+        assertFalse(Score.of(Job.EMAILS, said, Map.of(), false).toShare().contains("It needs you"));
     }
 
     // ---- Scores ------------------------------------------------------------------------------

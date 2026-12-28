@@ -4,6 +4,7 @@ package app.ownbridge.bench;
 
 import android.content.Context;
 import android.net.ConnectivityManager;
+import android.net.Network;
 
 import java.io.ByteArrayOutputStream;
 import java.io.File;
@@ -31,6 +32,7 @@ final class Door {
     /** Opus can think for a while before the first word. */
     private static final int THINK_MS = 180_000;
     private static final int MOST_ANSWER_BYTES = 512 * 1024;
+    private static final int MOST_ABOUT_BYTES = 4 * 1024 * 1024;
     private static final long TELL_EVERY = 20_000_000;
 
     private Door() {
@@ -80,10 +82,15 @@ final class Door {
     /**
      * Fetches a model into this file, and carries on where an earlier try stopped. Hugging Face sends us on to
      * another server for big files, so here a redirect is followed. What comes in is checked by its hash, not here.
+     *
+     * @param network the connection that Android gave for this, so that wifi only is really wifi only
      */
-    static void model(String place, long bytes, File part, LongConsumer progress) throws IOException {
+    static void model(Network network, String place, long bytes, File part, LongConsumer progress) throws IOException {
+        if (network == null) {
+            throw new IOException("Android gave no connection.");
+        }
         long have = part.length();
-        HttpsURLConnection line = open(MODELS + place, READ_MS);
+        HttpsURLConnection line = ready((HttpsURLConnection) network.openConnection(new URL(MODELS + place)), READ_MS);
         try {
             if (have > 0) {
                 line.setRequestProperty("Range", "bytes=" + have + "-");
@@ -91,7 +98,7 @@ final class Door {
             int status = line.getResponseCode();
             boolean carriesOn = status == HttpsURLConnection.HTTP_PARTIAL;
             if (!carriesOn && status != HttpsURLConnection.HTTP_OK) {
-                throw new IOException("The server answered " + status + ".");
+                throw Fetch.Refused.by(status);
             }
             if (!carriesOn) {
                 have = 0;
@@ -119,13 +126,36 @@ final class Door {
         }
     }
 
+    /** What Hugging Face says of a model: its exact version, and the size and hash of each file. */
+    static String aboutModel(String repo, String version) throws IOException {
+        HttpsURLConnection line = open(MODELS + "api/models/" + repo + "/revision/" + version + "?blobs=true", READ_MS);
+        try {
+            int status = line.getResponseCode();
+            if (status != HttpsURLConnection.HTTP_OK) {
+                throw Fetch.Refused.by(status);
+            }
+            try (InputStream in = line.getInputStream()) {
+                return readAll(in, MOST_ABOUT_BYTES);
+            }
+        } finally {
+            line.disconnect();
+        }
+    }
+
+    static boolean isOnline(Context context) {
+        return context.getSystemService(ConnectivityManager.class).getActiveNetwork() != null;
+    }
+
     /** True on mobile data, where a model of a few gigabytes is not welcome. */
     static boolean isMetered(Context context) {
         return context.getSystemService(ConnectivityManager.class).isActiveNetworkMetered();
     }
 
     private static HttpsURLConnection open(String address, int readMs) throws IOException {
-        HttpsURLConnection line = (HttpsURLConnection) new URL(address).openConnection();
+        return ready((HttpsURLConnection) new URL(address).openConnection(), readMs);
+    }
+
+    private static HttpsURLConnection ready(HttpsURLConnection line, int readMs) {
         line.setConnectTimeout(CONNECT_MS);
         line.setReadTimeout(readMs);
         line.setUseCaches(false);
