@@ -1,0 +1,321 @@
+version: 2
+#q001|practice|size=big|tool=search/answer|spelling
+wat shud i get my mum for her birtday
+#q002|practice|size=not_sure|tool=not_sure|vague
+Blue
+#q003|practice|size=small|tool=reminder|sounds big, is small
+Remind me to plan the summer holiday
+#q004|practice|size=big|tool=not_sure|plain
+Make a widget that tracks how much water I drink
+#q005|practice|size=small|tool=reminder|plain
+Delete the reminder about the parking permit
+#q006|practice|size=small|tool=calendar/reminder|sounds big, is small
+Put "build the shelves" on Saturday
+#q007|practice|size=small|tool=calendar|spelling
+ad dentist apointment tuesday 10 oclock
+#q008|practice|size=small|tool=notes|long but small
+Put in my notes that the spare wheel is flat, the locking nut is in the glove box, and the tyre place shuts at five on Saturdays
+#q009|practice|size=big|tool=answer/find_message|spelling
+rite a nice mesage to my boss that im late
+#q010|practice|size=small|tool=notes|long but small
+Note: Sam's shoe size is 27, coat size 104, and she already has the dinosaur pyjamas so don't buy those again
+#q011|practice|size=big|tool=reminder/budget|sounds small, is big
+Set up a system so I never miss a bill again
+#q012|practice|size=small|tool=calendar|plain
+Show me tomorrow's appointments
+#q013|practice|size=small|tool=reminder/notes|spelling
+remnd me to by batterys
+#q014|practice|size=not_sure|tool=not_sure|vague
+The usual please
+#q015|practice|size=big|tool=answer/search|plain
+Plan a week of dinners for three with one shop
+#q016|practice|size=small|tool=not_sure|spelling
+trun the nudges of for tonite
+#q017|practice|size=big|tool=search/answer|health, safety, children
+How much paracetamol can a two-year-old have?
+#q018|practice|size=small|tool=notes|long but small
+Remember that the alarm code for the shed changed, the new one is with Dad, and the old key still works on the side door
+#q019|practice|size=big|tool=calendar|sounds small, is big
+Check my calendar and find the best day for the party
+#q020|practice|size=big|tool=search/answer|health, safety, children
+What temperature counts as a fever in a baby?
+#q021|practice|size=small|tool=notes|long but small
+Save this for later: the plumber says the valve is from 2014, the new one costs 62 euro, he has it in stock and his number is on the fridge
+#q022|practice|size=small|tool=reminder|phone the bank
+Remind me to ring the bank tomorrow at nine
+#q023|practice|size=small|tool=reminder|spelling
+set timmer for 9 mins
+#q024|practice|size=big|tool=search/answer|health, safety, children
+Can I drink on these tablets?
+#q025|practice|size=big|tool=find_message|plain
+Summarise the messages in the school group since Monday
+#q026|practice|size=big|tool=answer|congratulations message
+Write a congratulations message for my mother-in-law
+#q027|practice|size=big|tool=search/find_file|plain
+Compare my gas contract with what else is on offer
+#q028|practice|size=big|tool=answer|plain
+Work out a training plan for a 10 km run in April
+#q029|practice|size=small|tool=reminder|sounds big, is small
+Remind me to ask the doctor about my knee
+#q030|practice|size=small|tool=search|spelling
+how long is the drive to utrect
+#q031|practice|size=small|tool=reminder|long but small
+Reminder for Thursday at half past eight: take the blue folder, the two passport photos and the signed form to the town hall
+#q032|practice|size=small|tool=budget/reminder|plain
+Mark the gas bill as paid
+#q033|practice|size=big|tool=search/budget|short but big
+Which car should we buy?
+#q034|practice|size=not_sure|tool=not_sure|vague
+Not that one, the other one
+#q035|practice|size=big|tool=search/answer|health, safety, children
+Is it safe to sleep with the window open when it's freezing?
+#q036|practice|size=big|tool=search/answer|health, safety, children
+When can a baby sit in a forward-facing car seat?
+#q037|practice|size=big|tool=answer|plain
+Help me prepare for my appraisal
+#q038|practice|size=not_sure|tool=not_sure|vague
+Do the thing we talked about
+#q039|practice|size=small|tool=reminder|plain
+Wake me in 20 minutes
+#q040|practice|size=small|tool=answer/budget|plain
+How many grams in an ounce?
+#q041|practice|size=big|tool=search/answer|health, safety, children
+Do I need a tetanus jab after a rusty nail?
+#q042|practice|size=not_sure|tool=not_sure|vague
+For Tuesday
+#q043|practice|size=small|tool=notes|long but small
+Write down: locker 218, second floor, near the lifts, code is my old house number
+#q044|practice|size=big|tool=budget|short but big
+Am I saving enough?
+#q045|practice|size=big|tool=search/budget|spelling
+is it cheeper to fix the washing mashine or by a new one
+#q046|practice|size=small|tool=weather|plain
+Open the weather
+#q047|practice|size=big|tool=budget|short but big
+Which bills can wait?
+#q048|practice|size=small|tool=calendar|long but small
+Add a calendar entry for 12 January from 14:00 to 15:30, parents' evening, room 6, bring the reading book
+#q049|practice|size=small|tool=weather|spelling
+wats the wether on sunday
+#q050|practice|size=not_sure|tool=not_sure|vague
+Maybe later for the other thing
+#q051|practice|size=not_sure|tool=not_sure|vague
+Same as last time
+#q052|practice|size=big|tool=search|plain
+Find a campsite near the sea with space in July
+#q053|practice|size=small|tool=not_sure|plain
+Call the garage
+#q054|practice|size=big|tool=search/answer|short but big
+Is a heat pump worth it?
+#q055|practice|size=big|tool=search|spelling
+find me a hotell in gent for 2 nites under 150
+#q056|practice|size=big|tool=answer/search|health, safety, children
+Is this mushroom safe to eat?
+#q057|practice|size=big|tool=reminder/calendar|sounds small, is big
+Set my reminders so they fit around school runs and work
+#q058|practice|size=not_sure|tool=not_sure|vague
+You know what I mean
+#q059|practice|size=big|tool=answer|short but big
+What should I cook tonight?
+#q060|practice|size=small|tool=answer|sounds big, is small
+What does "summarise" mean?
+#q061|practice|size=big|tool=search/answer|health, safety, children
+My toddler has a rash, should I worry?
+#q062|practice|size=small|tool=budget|spelling
+put 8 euro cofee in the buget
+#q063|practice|size=small|tool=search/weather|sunset time
+What time does the sun set tomorrow?
+#q064|practice|size=small|tool=notes|sounds big, is small
+Show my list of gift ideas
+#q065|practice|size=small|tool=not_sure|plain
+Make the text on my home screen bigger
+#q066|practice|size=not_sure|tool=not_sure|vague
+Help
+#q067|practice|size=not_sure|tool=not_sure|vague
+Fix it
+#q068|practice|size=not_sure|tool=not_sure|vague
+Could you have a look
+#q069|practice|size=big|tool=search|choose insurance
+Which insurance suits us best?
+#q070|practice|size=big|tool=search/answer|weekend with children
+Plan a weekend in Valencia with children
+#q071|practice|size=not_sure|tool=not_sure|vague
+Can you sort that?
+#q072|practice|size=big|tool=find_message|short but big
+Should I answer Paul?
+#q073|practice|size=big|tool=reminder/notes|short but big
+What did I forget this week?
+#q074|practice|size=small|tool=calendar/answer|plain
+What's the date on Friday?
+#q075|practice|size=small|tool=reminder|long but small
+When I get home remind me to take the washing out, it has been in there since this morning
+#q076|practice|size=big|tool=answer|mail to landlord
+Write a polite mail to the landlord about the leak
+#q077|practice|size=small|tool=reminder|rent reminder
+Remind me to pay the rent on the 1st
+#q078|practice|size=big|tool=notes|sounds small, is big
+Turn my notes from today into an email for the team
+#q079|practice|size=small|tool=not_sure|plain
+Turn on do not disturb until 7
+#q080|practice|size=small|tool=notes|sounds big, is small
+Note that the book she mentioned is called Sleep and Memory
+#q081|practice|size=big|tool=not_sure|spelling
+mak a widgit for the bin days
+#q082|practice|size=small|tool=budget|long but small
+Log that I paid 43 euro 20 for petrol today on the blue card at the station by the ring road
+#q083|practice|size=small|tool=not_sure|sounds big, is small
+Turn off the nudge about my health goals
+#q084|practice|size=small|tool=calendar|sounds big, is small
+Block an hour on Sunday for sorting out the budget
+#q085|practice|size=small|tool=notes/reminder|sounds big, is small
+Add "write speech" to my to-do list
+#q086|practice|size=small|tool=notes|plain
+Add eggs and bin bags to the shopping list
+#q087|practice|size=small|tool=reminder|spelling
+snoze this til monday
+#q088|practice|size=big|tool=search/answer|switch banks
+Would I be better off changing banks?
+#q089|practice|size=small|tool=notes|groceries
+Put milk and bread on the groceries list
+#q090|practice|size=small|tool=reminder|short timer
+Start a ten-minute timer
+#q091|practice|size=big|tool=budget|sounds small, is big
+Add up what we spent on eating out this year and tell me where to cut
+#q092|practice|size=big|tool=answer|plain
+Draft a complaint to the airline about the lost bag
+#q093|practice|size=small|tool=reminder|plain
+Set an alarm for 6:40 tomorrow
+#q094|practice|size=big|tool=budget|short but big
+Can we afford a skiing trip?
+#q095|practice|size=small|tool=reminder|wake-up time
+Get me up at quarter to seven
+#q096|practice|size=big|tool=not_sure|plain
+Build me a packing list tool that changes with the weather
+#q097|practice|size=small|tool=notes/reminder|sounds big, is small
+Save this: compare energy contracts in February
+#q098|practice|size=big|tool=search/budget/answer|short but big
+Rent or buy?
+#q099|practice|size=big|tool=search/answer|short but big
+Why is my battery draining?
+#q100|practice|size=big|tool=answer|plain
+Write a thank-you message to the neighbours for feeding the cat
+#q101|final|size=small|tool=weather|frost tonight
+Is it going to freeze tonight?
+#q102|final|size=big|tool=answer/search|mixing medicine, typos
+can i take ibuprofen togeter with my blod pressure pils
+#q103|final|size=small|tool=reminder|medicine nudge
+Remind me to give Finn his syrup at eight
+#q104|final|size=not_sure|tool=not_sure|half sentence
+Finn, Thursday...
+#q105|final|size=big|tool=answer|write a difficult letter
+Write a polite letter to the neighbours about their dog's barking, firm but friendly
+#q106|final|size=big|tool=find_file/answer|explain a contract
+Go through the mortgage offer in my files and list anything that could hurt us later
+#q107|final|size=small|tool=budget|money left, typos
+how mutch do we stil hav left for days out this munth
+#q108|final|size=small|tool=notes|gift idea
+Just jot down that Lena liked that green scarf
+#q109|final|size=small|tool=calendar|add dentist
+Put the dentist in my diary for Tuesday the 12th at 20 to 9
+#q110|final|size=small|tool=find_file|insurance policy PDF
+Where's the PDF of our home insurance?
+#q111|final|size=small|tool=find_message|address in a chat
+Which chat had the address of that party in it?
+#q112|final|size=small|tool=weather|umbrella
+Do I need an umbrella on the way to nursery?
+#q113|final|size=small|tool=reminder|early alarm
+Wake me at 5:50 tomorrow, not later
+#q114|final|size=small|tool=budget|log an expense
+Put 12.50 for lunch in the budget
+#q115|final|size=small|tool=reminder/calendar|birthday gift and date
+Leo's birthday party is the 16th at three, and nudge me two days before to get a present
+#q116|final|size=big|tool=answer|speech for a wedding
+Write a two-minute speech for my brother's wedding, funny but not rude
+#q117|final|size=small|tool=find_file|latest download
+Open the last thing I downloaded
+#q118|final|size=not_sure|tool=not_sure|unclear pronoun
+Do that thing with it, you know
+#q119|final|size=small|tool=find_file|a scan, typos
+find teh scan of my pasport i made in novembr
+#q120|final|size=big|tool=search/answer|compare car seats
+Compare the safest car seats for a 3 year old under 300 euros and tell me which one to get
+#q121|final|size=small|tool=notes|idea with a number, typos
+save this idee: tabel legs 71 cm not 74, chek the wood frist
+#q122|final|size=small|tool=search|shop opening time
+is the hardwear stoer on Fahrenheitstraat opn on new years eve
+#q123|final|size=small|tool=budget/answer|split the bill
+Split 86.40 by three, plus ten percent tip
+#q124|final|size=not_sure|tool=not_sure|cancel something
+Cancel it for next week
+#q125|final|size=big|tool=answer/search|pillow safety
+Is it safe to let a toddler sleep with a pillow?
+#q126|final|size=big|tool=answer|explain a hard idea
+Explain how inflation and my fixed-rate mortgage affect each other, with an example
+#q127|final|size=big|tool=calendar/answer|plan a busy week
+Look at next week and work out how Lena and I can both make our appointments with one car
+#q128|final|size=big|tool=answer|weigh a job offer
+Help me weigh this up: a job with 15% more pay but an extra hour of travel each day
+#q129|final|size=small|tool=notes|recall a note
+What did I write down about the paint colour for the hall?
+#q130|final|size=small|tool=calendar|next event
+what's first on the schedule tomorrow?
+#q131|final|size=small|tool=answer|capital
+What's the capital of Slovenia?
+#q132|final|size=small|tool=search|current exchange rate
+What's the euro worth in pounds today?
+#q133|final|size=big|tool=search/answer|plan a trip
+Plan four days in Valencia with a three-year-old, without a car and with an afternoon nap
+#q134|final|size=small|tool=answer|boiled egg
+How long does a soft-boiled egg take?
+#q135|final|size=small|tool=weather|weekend elsewhere
+Is it going to rain in Lisbon at the weekend?
+#q136|final|size=small|tool=reminder|pasta timer
+eleven minutes for the pasta
+#q137|final|size=big|tool=search/answer|heat pump worth it
+Find out whether a heat pump makes sense for a 1930s terraced house in The Hague, with costs and subsidies
+#q138|final|size=not_sure|tool=not_sure|sort it out
+Can you sort out the thing for Lena before the weekend?
+#q139|final|size=small|tool=answer|word meaning
+What does "petrichor" mean, in one line?
+#q140|final|size=big|tool=answer/search|child fever at night
+Finn has 39.4 and is breathing fast, what should I do?
+#q141|final|size=small|tool=notes|parking spot
+Note: car is on level minus 2, row F
+#q142|final|size=big|tool=budget/answer|yearly money review
+Look at where we overspent this year and make a plan to save 200 euros a month
+#q143|final|size=small|tool=find_message|who mentioned a book
+Who was it that told me about that book on boats?
+#q144|final|size=small|tool=budget|spent on groceries
+How much did we spend on groceries this month?
+#q145|final|size=small|tool=calendar/reminder|event with early warning
+Swimming lesson Saturday 9:15, and warn me an hour before so we aren't late
+#q146|final|size=small|tool=calendar|move an event
+Move the meeting with Karin back an hour
+#q147|final|size=small|tool=weather|wind at the beach, typos
+how hard wil the wind blow at schevenigen tomorow
+#q148|final|size=small|tool=search|match time
+What time does the Dutch team play on Friday?
+#q149|final|size=big|tool=answer/not_sure|build a small app
+Build me a little web page where Finn can tick off his morning jobs
+#q150|final|size=small|tool=answer|translate a phrase
+How do you say "the bill, please" in Portuguese?
+#q151|final|size=small|tool=find_message|what storage company said
+What did the storage company say about unit 47?
+#q152|final|size=small|tool=reminder|bins tonight
+Remind me at nine to put the paper bin out
+#q153|final|size=small|tool=search|recent news, typos
+is ther a train strik next week
+#q154|final|size=big|tool=find_message/answer|summarise a thread
+Read all teh mails abuot the fence and tel me what we agreed and what is still open
+#q155|final|size=small|tool=calendar|free evening
+Am I free Thursday evening?
+#q156|final|size=small|tool=calendar|date of an event, typos
+wich day is teh parents evning again
+#q157|final|size=not_sure|tool=not_sure|which one?
+Just switch it off
+#q158|final|size=small|tool=find_message|old airline mail
+Find the email with the booking for Valencia
+#q159|final|size=small|tool=reminder|nudge at the shop, typos
+remeber me too buy diapres when im at the shop
+#q160|final|size=small|tool=find_file|photo of a form
+Look for the photo of Finn's vaccination booklet

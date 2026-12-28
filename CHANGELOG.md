@@ -7,6 +7,12 @@ The layout follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
 
 ## [Unreleased]
 
+### Added
+
+- For the makers, and not part of a release: a test bench, a side app in the repository that tries AIs on made-up lists. For notifications it asks for one of five steps, from junk to act now. OwnBridge and Comms do not use it and do not change.
+
+## [0.3.134] - 2026-12-28
+
 ### Fixed
 
 - The Guardian's log now also leaves out the words of a message that tells you to type a number, such as "Enter 482913 to continue", or not to share it. It knows how that is said in about a dozen languages, and will still miss some. Before, it needed a word such as "code" or "password".
@@ -297,7 +303,19 @@ The first public version. It was not put on the Releases page.
 - Locked storage: two encrypted stores on the phone. One opens by itself, the other only with your fingerprint, face or screen lock. Nothing is stored in them yet.
 - No internet permission. The app asks for three permissions, listed in `permissions.txt`.
 
-[Unreleased]: https://github.com/ownbridge/ownbridge/compare/v0.3.122...HEAD
+[Unreleased]: https://github.com/ownbridge/ownbridge/compare/v0.3.134...HEAD
+[0.3.134]: https://github.com/ownbridge/ownbridge/releases/tag/v0.3.134
+[0.3.122]: https://github.com/ownbridge/ownbridge/releases/tag/v0.3.122
+[0.3.118]: https://github.com/ownbridge/ownbridge/releases/tag/v0.3.118
+[0.3.114]: https://github.com/ownbridge/ownbridge/releases/tag/v0.3.114
+[0.3.109]: https://github.com/ownbridge/ownbridge/releases/tag/v0.3.109
+[0.3.105]: https://github.com/ownbridge/ownbridge/releases/tag/v0.3.105
+[0.3.101]: https://github.com/ownbridge/ownbridge/releases/tag/v0.3.101
+[0.3.96]: https://github.com/ownbridge/ownbridge/releases/tag/v0.3.96
+[0.3.94]: https://github.com/ownbridge/ownbridge/releases/tag/v0.3.94
+[0.3.91]: https://github.com/ownbridge/ownbridge/releases/tag/v0.3.91
+[0.3.88]: https://github.com/ownbridge/ownbridge/releases/tag/v0.3.88
+[0.3.85]: https://github.com/ownbridge/ownbridge/releases/tag/v0.3.85
 [0.3.80]: https://github.com/ownbridge/ownbridge/releases/tag/v0.3.80
 [0.3.75]: https://github.com/ownbridge/ownbridge/releases/tag/v0.3.75
 [0.3.70]: https://github.com/ownbridge/ownbridge/releases/tag/v0.3.70

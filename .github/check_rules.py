@@ -2,10 +2,11 @@
 # SPDX-License-Identifier: Apache-2.0
 """Fails the build when the app breaks one of the written safety rules (see CONTRIBUTING.md).
 
-  check_rules.py source <folder of app/src/main> [no-layouts] [door=<File.java>]
+  check_rules.py source <folder of app/src/main> [no-layouts] [door=<File.java>] [clipboard=<File.java>]
       Reads the code and the layouts. "no-layouts" is for a folder that has none, or it fails on finding none:
       - no logging. What an app writes to the log can be read by a computer on the USB cable.
-      - no clipboard. Other apps and the keyboard can read it.
+      - no clipboard. Other apps and the keyboard can read it. Only the bench may, in the one file named: all
+        that is in there is made up.
       - every PendingIntent is immutable, so the app that receives it cannot change it.
       - every text field asks the keyboard not to learn from what is typed.
       - no containsAlias. Android also says no there when its key store is only in trouble.
@@ -16,6 +17,10 @@
       talk to a service of another app. Compares the usual ways to do that with the list, with how often each is
       there. "Slip" is a place that makes what goes to Comms. It finds what people write by habit, not somebody
       who hides it. That is what the review is for.
+
+  check_rules.py fence <top folder of the repository>
+      The bench is a side app for trying AIs. It has internet, outside libraries and a throwaway key, so nothing in
+      the core, in Comms or in the link may use anything from it, and the jobs that sign and release may not name it.
 
   check_rules.py permissions <permissions.txt> <manifest dump> [never=<permission>]
       Compares what the finished app asks for, in any of Android's ways of asking, with the list. A
@@ -46,10 +51,11 @@ NEVER_ACCESS = {f'android.permission.BIND_{name}' for name in (
     'ACCESSIBILITY_SERVICE', 'DEVICE_ADMIN', 'VPN_SERVICE', 'AUTOFILL_SERVICE', 'CREDENTIAL_PROVIDER_SERVICE',
     'INCALL_SERVICE', 'SCREENING_SERVICE', 'CALL_REDIRECTION_SERVICE', 'TELECOM_CONNECTION_SERVICE')}
 PARTS = ('activity', 'activity-alias', 'service', 'receiver', 'provider')
+CLIPBOARD = 'uses the clipboard'
 FORBIDDEN = (
     (re.compile(r'\bandroid\.util\.Log\b|\bjava\.util\.logging\b|\bLog\.(?:v|d|i|w|e|wtf|println)\s*\('), 'writes to the log'),
     (re.compile(r'\bSystem\.(?:out|err)\b|\.printStackTrace\s*\('), 'writes to the log'),
-    (re.compile(r'\bClipboardManager\b|\bCLIPBOARD_SERVICE\b|"clipboard"'), 'uses the clipboard'),
+    (re.compile(r'\bClipboardManager\b|\bCLIPBOARD_SERVICE\b|"clipboard"'), CLIPBOARD),
     (re.compile(r'\bFLAG_MUTABLE\b'), 'makes a PendingIntent that others can change'),
     (re.compile(r'\bRECEIVER_EXPORTED\b'), 'listens to other apps in code, where exported.txt does not see it'),
     (re.compile(r'\.(?:containsAlias|isKeyEntry)\s*\('),
@@ -85,7 +91,7 @@ def statement_at(code, start):
     return code[start:] if end < 0 else code[start:end]
 
 
-def java_faults(name, text, is_door=False):
+def java_faults(name, text, is_door=False, may_copy=False):
     code = without_comments(text)
     faults = []
 
@@ -93,6 +99,8 @@ def java_faults(name, text, is_door=False):
         faults.append(f'{name}:{code.count(chr(10), 0, at) + 1}: {what}')
 
     for pattern, what in FORBIDDEN:
+        if may_copy and what == CLIPBOARD:
+            continue
         for match in pattern.finditer(code):
             fault(match.start(), what)
     if not is_door:
@@ -121,19 +129,51 @@ def layout_faults(name, text):
             if NO_LEARNING_LAYOUT not in m.group(0) or m.group(1) == 'SearchView']
 
 
-def source_faults(root, with_layouts=True, door=None):
+def source_faults(root, with_layouts=True, door=None, clipboard=None):
     root = pathlib.Path(root)
     code = sorted(root.glob('java/**/*.java'))
     layouts = sorted(root.glob('res/layout*/*.xml'))
     if not code or bool(layouts) != with_layouts:
         return [f'{root}: no code, or not the layouts that were expected, so nothing was checked']
-    if door and [file.name for file in code].count(door) != 1:
-        return [f'{root}: there must be exactly one {door}']
+    for named in filter(None, (door, clipboard)):
+        if [file.name for file in code].count(named) != 1:
+            return [f'{root}: there must be exactly one {named}']
     faults = []
     for file in code:
-        faults += java_faults(file.name, file.read_text(encoding='utf-8'), file.name == door)
+        faults += java_faults(file.name, file.read_text(encoding='utf-8'), file.name == door,
+                              file.name == clipboard)
     for file in layouts:
         faults += layout_faults(file.name, file.read_text(encoding='utf-8'))
+    return faults
+
+
+def fence_faults(root):
+    """Where the bench is used by something that goes on a real phone, or by the jobs that sign and release."""
+    root, faults = pathlib.Path(root), []
+    if not (root / 'bench/build.gradle').is_file():
+        return ['there is no bench, so nothing was checked']
+    files = [root / 'app/build.gradle', root / 'comms/build.gradle', root / 'build.gradle']
+    for folder in ('app/src', 'comms/src', 'link'):
+        files += [file for file in sorted((root / folder).rglob('*')) if file.suffix in ('.java', '.xml', '.kt')]
+    if len(files) < 20:
+        return ['the code of the two apps was not found, so nothing was checked']
+    for file in files:
+        for number, line in enumerate(file.read_text(encoding='utf-8').splitlines(), 1):
+            if re.search(r'\bbench\b', line, re.I):
+                faults.append(f'{file.relative_to(root)}:{number}: uses or names the bench')
+    bench = without_comments((root / 'bench/build.gradle').read_text(encoding='utf-8'))
+    if not re.search(r"withBuildType\('release'\)\)\s*\{\s*it\.enable\s*=\s*false\s*\}", bench):
+        faults.append('bench/build.gradle: the release build must be off')
+    workflow = (root / '.github/workflows/build.yml').read_text(encoding='utf-8')
+    jobs = dict(re.findall(r'(?ms)^  (\w+):\n(.*?)(?=^  \w+:\n|\Z)', workflow.split('\njobs:\n', 1)[-1]))
+    for job in ('sign', 'release'):
+        if job not in jobs:
+            faults.append(f'build.yml: the job {job} was not found')
+        elif re.search(r'bench', jobs[job], re.I):
+            faults.append(f'build.yml: the job {job} names the bench')
+    handed = re.search(r'(?s)name: release-unsigned\n(.*?)retention-days', jobs.get('check', ''))
+    if not handed or 'bench' in handed.group(1).lower():
+        faults.append('build.yml: what is handed on to be signed was not found, or holds the bench')
     return faults
 
 
@@ -259,11 +299,14 @@ def part_faults(listed, dump):
 
 def main(arguments):
     kind, rest = arguments[0] if arguments else '', arguments[1:]
-    options = dict(each.split('=', 1) for each in rest if re.match(r'(?:door|never)=.', each))
+    options = dict(each.split('=', 1) for each in rest if re.match(r'(?:door|never|clipboard)=.', each))
     plain = [each for each in rest if each.split('=', 1)[0] not in options and each != 'no-layouts']
     checks = {'parts': part_faults, 'access': access_faults}
     if kind == 'source' and len(plain) == 1:
-        faults = source_faults(plain[0], 'no-layouts' not in rest, options.get('door'))
+        faults = source_faults(plain[0], 'no-layouts' not in rest, options.get('door'),
+                               options.get('clipboard'))
+    elif kind == 'fence' and len(plain) == 1:
+        faults = fence_faults(plain[0])
     elif kind == 'ways-out' and len(plain) >= 2:
         faults = way_out_faults(pathlib.Path(plain[0]).read_text(encoding='utf-8'), *plain[1:])
     elif kind in checks and len(plain) == 2:

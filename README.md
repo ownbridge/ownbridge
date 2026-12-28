@@ -35,7 +35,7 @@ Android 12 or later. Official builds are on the Releases page, and every signed 
 - **Why not just open the `.apk`?** Google Play Protect blocks apps that can read notifications when their file is opened from a browser, a messaging app or a file manager. That is about the kind of access, not about a fault it found in OwnBridge. We say so instead of hiding the access from that check. Through Obtainium it installed on the one phone we tried.
 - **To let the Guardian listen,** open its page from its drawer and follow the steps. If Android says "Controlled by restricted setting" or "App was denied access", open App info, tap the three dots at the top right, tap "Allow restricted settings", and try again.
 
-To build it yourself: Android SDK 35 and Gradle, then `gradle assembleDebug`. A build on your own computer is signed with Android's debug key.
+To build it yourself: Android SDK 35 and Gradle with Java 17, then `gradle :app:assembleDebug :comms:assembleDebug`. The bench (below) also needs Java 21. A build on your own computer is signed with Android's debug key.
 
 To run the tests:
 
@@ -102,6 +102,16 @@ How they talk (`link`, `CommsLink` in the core and `LinkService` in Comms): the 
 **To install Comms:** take `ownbridge-comms-…` from the same release page as OwnBridge, or add this repository to Obtainium a second time: "Include prereleases" on, `ownbridge-comms-` in "Filter links by regex", and "Try inferring app ID from source code" at the bottom off. With that last one on, Obtainium takes Comms for OwnBridge and says that the app was already added. Update both together. If their versions no longer fit, they say so and nothing is sent.
 
 Both apps come from this repository and have the same signing key. So this does not help against a poisoned update.
+
+## The bench: a side app for trying AIs
+
+`bench` is a third app in this repository. It is a tool for the makers and not part of OwnBridge. It runs made-up notifications, emails, questions and file names through several AIs, on the phone and in the cloud, to see which is good enough for what. It also tries the filter that must take private things out before anything is sent.
+
+- **It sees nothing of yours.** It has no access to notifications, and all its lists are made up (`bench/src/main/assets/lists`). The secrets in them are fake.
+- **It has internet and outside libraries:** Google's library for the phone's own AI, which is not open source and sends usage figures to Google, and LiteRT-LM for open models. That is why it stays apart.
+- **Two fences, checked on every build** (`check_rules.py fence`): it has no release build, so it is never signed with the permanent key and never on the release page. And nothing in the core, in Comms or in the link between them may use it.
+- **Where to get it:** as `bench-throwaway-key` under a run of "Build OwnBridge" in GitHub's Actions. The throwaway key can change. Then Android refuses the update: copy your marks out first, remove the old one and put the marks back.
+- **What a cloud AI gets:** the made-up text, with a key of your own. No made-up secret in it is real.
 
 ## Builds and signing
 

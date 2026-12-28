@@ -1,0 +1,146 @@
+// Copyright 2026 Benjamin Sanchez and the OwnBridge contributors.
+// SPDX-License-Identifier: Apache-2.0
+package app.ownbridge.bench;
+
+import android.content.Context;
+import android.net.ConnectivityManager;
+
+import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.net.URL;
+import java.nio.charset.StandardCharsets;
+import java.util.function.LongConsumer;
+
+import javax.net.ssl.HttpsURLConnection;
+
+/**
+ * The only place in the bench's own code that goes online, and it knows three addresses: Claude for answers, GitHub
+ * for the prompts and Hugging Face for the open models. Google's library for its AI has internet code of its own.
+ */
+final class Door {
+    private static final String CLAUDE = "https://api.anthropic.com/v1/messages";
+    private static final String PROMPTS =
+            "https://raw.githubusercontent.com/ownbridge/ownbridge/bench-prompts/prompts.txt";
+    private static final String MODELS = "https://huggingface.co/";
+    private static final int CONNECT_MS = 15_000;
+    private static final int READ_MS = 60_000;
+    /** Opus can think for a while before the first word. */
+    private static final int THINK_MS = 180_000;
+    private static final int MOST_ANSWER_BYTES = 512 * 1024;
+    private static final long TELL_EVERY = 20_000_000;
+
+    private Door() {
+    }
+
+    /** @param status what the server said, 200 if all went well */
+    record Reply(int status, String body) { }
+
+    static Reply claude(String key, String question) throws IOException {
+        HttpsURLConnection line = open(CLAUDE, THINK_MS);
+        try {
+            line.setInstanceFollowRedirects(false); // It would take the key along to another address.
+            line.setRequestMethod("POST");
+            line.setRequestProperty("content-type", "application/json");
+            line.setRequestProperty("anthropic-version", "2026-10-21");
+            line.setRequestProperty("authorization", "Bearer " + key);
+            line.setDoOutput(true);
+            byte[] bytes = question.getBytes(StandardCharsets.UTF_8);
+            line.setFixedLengthStreamingMode(bytes.length);
+            try (OutputStream out = line.getOutputStream()) {
+                out.write(bytes);
+            }
+            int status = line.getResponseCode();
+            try (InputStream in = status == HttpsURLConnection.HTTP_OK ? line.getInputStream() : line.getErrorStream()) {
+                return new Reply(status, in == null ? "" : readAll(in, MOST_ANSWER_BYTES));
+            }
+        } finally {
+            line.disconnect();
+        }
+    }
+
+    static String prompts() throws IOException {
+        HttpsURLConnection line = open(PROMPTS, READ_MS);
+        try {
+            line.setInstanceFollowRedirects(false);
+            if (line.getResponseCode() != HttpsURLConnection.HTTP_OK) {
+                throw new IOException("GitHub answered " + line.getResponseCode() + ".");
+            }
+            try (InputStream in = line.getInputStream()) {
+                return readAll(in, 4 * Prompts.MOST_CHARS);
+            }
+        } finally {
+            line.disconnect();
+        }
+    }
+
+    /**
+     * Fetches a model into this file, and carries on where an earlier try stopped. Hugging Face sends us on to
+     * another server for big files, so here a redirect is followed. What comes in is checked by its hash, not here.
+     */
+    static void model(String place, long bytes, File part, LongConsumer progress) throws IOException {
+        long have = part.length();
+        HttpsURLConnection line = open(MODELS + place, READ_MS);
+        try {
+            if (have > 0) {
+                line.setRequestProperty("Range", "bytes=" + have + "-");
+            }
+            int status = line.getResponseCode();
+            boolean carriesOn = status == HttpsURLConnection.HTTP_PARTIAL;
+            if (!carriesOn && status != HttpsURLConnection.HTTP_OK) {
+                throw new IOException("The server answered " + status + ".");
+            }
+            if (!carriesOn) {
+                have = 0;
+            }
+            try (InputStream in = line.getInputStream(); FileOutputStream out = new FileOutputStream(part, carriesOn)) {
+                byte[] piece = new byte[1 << 20];
+                long told = have;
+                for (int read = in.read(piece); read >= 0; read = in.read(piece)) {
+                    if (Thread.interrupted()) {
+                        throw new IOException("Stopped.");
+                    }
+                    out.write(piece, 0, read);
+                    have += read;
+                    if (have > bytes) {
+                        throw new IOException("The file is larger than expected.");
+                    }
+                    if (have - told >= TELL_EVERY) {
+                        told = have;
+                        progress.accept(have);
+                    }
+                }
+            }
+        } finally {
+            line.disconnect();
+        }
+    }
+
+    /** True on mobile data, where a model of a few gigabytes is not welcome. */
+    static boolean isMetered(Context context) {
+        return context.getSystemService(ConnectivityManager.class).isActiveNetworkMetered();
+    }
+
+    private static HttpsURLConnection open(String address, int readMs) throws IOException {
+        HttpsURLConnection line = (HttpsURLConnection) new URL(address).openConnection();
+        line.setConnectTimeout(CONNECT_MS);
+        line.setReadTimeout(readMs);
+        line.setUseCaches(false);
+        return line;
+    }
+
+    private static String readAll(InputStream in, int most) throws IOException {
+        ByteArrayOutputStream all = new ByteArrayOutputStream();
+        byte[] piece = new byte[8192];
+        for (int read = in.read(piece); read >= 0; read = in.read(piece)) {
+            all.write(piece, 0, read);
+            if (all.size() > most) {
+                throw new IOException("Far more came back than was asked for.");
+            }
+        }
+        return new String(all.toByteArray(), StandardCharsets.UTF_8);
+    }
+}
