@@ -44,12 +44,18 @@ final class Models {
             models.add(switch (f[2]) {
                 case "nano" -> new Model(f[0], f[1], Kind.NANO, f[3], 0, "", 0, 0, true);
                 case "open" -> open(f);
-                case "claude" -> new Model(f[0], f[1], Kind.CLAUDE, f[3], 0, "",
-                        Double.parseDouble(f[4]), Double.parseDouble(f[5]), f[6].equals("off"));
+                case "claude" -> claude(f);
                 default -> throw new IllegalArgumentException("Unknown kind of AI: " + f[2]);
             });
         }
         return models;
+    }
+
+    private static Model claude(String[] f) {
+        if (f.length != 7) {
+            throw new IllegalArgumentException("Cannot read the model " + f[0]);
+        }
+        return new Model(f[0], f[1], Kind.CLAUDE, f[3], 0, "", Double.parseDouble(f[4]), Double.parseDouble(f[5]), f[6].equals("off"));
     }
 
     private static Model open(String[] f) {

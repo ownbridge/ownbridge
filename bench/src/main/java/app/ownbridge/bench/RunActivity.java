@@ -124,6 +124,13 @@ public final class RunActivity extends Page {
             progress.setText("Mark all " + toMark.size() + " notifications first. Otherwise what an AI says could change your mind.");
             return;
         }
+        ModelFiles files = new ModelFiles(this);
+        for (Runner.Round round : rounds) { // Or the final part would count as run.
+            if (round.model().kind() == Models.Kind.OPEN && !files.isReady(round.model())) {
+                progress.setText(round.model().title() + " is not on the phone yet. Start it on the page Downloads, or untick it.");
+                return;
+            }
+        }
         if (finalPart.isChecked() && shortRun.isChecked()) {
             progress.setText("The final part is run whole or not at all. Untick one of the two.");
             return;

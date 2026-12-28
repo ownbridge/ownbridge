@@ -20,6 +20,8 @@ import java.util.regex.Pattern;
 final class Finder {
     private static final Pattern LINK = Pattern.compile(
             "https://huggingface\\.co/([A-Za-z0-9._-]+/[A-Za-z0-9._-]+)(?:/(?:blob|resolve|tree)/([A-Za-z0-9._-]+)(?:/([A-Za-z0-9._/-]+))?)?/?(?:[?#].*)?");
+    /** Nothing in a name may look like the end of a piece, or of a line, in the list of models. */
+    private static final Pattern NAME = Pattern.compile("[A-Za-z0-9._/-]{1,200}");
     private static final String ENDING = ".litertlm";
 
     /** @param file empty if the link is to all files of a model */
@@ -59,19 +61,22 @@ final class Finder {
             JSONObject file = files.getJSONObject(i);
             String name = file.getString("rfilename");
             JSONObject large = file.optJSONObject("lfs");
-            if (large == null || !name.endsWith(ENDING) || !link.file().isEmpty() && !link.file().equals(name)) {
+            if (large == null || !NAME.matcher(name).matches() || !name.endsWith(ENDING) || !link.file().isEmpty() && !link.file().equals(name)) {
                 continue;
             }
             long bytes = large.getLong("size");
             String sha256 = large.getString("sha256");
+            if (!sha256.matches("[0-9a-f]{64}") || !commit.matches("[0-9a-f]{40}")) {
+                continue;
+            }
             String title = name.substring(name.lastIndexOf('/') + 1, name.length() - ENDING.length());
-            String line = String.join(" | ", "own-" + sha256.substring(0, Math.min(8, sha256.length())),
+            String line = String.join(" | ", "own-" + sha256.substring(0, 8),
                     title + " (" + Fetch.gigabytes(bytes) + ")", "open", link.repo() + "/resolve/" + commit + "/" + name,
                     String.valueOf(bytes), sha256);
             try {
                 found.addAll(Models.read(line)); // The same check as for the list that comes with the bench.
             } catch (IllegalArgumentException odd) {
-                throw new IOException("Hugging Face says something odd about " + title + ".", odd);
+                continue; // One odd file must not hide the others.
             }
         }
         if (found.isEmpty()) {

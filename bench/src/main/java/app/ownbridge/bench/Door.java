@@ -5,6 +5,7 @@ package app.ownbridge.bench;
 import android.content.Context;
 import android.net.ConnectivityManager;
 import android.net.Network;
+import android.net.NetworkCapabilities;
 
 import java.io.ByteArrayOutputStream;
 import java.io.File;
@@ -15,6 +16,7 @@ import java.io.OutputStream;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.util.function.LongConsumer;
+import java.util.function.Supplier;
 
 import javax.net.ssl.HttpsURLConnection;
 
@@ -83,11 +85,18 @@ final class Door {
      * Fetches a model into this file, and carries on where an earlier try stopped. Hugging Face sends us on to
      * another server for big files, so here a redirect is followed. What comes in is checked by its hash, not here.
      *
-     * @param network the connection that Android gave for this, so that wifi only is really wifi only
+     * @param given     the connection that Android gives for this. It is asked again and again, because it can change
+     * @param mobileToo false if it may only come in over a connection that Android counts as free, such as most wifi
      */
-    static void model(Network network, String place, long bytes, File part, LongConsumer progress) throws IOException {
+    static void model(Context context, Supplier<Network> given, boolean mobileToo, String place, long bytes, File part,
+                      LongConsumer progress) throws IOException {
+        Network network = given.get();
         if (network == null) {
             throw new IOException("Android gave no connection.");
+        }
+        NetworkCapabilities can = context.getSystemService(ConnectivityManager.class).getNetworkCapabilities(network);
+        if (!mobileToo && (can == null || !can.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED))) {
+            throw new IOException("The connection is gone or counts as paid.");
         }
         long have = part.length();
         HttpsURLConnection line = ready((HttpsURLConnection) network.openConnection(new URL(MODELS + place)), READ_MS);
@@ -109,6 +118,9 @@ final class Door {
                 for (int read = in.read(piece); read >= 0; read = in.read(piece)) {
                     if (Thread.interrupted()) {
                         throw new IOException("Stopped.");
+                    }
+                    if (!network.equals(given.get())) {
+                        throw new IOException("The phone moved to another connection.");
                     }
                     out.write(piece, 0, read);
                     have += read;
@@ -159,6 +171,7 @@ final class Door {
         line.setConnectTimeout(CONNECT_MS);
         line.setReadTimeout(readMs);
         line.setUseCaches(false);
+        line.setRequestProperty("User-Agent", "OwnBridge-Bench"); // Android's own one tells which phone this is.
         return line;
     }
 

@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 package app.ownbridge.bench;
 
+import android.app.NotificationManager;
 import android.app.job.JobInfo;
 import android.app.job.JobScheduler;
 import android.content.ComponentName;
@@ -22,6 +23,8 @@ import java.util.concurrent.ConcurrentHashMap;
 final class Downloads {
     enum State { READY, CHECKING, RUNNING, WAITING, FAILED, PAUSED, NONE }
 
+    /** The name of the notification that says how a download ended. */
+    static final String END = "end";
     private static final int MOST_LOG_LINES = 40;
     /** What is being worked on right now, by hash. It is empty again after the bench was closed, and that is right. */
     static final Map<String, State> BUSY = new ConcurrentHashMap<>();
@@ -72,9 +75,13 @@ final class Downloads {
 
     /** Only while a page of the bench is on the screen: Android asks that for a long download. */
     void start(Models.Model model, boolean mobileToo) {
+        if (files.isReady(model)) {
+            return; // It can get ready while the question about mobile data is on the screen.
+        }
+        forgetEnd(model);
         saved.edit().putBoolean(model.sha256() + ".wanted", true).putBoolean(model.sha256() + ".mobile", mobileToo)
                 .remove(model.sha256() + ".why").commit();
-        log(model, mobileToo ? "Started, also over mobile data." : "Started, over wifi only.");
+        log(model, mobileToo ? "Started, also over mobile data." : "Started, only over wifi or another connection that Android counts as free.");
         JobInfo.Builder job = new JobInfo.Builder(jobId(model), new ComponentName(context, DownloadService.class))
                 .setRequiredNetworkType(mobileToo ? JobInfo.NETWORK_TYPE_ANY : JobInfo.NETWORK_TYPE_UNMETERED)
                 .setEstimatedNetworkBytes(Math.max(1, model.bytes() - files.have(model)), 0);
@@ -96,7 +103,12 @@ final class Downloads {
         saved.edit().putBoolean(model.sha256() + ".wanted", false).remove(model.sha256() + ".why").commit();
         jobs.cancel(jobId(model));
         files.delete(model);
+        forgetEnd(model);
         log(model, "Deleted by you.");
+    }
+
+    private void forgetEnd(Models.Model model) {
+        context.getSystemService(NotificationManager.class).cancel(END, jobId(model));
     }
 
     void done(Models.Model model) {

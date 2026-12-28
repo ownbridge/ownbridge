@@ -79,7 +79,7 @@ public class FetchTest {
         });
         assertEquals(Fetch.End.FAILED, result.end());
         assertTrue(result.why(), result.why().startsWith("The address could not be found."));
-        assertEquals(Fetch.WAIT_SECONDS.length - 1, waits.size());
+        assertEquals(Fetch.WAIT_SECONDS.length, waits.size());
         assertEquals(7, part.length());
     }
 

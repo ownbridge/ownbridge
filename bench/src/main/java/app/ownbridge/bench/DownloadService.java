@@ -40,11 +40,24 @@ public final class DownloadService extends JobService {
         if (model == null || !downloads.isWanted(model)) {
             return false;
         }
+        if (new ModelFiles(this).isReady(model)) {
+            downloads.done(model);
+            return false;
+        }
         show(job, model);
         Worker worker = new Worker(job, model);
         workers.put(job.getJobId(), worker);
         worker.start();
         return true;
+    }
+
+    /** From mobile data to wifi, or back. The worker sees it, breaks off and goes on over the new one. */
+    @Override
+    public void onNetworkChanged(JobParameters job) {
+        Worker worker = workers.get(job.getJobId());
+        if (worker != null) {
+            worker.job = job;
+        }
     }
 
     /** Wifi is gone, the phone is hot, or the owner pressed Pause. True asks Android to start it again when it can. */
@@ -57,7 +70,7 @@ public final class DownloadService extends JobService {
         worker.stopped = true;
         worker.interrupt();
         boolean again = downloads.isWanted(worker.model);
-        if (again) {
+        if (again && job.getStopReason() != JobParameters.STOP_REASON_CANCELLED_BY_APP) {
             downloads.log(worker.model, "Android stopped it for now (reason " + job.getStopReason()
                     + "), such as when wifi is gone. It carries on by itself.");
         }
@@ -85,7 +98,7 @@ public final class DownloadService extends JobService {
     }
 
     private final class Worker extends Thread {
-        private final JobParameters job;
+        private volatile JobParameters job;
         private final Models.Model model;
         private volatile boolean stopped;
 
@@ -110,8 +123,8 @@ public final class DownloadService extends JobService {
                 } finally {
                     Downloads.BUSY.remove(model.sha256());
                 }
-                if (stopped || result.end() == Fetch.End.STOPPED) {
-                    return; // onStopJob has told Android already.
+                if (stopped || result.end() == Fetch.End.STOPPED || !downloads.isWanted(model)) {
+                    return; // onStopJob tells Android, or has done so already.
                 }
                 if (result.end() == Fetch.End.READY) {
                     downloads.done(model);
@@ -122,12 +135,13 @@ public final class DownloadService extends JobService {
             workers.remove(job.getJobId(), this);
             jobFinished(job, false);
             boolean ready = result.end() == Fetch.End.READY;
-            notifications.notify("end", job.getJobId(), notification(model, ready ? "Ready" : "Failed. " + result.why(), -1));
+            notifications.notify(Downloads.END, job.getJobId(), notification(model, ready ? "Ready" : "Failed. " + result.why(), -1));
         }
 
         private Fetch.Result fetch() {
             ModelFiles files = new ModelFiles(DownloadService.this);
-            Fetch.Line line = part -> Door.model(job.getNetwork(), model.name(), model.bytes(), part, have -> {
+            Fetch.Line line = part -> Door.model(DownloadService.this, () -> job.getNetwork(),
+                    downloads.mayUseMobileData(model), model.name(), model.bytes(), part, have -> {
                 if (!stopped) {
                     show(job, model);
                 }

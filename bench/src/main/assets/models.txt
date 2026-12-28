@@ -4,6 +4,7 @@ nano-large | Google's own AI, large | nano | full
 nano-large-preview | Google's own AI, large, preview | nano | full-preview
 gemma-e2b | Gemma 4 E2B (2.6 GB) | open | litert-community/gemma-4-E2B-it-litert-lm/resolve/6e5c4f1e395deb959c494953478fa5cec4b8008f/gemma-4-E2B-it.litertlm | 2588147712 | 181938105e0eefd105961417e8da75903eacda102c4fce9ce90f50b97139a63c
 gemma-e4b | Gemma 4 E4B (3.7 GB) | open | litert-community/gemma-4-E4B-it-litert-lm/resolve/28299f30ee4d43294517a4ac93abd6163412f07f/gemma-4-E4B-it.litertlm | 3659530240 | 0b2a8980ce155fd97673d8e820b4d29d9c7d99b8fa6806f425d969b145bd52e0
+qwen | Qwen3.5 4B (2.7 GB) | open | litert-community/Qwen3.5-4B/resolve/fa0e0f2556472a0261bce8d41e0b7d25f2d71b2f/Qwen3.5-4B_mixed_int4_gpu_composite_v0190.litertlm | 2712846336 | 266a2d72564599aff2684ea04d44e1945584bd4eadf9288f5468a34be6f93317
 ministral | Ministral 3 3B (2.3 GB) | open | litert-community/Ministral-3-3B-Instruct-2512/resolve/0213a89c4ada121767dbcd19c2e7b3c1a9853e27/Ministral-3-3B-Instruct-2512_q4_block32_ekv4096.litertlm | 2342895616 | 2e01bdbef438c1a57da21cfc9c040b271b563c0f77b8b7d1907a6154f962d0f1
 # Prices of 27 December 2026, https://platform.claude.com/docs/en/about-claude/pricing
 haiku | Claude Haiku 5.5 | claude | claude-haiku-5-5 | 0.10 | 0.50 | off

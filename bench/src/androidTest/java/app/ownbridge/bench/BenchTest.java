@@ -205,10 +205,35 @@ public class BenchTest {
     @Test
     public void anOddAnswerIsRefused() {
         Finder.Link link = Finder.read("https://huggingface.co/maker/model");
-        for (String odd : new String[] {"", "<html>", "{}", ANSWER.replace("ab", "x"), ANSWER.replace("a_int4", "a|b"),
-                ANSWER.replace("a_int4", "../a"), ANSWER.replace("2700000000}", "-1}"), ANSWER.replace(".litertlm", ".bin")}) {
-            assertThrows(odd, Exception.class, () -> Finder.models(link, odd));
+        for (String odd : new String[] {"", "<html>", "{}", ANSWER.replace("b706", "zzzz"), ANSWER.replace(".litertlm", ".bin")}) {
+            Exception why = assertThrows(odd, Exception.class, () -> Finder.models(link, odd));
+            assertFalse("would crash: " + why, why instanceof RuntimeException);
         }
+    }
+
+    /** A file name is a stranger's text too. It must not be able to write lines of its own in the list. */
+    @Test
+    public void oneOddFileIsLeftOutAndTheOtherStays() throws Exception {
+        Finder.Link link = Finder.read("https://huggingface.co/maker/model");
+        for (String odd : new String[] {ANSWER.replace("ab".repeat(32), "x"), ANSWER.replace("a_int4", "a|b"),
+                ANSWER.replace("a_int4", "../a"), ANSWER.replace("a_int4", "a | claude | m\\nz"),
+                ANSWER.replace("a_int4", "a | nano | fast\\nb | c | nano | d"), ANSWER.replace("'size':2700000000}", "'size':-1}")}) {
+            List<Models.Model> found = Finder.models(link, odd);
+            assertEquals(odd, 1, found.size());
+            assertEquals("b (0.9 GB)", found.get(0).title());
+        }
+    }
+
+    @Test
+    public void aModelThatIsReadyIsNotFetchedAgain() throws Exception {
+        Models.Model tiny = Models.read("own-x | Tiny | open | maker/m/resolve/x/a.litertlm | 3 | " + "ef".repeat(32)).get(0);
+        Files.write(new ModelFiles(app).file(tiny).toPath(), new byte[3]);
+        Downloads downloads = new Downloads(app);
+        downloads.start(tiny, true);
+        assertFalse(downloads.isWanted(tiny));
+        assertEquals(Downloads.State.READY, downloads.state(tiny));
+        downloads.delete(tiny);
+        assertEquals(Downloads.State.NONE, downloads.state(tiny));
     }
 
     /** Whether the virtual phone has internet does not matter: Android must take the job, and Pause must end it. */

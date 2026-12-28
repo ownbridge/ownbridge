@@ -40,6 +40,7 @@ final class Score {
     private final List<String> missedMustSee = new ArrayList<>();
     /** How often each step was given, for each mark. Place 0 is for no usable answer. */
     private final Map<Mark, int[]> steps = new EnumMap<>(Mark.class);
+    /** The end of an answer is shown: thoughts come first. */
     private static final int MOST_SHOWN_CHARS = 200;
     /** The answers that could not be read, as they came. */
     private final List<String> unreadableWords = new ArrayList<>();
@@ -106,9 +107,10 @@ final class Score {
         }
         unreadable++;
         if (said.answer() != null) {
-            String words = said.answer().strip().replaceAll("\\s*\\R\\s*", " / ");
+            String words = said.answer().lines().map(String::strip).filter(line -> !line.isEmpty())
+                    .collect(Collectors.joining(" / "));
             unreadableWords.add(said.item().id() + ": " + (words.isEmpty() ? "(empty)"
-                    : words.substring(0, Math.min(words.length(), MOST_SHOWN_CHARS))));
+                    : words.substring(Math.max(0, words.length() - MOST_SHOWN_CHARS))));
         }
     }
 

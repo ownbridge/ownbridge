@@ -43,8 +43,8 @@ final class ModelFiles {
     }
 
     void delete(Models.Model model) {
+        part(model).delete(); // First, or it could still get its real name in between.
         file(model).delete();
-        part(model).delete();
     }
 
     /** Also what is left of models that are no longer in the list. Returns how many bytes that freed. */

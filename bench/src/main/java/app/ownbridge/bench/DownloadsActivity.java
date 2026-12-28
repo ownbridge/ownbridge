@@ -23,12 +23,6 @@ public final class DownloadsActivity extends Page {
     private static final int LOOK_EVERY_MS = 1000;
     /** Speed is taken over a few looks, or it would jump up and down. */
     private static final int SPEED_LOOKS = 5;
-    // From the page of the model, read on 28 December 2026. It gives only the first part of the hash, so the phone
-    // asks Hugging Face for the whole of it, and it must begin like this.
-    private static final String QWEN = "https://huggingface.co/litert-community/Qwen3.5-4B/blob/main/"
-            + "Qwen3.5-4B_mixed_int4_gpu_composite_v0190.litertlm";
-    private static final long QWEN_BYTES = 2_712_846_336L;
-    private static final String QWEN_HASH_BEGINS = "fd3e26a6";
 
     /** One model on the page. */
     private final class Row {
@@ -151,9 +145,6 @@ public final class DownloadsActivity extends Page {
         words("Add a model", 18);
         words("Paste a link to a model on huggingface.co, to a file that ends in .litertlm. It may still fail to run on "
                 + "this phone. The hash shows that it came in whole, not that its maker can be trusted.", 14);
-        if (models.stream().noneMatch(model -> model.sha256().startsWith(QWEN_HASH_BEGINS))) {
-            button("Look up Qwen3.5 4B", () -> find(QWEN));
-        }
         link = field("Paste a link here", false);
         button("Look up", () -> find(link.getText().toString()));
         said = words("", 15);
@@ -207,19 +198,13 @@ public final class DownloadsActivity extends Page {
         WORK.execute(() -> {
             try {
                 List<Models.Model> found = Finder.look(asked);
-                if (text.equals(QWEN) && !isExpectedQwen(found.get(0))) {
-                    onScreen(() -> said.setText("Hugging Face now has another Qwen file than the one we looked up, so it was not added."));
-                    return;
-                }
                 onScreen(() -> choose(found));
             } catch (IOException failed) {
                 onScreen(() -> said.setText(Fetch.words(failed)));
+            } catch (RuntimeException fault) { // What comes back is a stranger's text. It must not take the bench down.
+                onScreen(() -> said.setText("A fault in the bench: " + fault));
             }
         });
-    }
-
-    static boolean isExpectedQwen(Models.Model model) {
-        return model.bytes() == QWEN_BYTES && model.sha256().startsWith(QWEN_HASH_BEGINS);
     }
 
     private void choose(List<Models.Model> found) {

@@ -92,12 +92,13 @@ final class Fetch {
                     return new Result(End.FAILED, why);
                 }
                 inVain = part.length() > before ? 0 : inVain + 1;
-                if (inVain >= WAIT_SECONDS.length) {
+                if (inVain > WAIT_SECONDS.length) {
                     return new Result(End.FAILED, why + " It was tried " + inVain + " times in a row.");
                 }
-                events.accept(why + " Trying again in " + WAIT_SECONDS[inVain] + " seconds.");
+                int wait = WAIT_SECONDS[Math.max(0, inVain - 1)];
+                events.accept(why + " Trying again in " + wait + " seconds.");
                 try {
-                    pause.seconds(WAIT_SECONDS[inVain]);
+                    pause.seconds(wait);
                 } catch (InterruptedException stop) {
                     return new Result(End.STOPPED, "");
                 }
