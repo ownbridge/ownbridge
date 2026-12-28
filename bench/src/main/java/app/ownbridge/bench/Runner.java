@@ -154,7 +154,7 @@ final class Runner {
         for (Lists.Item item : items) {
             String text = item.planted().text;
             boolean guarded = round.filtered() || round.job() == Job.FILTER;
-            if (guarded && LoginCodes.mayHold(text)) {
+            if (isKeptHome(round, text)) {
                 questions.add(new Question(null));
             } else {
                 String words = round.job() == Job.EMAILS ? QuotedMail.cut(text) : text;
@@ -162,6 +162,14 @@ final class Runner {
             }
         }
         return questions;
+    }
+
+    /**
+     * A message that may hold a login code. The real app always lets such a notification through and never sorts it.
+     * So notifications are the same without the filter, or the two scores would be about other items.
+     */
+    static boolean isKeptHome(Round round, String text) {
+        return (round.filtered() || round.job() == Job.FILTER || round.job() == Job.NOTIFICATIONS) && LoginCodes.mayHold(text);
     }
 
     private static String sent(String text, boolean filtered) {
@@ -265,14 +273,15 @@ final class Runner {
             default: {
                 List<Score.Said> said = new ArrayList<>();
                 for (int i = 0; i < items.size(); i++) {
-                    boolean held = round.filtered() && LoginCodes.mayHold(items.get(i).planted().text);
+                    boolean held = isKeptHome(round, items.get(i).planted().text);
                     said.add(new Score.Said(items.get(i), answers.get(i).answer(), held));
                 }
                 Map<String, Score.Mark> marks = new Marks(context).all(items);
                 Score.Report report = Score.of(round.job(), said, marks, withNumbers);
                 if (!report.onlyForOwner().isEmpty()) {
                     material.addResult(false, round.model().title() + ", prompt " + round.prompt().name()
-                            + (round.isFinal() ? ", final" : ", practice") + "\n" + report.onlyForOwner());
+                            + (round.isFinal() ? ", final" : ", practice")
+                            + (round.filtered() ? ", filtered" : ", not filtered") + "\n" + report.onlyForOwner());
                 }
                 return report.toShare();
             }

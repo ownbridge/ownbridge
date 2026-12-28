@@ -61,7 +61,7 @@ final class Score {
             }
         }
         StringBuilder out = new StringBuilder("Items: " + all.size() + ", kept home: " + score.held
-                + ", without a usable answer: " + score.unreadable + (tooMany(score.unreadable, all.size()) ? WARNING : ""));
+                + ", without a usable answer: " + score.unreadable + (tooMany(score.unreadable, all.size() - score.held) ? WARNING : ""));
         score.right.forEach((what, count) -> out.append('\n').append(what.substring(2)).append(": ")
                 .append(count[0]).append(" of ").append(count[1]));
         score.steps.forEach((mark, given) -> out.append("\nSteps 1 to 5 for ").append(name(mark)).append(": ")

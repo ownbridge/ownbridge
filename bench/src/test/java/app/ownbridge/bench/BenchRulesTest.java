@@ -125,13 +125,33 @@ public class BenchRulesTest {
     @Test
     public void aStepIsOneNumberFromOneToFive() {
         for (String four : new String[] {"STEP: 4\nDO: open", "**STEP:** 4.", "- step : **4**", "STEP: 4 = it matters",
-                "STEP: 2\nNo, wait.\nSTEP: 4"}) {
+                "STEP: 2\nNo, wait.\nSTEP: 4", "`STEP: 4`", "> STEP: 4", "## STEP: 4\r\nDO: open"}) {
             assertEquals(four, 4, Reading.step(four));
         }
         for (String none : new String[] {"", "4", "STEP:", "STEP: 0", "STEP: 6", "STEP: 45", "STEP: 3.5", "STEP: 4 or 5",
-                "STEP: one number from 1 to 5", "STEP: four", "DO: 4"}) {
+                "STEP: one number from 1 to 5", "STEP: four", "DO: 4", "STEP:\nDO: open in 2 hours"}) {
             assertEquals(none, 0, Reading.step(none));
         }
+    }
+
+    @Test(timeout = 5_000)
+    public void aLongEmptyAnswerIsReadFast() {
+        assertEquals(0, Reading.step("\n".repeat(200_000)));
+        assertEquals(0, Reading.step(" ".repeat(200_000)));
+        assertEquals(0, Reading.step("STEP: " + "*".repeat(200_000)));
+        assertTrue(Reading.places("\n".repeat(200_000), 5).isEmpty());
+    }
+
+    @Test
+    public void whatWasKeptHomeDoesNotSoftenTheWarning() {
+        List<Score.Said> said = new java.util.ArrayList<>();
+        Map<String, Mark> marks = new java.util.HashMap<>();
+        for (int i = 0; i < 80; i++) {
+            Lists.Item item = item("n" + i + "|final|action=open|x", "Words");
+            said.add(new Score.Said(item, i < 11 ? null : "STEP: 4\nDO: open", i < 3)); // 3 kept home, 8 of 77 without an answer
+            marks.put("n" + i, Mark.MUST_SEE);
+        }
+        assertTrue(Score.of(Job.NOTIFICATIONS, said, marks, false).toShare().contains(Score.WARNING));
     }
 
     @Test

@@ -24,7 +24,9 @@ final class Reading {
             List.of("Money", "Home", "Health", "Family", "Work", "Travel", "Shopping", "Not sure");
     private static final int MOST_LABELS = 3;
     private static final int MOST_NAME_CHARS = 40;
-    private static final Pattern PLACE = Pattern.compile("(?m)^[\\s*\\-]*([0-9]{1,3})\\s*[:.)]\\s*(.+?)\\s*$");
+    /** Signs that an AI may put before a line. No line ends: an answer to one question must not be taken for another. */
+    private static final String BEFORE = "[ \\t*\\-`>#]*";
+    private static final Pattern PLACE = Pattern.compile("(?m)^" + BEFORE + "([0-9]{1,3})[ \\t]*[:.)][ \\t]*(.+?)[ \\t]*$");
 
     private Reading() {
     }
@@ -56,7 +58,7 @@ final class Reading {
 
     /** What stands after the last line with this name. An earlier one can be a thought. */
     static String field(String answer, String field) {
-        Matcher line = Pattern.compile("(?mi)^[\\s*\\-]*" + Pattern.quote(field) + "\\s*\\**\\s*:\\s*(.*)$").matcher(answer);
+        Matcher line = Pattern.compile("(?mi)^" + BEFORE + Pattern.quote(field) + "[ \\t*]*:[ \\t]*(.*)$").matcher(answer);
         String last = "";
         while (line.find()) {
             last = line.group(1).strip();
@@ -92,7 +94,7 @@ final class Reading {
         if (small.length() != text.length()) {
             return found; // A few signs change length. Then the places no longer fit.
         }
-        Matcher line = Pattern.compile("(?mi)^[\\s*\\-]*PRIVATE\\s*:\\s*(.+)$").matcher(answer);
+        Matcher line = Pattern.compile("(?mi)^" + BEFORE + "PRIVATE[ \\t*]*:[ \\t]*(.+)$").matcher(answer);
         while (line.find()) {
             // It read the text after the rules, so a piece can have [number] in it.
             for (String piece : line.group(1).toLowerCase(Locale.ROOT).split("\\[[a-z]+\\]")) {

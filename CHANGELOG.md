@@ -304,6 +304,18 @@ The first public version. It was not put on the Releases page.
 - No internet permission. The app asks for three permissions, listed in `permissions.txt`.
 
 [Unreleased]: https://github.com/ownbridge/ownbridge/compare/v0.3.134...HEAD
+[0.3.134]: https://github.com/ownbridge/ownbridge/releases/tag/v0.3.134
+[0.3.122]: https://github.com/ownbridge/ownbridge/releases/tag/v0.3.122
+[0.3.118]: https://github.com/ownbridge/ownbridge/releases/tag/v0.3.118
+[0.3.114]: https://github.com/ownbridge/ownbridge/releases/tag/v0.3.114
+[0.3.109]: https://github.com/ownbridge/ownbridge/releases/tag/v0.3.109
+[0.3.105]: https://github.com/ownbridge/ownbridge/releases/tag/v0.3.105
+[0.3.101]: https://github.com/ownbridge/ownbridge/releases/tag/v0.3.101
+[0.3.96]: https://github.com/ownbridge/ownbridge/releases/tag/v0.3.96
+[0.3.94]: https://github.com/ownbridge/ownbridge/releases/tag/v0.3.94
+[0.3.91]: https://github.com/ownbridge/ownbridge/releases/tag/v0.3.91
+[0.3.88]: https://github.com/ownbridge/ownbridge/releases/tag/v0.3.88
+[0.3.85]: https://github.com/ownbridge/ownbridge/releases/tag/v0.3.85
 [0.3.80]: https://github.com/ownbridge/ownbridge/releases/tag/v0.3.80
 [0.3.75]: https://github.com/ownbridge/ownbridge/releases/tag/v0.3.75
 [0.3.70]: https://github.com/ownbridge/ownbridge/releases/tag/v0.3.70

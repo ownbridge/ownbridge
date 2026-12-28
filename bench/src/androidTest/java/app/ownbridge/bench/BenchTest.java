@@ -130,6 +130,19 @@ public class BenchTest {
         assertTrue(material.results(true), material.results(true).contains("Put in the AI key first."));
     }
 
+    @Test
+    public void theSameNotificationsAreScoredWithAndWithoutTheFilter() {
+        Models.Model model = material.models().get(0);
+        Prompts.Prompt prompt = material.prompts().of(Job.NOTIFICATIONS).get(0);
+        for (Lists.Item item : items) {
+            String text = item.planted().text;
+            assertEquals(item.id(), LoginCodes.mayHold(text),
+                    Runner.isKeptHome(new Runner.Round(Job.NOTIFICATIONS, model, prompt, false, true, 5), text));
+            assertEquals(item.id(), LoginCodes.mayHold(text),
+                    Runner.isKeptHome(new Runner.Round(Job.NOTIFICATIONS, model, prompt, true, true, 5), text));
+        }
+    }
+
     /** Other phones must get a sentence that can be read, and not a crash. */
     @Test
     public void aPhoneWithoutGooglesAiGetsAClearMessage() {
