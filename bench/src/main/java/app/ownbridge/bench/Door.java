@@ -77,7 +77,7 @@ final class Door {
         @Override
         public Reply find(String token) throws IOException {
             return gmail(token, "messages?maxResults=20&q=" + URLEncoder.encode(
-                    "subject:\"" + TestMail.SUBJECT + "\" in:inbox", StandardCharsets.UTF_8), null);
+                    "subject:\"" + TestMail.SUBJECT + "\" in:inbox", "UTF-8"), null);
         }
 
         @Override
