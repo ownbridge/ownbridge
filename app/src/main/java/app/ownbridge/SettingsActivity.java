@@ -42,6 +42,7 @@ public final class SettingsActivity extends LookedActivity {
     private final Handler main = new Handler(Looper.getMainLooper());
 
     private LookStore look;
+    private TabStore tabs;
     private PinStore store;
     private SettingsRows rows;
     private LinearLayout content;
@@ -52,6 +53,7 @@ public final class SettingsActivity extends LookedActivity {
     protected void onCreate(Bundle state) {
         super.onCreate(state);
         look = new LookStore(this);
+        tabs = new TabStore(this, look);
         store = new PinStore(this);
         rows = new SettingsRows(this);
 
@@ -141,6 +143,40 @@ public final class SettingsActivity extends LookedActivity {
 
     private void addTabBar() {
         content.addView(rows.header(R.string.section_tab_bar));
+        content.addView(rows.toggle(R.string.bar_on, getString(look.barIsOn()
+                ? R.string.bar_on_summary : R.string.bar_off_summary), look.barIsOn(), on -> {
+                    look.setBarIsOn(on);
+                    render();
+                }));
+        if (look.barIsOn()) {
+            addTabs();
+            addBarLook();
+        }
+        content.addView(rows.slider(R.string.tab_drawer_see_through, SeeThrough.MIN_PERCENT,
+                SeeThrough.MAX_PERCENT, SeeThrough.STEP_PERCENT, look.tabDrawerSeeThrough(),
+                SettingsActivity::percent, look::setTabDrawerSeeThrough, () -> { }));
+    }
+
+    /** A switch for each tab. One that cannot be flipped, because of the most or the least, says so. */
+    private void addTabs() {
+        List<String> off = tabs.offIds();
+        for (BarTab each : tabs.all()) {
+            boolean on = !off.contains(each.id);
+            if (!tabs.maySwitch(!on)) {
+                content.addView(rows.fixedToggle(each.name, on
+                        ? getString(R.string.tab_least, TabsOff.LEAST)
+                        : getString(R.string.tab_most, TabBook.MOST), on));
+                continue;
+            }
+            String summary = on ? "" : getString(each.isOwners ? R.string.tab_off_own : R.string.tab_off_key);
+            content.addView(rows.toggle(each.name, summary, on, wanted -> {
+                tabs.switchTo(each.id, wanted);
+                render();
+            }));
+        }
+    }
+
+    private void addBarLook() {
         String[] widths = {getString(R.string.bar_slim), getString(R.string.bar_wide)};
         int chosen = look.barIsWide() ? 1 : 0;
         content.addView(rows.choice(R.string.bar_width, widths[chosen], widths, chosen, which -> {
@@ -150,9 +186,6 @@ public final class SettingsActivity extends LookedActivity {
         content.addView(rows.slider(R.string.bar_see_through, SeeThrough.MIN_PERCENT,
                 SeeThrough.MAX_PERCENT, SeeThrough.BAR_STEP_PERCENT, look.barSeeThrough(),
                 SettingsActivity::percent, look::setBarSeeThrough, () -> { }));
-        content.addView(rows.slider(R.string.tab_drawer_see_through, SeeThrough.MIN_PERCENT,
-                SeeThrough.MAX_PERCENT, SeeThrough.STEP_PERCENT, look.tabDrawerSeeThrough(),
-                SettingsActivity::percent, look::setTabDrawerSeeThrough, () -> { }));
     }
 
     /** A time of day in minutes since midnight, as 07:00. */

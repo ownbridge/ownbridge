@@ -43,8 +43,9 @@ import java.util.function.Predicate;
  */
 @RunWith(AndroidJUnit4.class)
 public class OwnTabsTest {
+    /** Notepad does not fit beside OwnBridge's own four, so it starts off the bar. */
     private static final String ALL_EIGHT =
-            "ASSISTANT,LIBRARIAN,GUARDIAN,MUSIC,CALENDAR,HEALTH,BUDGET,NOTEPAD";
+            "SUMMARY,ASSISTANT,LIBRARIAN,GUARDIAN,MUSIC,CALENDAR,HEALTH,BUDGET";
 
     private final Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
     private final SharedPreferences widgets =
@@ -59,13 +60,14 @@ public class OwnTabsTest {
     }
 
     @Test
-    public void nothingIsSavedAboutTabsUntilTheOwnerChangesOne() {
+    public void onlyWhatIsOffIsSavedAboutTabsUntilTheOwnerChangesOne() {
         try (ActivityScenario<HomeActivity> home = ActivityScenario.launch(HomeActivity.class)) {
             ready(home);
             assertEquals(ALL_EIGHT, onTheBar());
             for (String key : look.getAll().keySet()) {
-                assertFalse(key, key.startsWith("tab"));
+                assertFalse(key, key.startsWith("tab") && !key.equals("tabs.off"));
             }
+            assertEquals("NOTEPAD", look.getString("tabs.off", ""));
         }
     }
 
@@ -139,7 +141,7 @@ public class OwnTabsTest {
             click("Fish");
             click("Add");
             Waits.until(home, "no new tab", activity -> tabCalled(activity, "Fishing") != null);
-            assertEquals("ASSISTANT,LIBRARIAN,GUARDIAN,CALENDAR,HEALTH,NOTEPAD,T1", onTheBar());
+            assertEquals("SUMMARY,ASSISTANT,LIBRARIAN,GUARDIAN,CALENDAR,HEALTH,T1", onTheBar());
             home.recreate();
             ready(home);
             home.onActivity(activity -> {
@@ -180,7 +182,7 @@ public class OwnTabsTest {
         widgets.edit().putString("history.T1", "at=0\nStart\t901,T1,160").commit();
         try (ActivityScenario<HomeActivity> home = ActivityScenario.launch(HomeActivity.class)) {
             ready(home);
-            assertEquals("T1,GUARDIAN,ASSISTANT,LIBRARIAN,MUSIC", onTheBar());
+            assertEquals("SUMMARY,T1,GUARDIAN,ASSISTANT,LIBRARIAN,MUSIC", onTheBar());
             home.onActivity(activity -> {
                 tabCalled(activity, "A,b;c\t|").performClick();
                 assertEquals(1, shownWidgets(activity));
@@ -232,8 +234,8 @@ public class OwnTabsTest {
                     activity.findViewById(R.id.info_services).getHeight() > 0);
             home.onActivity(activity -> {
                 ViewGroup places = activity.findViewById(R.id.info_services);
-                String[] names = {"Guardian", "Assistant", "Librarian", ""};
-                String[] says = {"Not set up", "Comes later", "Comes later", ""};
+                String[] names = {"Summary", "Guardian", "Assistant", "Librarian"};
+                String[] says = {"Nothing yet", "Not set up", "Comes later", "Comes later"};
                 assertEquals(names.length, places.getChildCount());
                 for (int i = 0; i < names.length; i++) {
                     TextView name = places.getChildAt(i).findViewById(R.id.service_name);

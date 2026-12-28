@@ -125,20 +125,20 @@ final class WidgetDesk {
         giveBackAfterSwap();
     }
 
-    /** The desktop and the drawer of each tab on the bar. */
-    private List<String> shownPlaces() {
+    /** The desktop and the drawer of each tab, on the bar or off it. */
+    private List<String> livePlaces() {
         List<String> all = new ArrayList<>();
         all.add(WidgetLayout.DESKTOP);
-        all.addAll(tabs.shownIds());
+        all.addAll(tabs.allIds());
         return all;
     }
 
     /**
-     * Every place there is: those the owner can see, and any other that has something saved, such as
+     * Every place there is: those that are in use, and any other that has something saved, such as
      * the drawer of a removed tab. A place left out here would have its widgets taken for unused.
      */
     private Set<String> places() {
-        Set<String> all = new LinkedHashSet<>(shownPlaces());
+        Set<String> all = new LinkedHashSet<>(livePlaces());
         all.addAll(store.placesWithHistory());
         return all;
     }
@@ -194,7 +194,7 @@ final class WidgetDesk {
      */
     void adoptArrived() {
         WidgetLayout arrived = store.arrived();
-        List<String> shown = shownPlaces();
+        List<String> live = livePlaces();
         for (WidgetLayout.Placement each : arrived.all()) {
             if (allHeldIds().contains(each.id)) {
                 continue; // Placed already, just before the app was stopped.
@@ -206,7 +206,7 @@ final class WidgetDesk {
                 continue;
             }
             // The tab may have been removed while the question was still open.
-            String place = shown.contains(each.place) ? each.place : WidgetLayout.DESKTOP;
+            String place = live.contains(each.place) ? each.place : WidgetLayout.DESKTOP;
             commit(place, home.getString(R.string.version_added,
                     info.loadLabel(home.getPackageManager())), historyOf(place).current()
                     .with(new WidgetLayout.Placement(each.id, place, each.heightDp)));
@@ -552,12 +552,12 @@ final class WidgetDesk {
     }
 
     private OnePlace onePlace() {
-        return new OnePlace(allHistories(), shownPlaces(), (id, to) ->
+        return new OnePlace(allHistories(), livePlaces(), (id, to) ->
                 home.getString(R.string.version_moved_to, nameOf(id), placeName(to)));
     }
 
     private String placeName(String place) {
-        for (BarTab each : tabs.shown()) {
+        for (BarTab each : tabs.all()) {
             if (each.id.equals(place)) {
                 return each.name;
             }

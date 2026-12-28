@@ -139,6 +139,9 @@ final class LayoutLoader {
         if (tooMany > 0) { // From an older OwnBridge, which kept pins that did not fit.
             parts.add(context.getString(R.string.pinned_rows_too_many, tooMany));
         }
+        if ("off".equals(file.settings.get("bar.on"))) {
+            parts.add(context.getString(R.string.layout_file_bar_off));
+        }
         if (next.tiles > 0) {
             parts.add(context.getString(R.string.layout_file_tiles, next.tiles));
         }

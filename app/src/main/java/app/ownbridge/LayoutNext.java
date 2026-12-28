@@ -73,7 +73,7 @@ final class LayoutNext {
                 || key.equals(LookStore.BAR_ORDER) || key.equals(LookStore.OLD_ICON_SIZE);
         look.keySet().removeIf(replaced);
         file.settings.forEach((name, text) -> look.put(name, LookSettings.ALL.get(name).read(text)));
-        TabStore.write(look, file.tabs);
+        TabStore.write(look, file.tabs, file.off);
         look.put(LookStore.BAR_ORDER, String.join(",", file.order));
     }
 

@@ -91,7 +91,7 @@ final class LookSettings {
         number(all, "bar.seeThrough", SeeThrough.MIN_PERCENT, SeeThrough.MAX_PERCENT);
         all.put("bar.along", new Rule(Float.class, 0, 1, false));
         all.put("bar.edge", new Rule(BarPlan.Edge.class, 0, 0, false));
-        for (String each : new String[] {"bar.wide", "drawerSameIcons", "barSameIcons",
+        for (String each : new String[] {"bar.on", "bar.wide", "drawerSameIcons", "barSameIcons",
                 "drawerSameColumns", "openKeyboard", "showNames", "desktopNames",
                 "menu." + LookStore.MENU_HIDE, "menu." + LookStore.MENU_STORE,
                 "menu." + LookStore.MENU_UNINSTALL}) {

@@ -148,7 +148,8 @@ public class LayoutSaveTest {
         assertEquals(5, file.tabs.size());
         assertTrue(file.tabs.stream().noneMatch(each -> each.id.equals("HEALTH")));
         assertEquals("Fishing", file.tabs.get(4).name);
-        assertEquals(8, file.order.size());
+        assertEquals("also the one that is off", 9, file.order.size());
+        assertEquals(Collections.singletonList("NOTEPAD"), file.off);
         assertEquals(1, file.icons.size());
         assertEquals(2, file.icons.get(0).cells.col);
         pins.saveUsage(Usage.parse(""));

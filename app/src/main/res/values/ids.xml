@@ -11,6 +11,13 @@
     <item name="layout_file_content" type="id" />
     <!-- The list of rows in the Guardian's page. -->
     <item name="guardian_content" type="id" />
+    <!-- The list of rows in the Summary's page. -->
+    <item name="summary_content" type="id" />
+    <!-- OwnBridge's own icons above the pinned apps. -->
+    <item name="place_summary" type="id" />
+    <item name="place_guardian" type="id" />
+    <item name="place_assistant" type="id" />
+    <item name="place_librarian" type="id" />
     <!-- The lines of the Guardian's log, and its page with a switch for each app. -->
     <item name="guardian_log_list" type="id" />
     <item name="guardian_apps_content" type="id" />
@@ -30,6 +37,7 @@
     <!-- The floating bar's grip, the name of a held tab, and its tabs, which are made in code. -->
     <item name="bar_grip" type="id" />
     <item name="bar_name" type="id" />
+    <item name="tab_summary" type="id" />
     <item name="tab_assistant" type="id" />
     <item name="tab_librarian" type="id" />
     <item name="tab_guardian" type="id" />

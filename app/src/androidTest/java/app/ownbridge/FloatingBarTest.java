@@ -27,6 +27,10 @@ import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+
 
 /**
  * Runs on a virtual phone with Android's swipe navigation on (see try_it.sh): the floating bar under
@@ -35,8 +39,9 @@ import org.junit.runner.RunWith;
  */
 @RunWith(AndroidJUnit4.class)
 public class FloatingBarTest {
+    /** With OwnBridge's own four there is no room for the last, so Notepad starts off the bar. */
     private static final String USUAL =
-            "ASSISTANT,LIBRARIAN,GUARDIAN,MUSIC,CALENDAR,HEALTH,BUDGET,NOTEPAD";
+            "SUMMARY,ASSISTANT,LIBRARIAN,GUARDIAN,MUSIC,CALENDAR,HEALTH,BUDGET,NOTEPAD";
     /** One step of a finger, as a real screen reports it. */
     private static final long STEP_MS = 12;
 
@@ -115,7 +120,7 @@ public class FloatingBarTest {
     public void aTouchOnASymbolOpensItsDrawerAndTheCrossShutsIt() {
         try (ActivityScenario<HomeActivity> home = ActivityScenario.launch(HomeActivity.class)) {
             ready(home);
-            for (Drawer each : Drawer.values()) {
+            for (Drawer each : onTheBar()) {
                 float[] at = middleOf(home, each.tab);
                 tap(at[0], at[1]);
                 Waits.until(home, each + " did not open", activity ->
@@ -153,7 +158,7 @@ public class FloatingBarTest {
             }
             send(down, MotionEvent.ACTION_UP, librarian[0], librarian[1]);
             Waits.until(home, "the order was not kept: " + look.barOrder(), activity ->
-                    "ASSISTANT,MUSIC,LIBRARIAN,GUARDIAN,CALENDAR,HEALTH,BUDGET,NOTEPAD"
+                    "SUMMARY,ASSISTANT,MUSIC,LIBRARIAN,GUARDIAN,CALENDAR,HEALTH,BUDGET,NOTEPAD"
                             .equals(look.barOrder()));
             home.onActivity(activity -> {
                 assertEquals("a slide is not a tap", View.GONE,
@@ -208,9 +213,9 @@ public class FloatingBarTest {
         try (ActivityScenario<HomeActivity> home = ActivityScenario.launch(HomeActivity.class)) {
             ready(home);
             float before = -1;
-            for (int id : new int[] {R.id.tab_music, R.id.tab_assistant, R.id.tab_librarian,
-                    R.id.tab_guardian, R.id.tab_notepad, R.id.tab_calendar, R.id.tab_health,
-                    R.id.tab_budget}) {
+            for (int id : new int[] {R.id.tab_summary, R.id.tab_music, R.id.tab_assistant,
+                    R.id.tab_librarian, R.id.tab_guardian, R.id.tab_notepad, R.id.tab_calendar,
+                    R.id.tab_health}) { // The last of the owner's own, Budget, no longer fits.
                 float y = middleOf(home, id)[1];
                 assertTrue("a tab is out of its place", y > before);
                 before = y;
@@ -233,7 +238,7 @@ public class FloatingBarTest {
                     + each.name() + "," + heightOf(each));
         }
         older.putString("history.MUSIC",
-                "at=1\nStart\t903,MUSIC,172\nAdded Clock\t903,MUSIC,172;950,MUSIC,240");
+                "at=1\nStart\t904,MUSIC,176\nAdded Clock\t904,MUSIC,176;950,MUSIC,240");
         older.putString("history.desktop", "at=0\nStart\t960,desktop,120");
         older.commit();
         java.util.Map<String, ?> before = new java.util.HashMap<>(prefs.getAll());
@@ -241,7 +246,8 @@ public class FloatingBarTest {
         try (ActivityScenario<HomeActivity> home = ActivityScenario.launch(HomeActivity.class)) {
             home.onActivity(activity -> {
                 assertEquals(960, activity.widgetDesk().desktopLayout().in("desktop").get(0).id);
-                for (Drawer each : Drawer.values()) {
+                assertEquals("off the bar, and kept", 1, activity.widgetDesk().widgetCount("NOTEPAD"));
+                for (Drawer each : onTheBar()) {
                     activity.findViewById(each.tab).performClick();
                     ViewGroup widgets = activity.findViewById(R.id.drawer_widgets);
                     assertEquals(each.name(), each == Drawer.MUSIC ? 2 : 1, widgets.getChildCount());
@@ -259,6 +265,13 @@ public class FloatingBarTest {
         }
     }
 
+    /** The tabs of the first day, without the one that does not fit. */
+    private static List<Drawer> onTheBar() {
+        List<Drawer> shown = new ArrayList<>(Arrays.asList(Drawer.values()));
+        shown.remove(Drawer.NOTEPAD);
+        return shown;
+    }
+
     private static int heightOf(Drawer drawer) {
         return 160 + 4 * drawer.ordinal();
     }
@@ -272,7 +285,7 @@ public class FloatingBarTest {
             home.onActivity(activity -> assertEquals(1f, bar(activity).solid(), 0f));
             Bitmap screen = InstrumentationRegistry.getInstrumentation().getUiAutomation().takeScreenshot();
             int ink = context.getColor(R.color.art_light); // The usual look is the dark one.
-            for (Drawer each : Drawer.values()) {
+            for (Drawer each : onTheBar()) {
                 assertTrue(each + " cannot be seen", inkIn(screen, home, each.tab, ink) > 40);
             }
             assertTrue("the grip cannot be seen", dotsIn(screen, home, R.id.bar_grip) > 40);
@@ -516,7 +529,7 @@ public class FloatingBarTest {
     }
 
     @Test
-    public void theUsualOrderIsTheEightTabsOfBefore() {
+    public void theUsualOrderIsSummaryAndThenTheEightTabsOfBefore() {
         StringBuilder names = new StringBuilder();
         for (Drawer each : Drawer.values()) {
             names.append(names.length() == 0 ? "" : ",").append(each.name());

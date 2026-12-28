@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 package app.ownbridge;
 
+import android.app.Activity;
 import android.app.role.RoleManager;
 import android.content.Context;
 import android.content.Intent;
@@ -24,6 +25,12 @@ public class HomeActivity extends LookedActivity {
     private static final long LAYOUT_WORKS_MS = 2000;
     /** How long to wait when the look must change but the owner is busy, before looking again. */
     private static final long LOOK_AGAIN_MS = 1000;
+
+    /**
+     * The drawer that a page of OwnBridge asked for, until home shows it. Kept here and not sent along
+     * with the start, because any app may start home, and none may open something in it.
+     */
+    private static Drawer drawerWanted;
 
     private final Handler main = new Handler(Looper.getMainLooper());
 
@@ -89,8 +96,15 @@ public class HomeActivity extends LookedActivity {
                 drawers.showBar(!open);
                 showDesktop();
             }
+
+            @Override
+            public void openDrawer(Drawer which) {
+                panel.close(); // First, because the panel shuts any drawer while it is open.
+                drawers.open(which);
+            }
         });
         TabStore tabs = new TabStore(this, look);
+        tabs.settleOff();
         DesktopGrid desktopGrid = findViewById(R.id.desktop_grid);
         desk = new WidgetDesk(this, desktopGrid, new WidgetStore(this), tabs, this::drawWidgets);
         desktop = new Desktop(this, desktopGrid, desk, look, key -> apps.byKey().get(key), this::open,
@@ -168,6 +182,18 @@ public class HomeActivity extends LookedActivity {
         RoleManager roles = getSystemService(RoleManager.class);
         findViewById(R.id.make_default).setVisibility(
                 roles.isRoleHeld(RoleManager.ROLE_HOME) ? View.GONE : View.VISIBLE);
+        if (drawerWanted != null) {
+            panel.close();
+            drawers.open(drawerWanted);
+            drawerWanted = null;
+        }
+    }
+
+    /** Goes from a page of OwnBridge to the home screen, with this drawer open. */
+    static void showDrawer(Activity page, Drawer which) {
+        drawerWanted = which;
+        page.startActivity(new Intent(page, HomeActivity.class)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP));
     }
 
     private String lookChoice() {

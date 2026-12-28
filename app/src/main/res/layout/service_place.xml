@@ -1,12 +1,22 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The status of one service. The ring is where its light will be: colour is only for status. -->
+<!-- One of the four fixed ways into OwnBridge, with its status. The ring is where its light is or will be:
+     colour is only for status. Our own drawings have empty space round them, so 34 dp shows as 24 dp. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="0dp"
     android:layout_height="wrap_content"
     android:layout_weight="1"
+    android:background="@drawable/place_press"
     android:gravity="center_horizontal"
+    android:minHeight="48dp"
     android:orientation="vertical"
+    android:paddingBottom="4dp"
     android:screenReaderFocusable="true">
+
+    <ImageView
+        android:id="@+id/service_icon"
+        android:layout_width="34dp"
+        android:layout_height="34dp"
+        android:importantForAccessibility="no" />
 
     <TextView
         android:id="@+id/service_name"

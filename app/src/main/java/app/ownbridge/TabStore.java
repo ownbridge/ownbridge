@@ -11,9 +11,12 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Which tabs there are, with their names and icons, kept on the phone. The order they have on the
- * bar is kept apart ({@link LookStore#barOrder}), as ids only. Until the owner changes something,
- * nothing is saved here and the tabs are those of {@link Drawer}.
+ * Which tabs there are, with their names and icons, and which of them are off the bar, kept on the
+ * phone. The order is kept apart ({@link LookStore#barOrder}), as ids only. Until the owner changes
+ * something, only what is off is saved here and the tabs are those of {@link Drawer}.
+ *
+ * <p>"All" is every tab there is. "Shown" is those on the bar. Whatever keeps, saves or brings back
+ * widgets must use all of them, or the widgets of a tab that is off are lost.
  *
  * <p>An older build knows none of these keys and shows its eight tabs. It does not know either that a
  * widget can be in the histories of two places, so it may give back one that was carried into a tab.
@@ -23,6 +26,7 @@ final class TabStore {
     private static final String REMOVED = "tabs.removed";
     private static final String GONE = "tabs.gone";
     private static final String NEXT = "tabs.next";
+    private static final String OFF = "tabs.off";
     private static final String NAME = "tab.name.";
     private static final String ICON = "tab.icon.";
 
@@ -39,13 +43,25 @@ final class TabStore {
     // ---- The list ------------------------------------------------------------------------
 
     TabBook book() {
+        List<TabBook.Own> own = own();
+        List<String> off = offIds(own, saved.getString(OFF, null));
+        int fixedOn = 0;
+        for (Drawer each : Drawer.values()) {
+            fixedOn += each.isFixed() && !off.contains(each.name()) ? 1 : 0;
+        }
+        String removed = saved.getString(REMOVED, "");
+        boolean isOwn = own.stream().anyMatch(each -> each.id.equals(removed)); // Only by damage.
+        return new TabBook(fixedOn, own, off,
+                BarOrder.isId(removed) && !isOwn && !Drawer.isFixed(removed) ? read(removed) : null,
+                saved.getInt(NEXT, 1));
+    }
+
+    private List<TabBook.Own> own() {
         List<TabBook.Own> own = new ArrayList<>();
         String text = saved.getString(OWN, null);
         List<String> ids = text == null ? new ArrayList<>() : TabBook.readIds(text);
-        int fixed = 0;
         for (Drawer each : Drawer.values()) {
             if (each.isFixed()) {
-                fixed++;
                 ids.remove(each.name());
             } else if (text == null || (ids.isEmpty() && !text.isEmpty())) {
                 own.add(read(each.name())); // Never changed, or damaged: the tabs of the first day.
@@ -54,10 +70,7 @@ final class TabStore {
         for (String id : ids) {
             own.add(read(id));
         }
-        String removed = saved.getString(REMOVED, "");
-        boolean isOwn = own.stream().anyMatch(each -> each.id.equals(removed)); // Only by damage.
-        return new TabBook(fixed, own, BarOrder.isId(removed) && !isOwn ? read(removed) : null,
-                saved.getInt(NEXT, 1));
+        return own;
     }
 
     private TabBook.Own read(String id) {
@@ -76,6 +89,9 @@ final class TabStore {
         if (removed != null) {
             write(edit, removed);
         }
+        List<String> off = offIds();
+        off.remove(removed == null ? "" : removed.id);
+        edit.putString(OFF, String.join(",", offIds(book.own(), String.join(",", off))));
         edit.putString(OWN, String.join(",", ids))
                 .putString(REMOVED, removed == null ? "" : removed.id)
                 .putInt(NEXT, book.next());
@@ -92,7 +108,7 @@ final class TabStore {
     String gone() {
         String id = saved.getString(GONE, "");
         TabBook book = book();
-        boolean inUse = Drawer.named(id) != null && Drawer.named(id).isFixed()
+        boolean inUse = Drawer.isFixed(id)
                 || book.removed() != null && book.removed().id.equals(id)
                 || book.own().stream().anyMatch(each -> each.id.equals(id));
         return BarOrder.isId(id) && !inUse ? id : null;
@@ -109,8 +125,11 @@ final class TabStore {
     /**
      * The tabs of a layout file as they are saved, for {@link LayoutNext}. The number for the next new
      * tab is past every one in use, because an id is never used twice.
+     *
+     * @param off the tabs that are off, or null for a file of an older build, which does not say. The
+     *     home screen then decides, as on the first start after an update
      */
-    static void write(Map<String, Object> look, List<TabBook.Own> own) {
+    static void write(Map<String, Object> look, List<TabBook.Own> own, List<String> off) {
         List<String> ids = new ArrayList<>();
         int next = 1;
         for (TabBook.Own each : own) {
@@ -123,6 +142,9 @@ final class TabStore {
         }
         look.put(OWN, String.join(",", ids));
         look.put(NEXT, next);
+        if (off != null) {
+            look.put(OFF, String.join(",", off));
+        }
     }
 
     /** Whether this is saved for the tabs. */
@@ -130,13 +152,53 @@ final class TabStore {
         return key.startsWith("tabs.") || key.startsWith(NAME) || key.startsWith(ICON);
     }
 
+    // ---- On the bar and off it -----------------------------------------------------------
+
+    /** The tabs that are off the bar. */
+    List<String> offIds() {
+        return offIds(own(), saved.getString(OFF, null));
+    }
+
+    private List<String> offIds(List<TabBook.Own> own, String savedOff) {
+        return TabsOff.of(order(own), Drawer::isFixed, savedOff);
+    }
+
+    /**
+     * Writes down which tabs are off, if that was never done or is not possible any more. The home
+     * screen does this before it draws, so that moving tabs later does not change which one it was.
+     */
+    void settleOff() {
+        String off = String.join(",", offIds());
+        if (!off.equals(saved.getString(OFF, null))) {
+            saved.edit().putString(OFF, off).commit();
+        }
+    }
+
+    /** Whether the owner may switch a tab on now, or off. */
+    boolean maySwitch(boolean on) {
+        return TabsOff.maySwitch(on, shownIds().size());
+    }
+
+    /** Puts a tab on the bar or takes it off. Nothing else about it changes. */
+    void switchTo(String id, boolean on) {
+        List<String> off = offIds();
+        if (on != off.contains(id) || !allIds().contains(id) || !maySwitch(on)) {
+            return;
+        }
+        if (on) {
+            off.remove(id);
+        } else {
+            off.add(id);
+        }
+        saved.edit().putString(OFF, String.join(",", off)).apply();
+    }
+
     // ---- What the bar shows --------------------------------------------------------------
 
-    /** The tabs on the bar, in the owner's order. */
-    List<BarTab> shown() {
+    /** The ids of all tabs, on the bar and off it, in the owner's order. */
+    private List<String> order(List<TabBook.Own> own) {
         List<String> left = new ArrayList<>();
         List<String> right = new ArrayList<>();
-        List<TabBook.Own> own = book().own();
         List<String> added = new ArrayList<>();
         for (TabBook.Own each : own) {
             added.add(each.id);
@@ -147,20 +209,47 @@ final class TabStore {
             }
         }
         right.addAll(added); // New tabs come after the ones there were.
+        return BarOrder.newcomerFirst(BarOrder.of(left, look.tabOrder(false), right, look.tabOrder(true),
+                look.barOrder()), Drawer.SUMMARY.name(), look.barOrder());
+    }
+
+    /** Every tab there is, on the bar and off it, in the owner's order. */
+    List<BarTab> all() {
+        List<TabBook.Own> own = own();
         List<BarTab> tabs = new ArrayList<>();
-        for (String id : BarOrder.of(left, look.tabOrder(false), right, look.tabOrder(true),
-                look.barOrder())) {
+        for (String id : order(own)) {
             tabs.add(tab(id, own));
         }
         return tabs;
     }
 
+    List<String> allIds() {
+        return order(own());
+    }
+
+    /** The tabs on the bar, in the owner's order. */
+    List<BarTab> shown() {
+        List<BarTab> tabs = all();
+        List<String> off = offIds();
+        tabs.removeIf(each -> off.contains(each.id));
+        return tabs;
+    }
+
     List<String> shownIds() {
-        List<String> ids = new ArrayList<>();
-        for (BarTab each : shown()) {
-            ids.add(each.id);
-        }
+        List<String> ids = allIds();
+        ids.removeAll(offIds());
         return ids;
+    }
+
+    /**
+     * The tabs whose drawer the owner can open now, for something new to land in. OwnBridge's own also
+     * open from above the pinned apps, so they count when they are off, or the whole bar is.
+     */
+    List<BarTab> withinReach() {
+        List<BarTab> tabs = all();
+        List<String> off = offIds();
+        tabs.removeIf(each -> each.isOwners && (!look.barIsOn() || off.contains(each.id)));
+        return tabs;
     }
 
     private BarTab tab(String id, List<TabBook.Own> own) {

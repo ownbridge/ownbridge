@@ -54,11 +54,12 @@ final class LayoutSaver {
         all.file.settings.putAll(look.forFile());
         TabStore tabs = new TabStore(context, look);
         all.file.tabs.addAll(tabs.book().own());
-        all.file.order.addAll(tabs.shownIds());
+        all.file.order.addAll(tabs.allIds());
+        all.file.off = tabs.offIds();
         gatherApps(all);
         WidgetStore store = new WidgetStore(context);
         gatherPlace(all, store, WidgetLayout.DESKTOP);
-        for (String each : tabs.shownIds()) {
+        for (String each : tabs.allIds()) { // Also those that are off, or their widgets would be lost.
             gatherPlace(all, store, each);
         }
         return all;

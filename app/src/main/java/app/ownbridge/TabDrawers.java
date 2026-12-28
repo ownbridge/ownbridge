@@ -19,7 +19,8 @@ import java.util.List;
 
 /**
  * The floating bar, and the full-screen drawer each of its tabs opens. One drawer view does for all
- * of them: opening a tab fills it. It closes by back or by its cross.
+ * of them: opening a tab fills it. It closes by back or by its cross. OwnBridge's own drawers also open
+ * from above the pinned apps, so they do not need their tab, or the bar.
  */
 final class TabDrawers {
     private static final int RISES_DP = 40;
@@ -53,6 +54,8 @@ final class TabDrawers {
     /** The drawer that is out, or null when all are shut. */
     private BarTab open;
     private Runnable onChange = () -> { };
+    /** Whether there is room for the bar now. The panel of apps takes its place. */
+    private boolean roomForBar = true;
     /** How Android's own bars were drawn before a drawer covered the screen. */
     private int barsBefore;
 
@@ -131,7 +134,7 @@ final class TabDrawers {
                 for (BarTab each : order) {
                     ids.add(each.id);
                 }
-                look.setBarOrder(BarOrder.format(ids, look.barOrder()));
+                look.setBarOrder(BarOrder.format(BarOrder.merged(tabs.allIds(), ids), look.barOrder()));
             }
         });
         refreshBar();
@@ -148,8 +151,9 @@ final class TabDrawers {
 
     // ---- The bar -------------------------------------------------------------------------
 
-    /** Draws the bar from what is saved: its place, its tabs, and the two choices in settings. */
+    /** Draws the bar from what is saved: whether it is on, its place, its tabs, and how it looks. */
     void refreshBar() {
+        showOrHideBar();
         bar.show(look.barEdge(), look.barAlong(), tabs.shown(), look.barIsWide(), look.barSeeThrough());
     }
 
@@ -159,7 +163,7 @@ final class TabDrawers {
         if (open == null) {
             return;
         }
-        for (BarTab each : tabs.shown()) {
+        for (BarTab each : tabs.all()) {
             if (each.id.equals(open.id)) {
                 open = each;
                 showHead();
@@ -197,10 +201,15 @@ final class TabDrawers {
 
     /** The bar makes way for the panel of apps. */
     void showBar(boolean show) {
-        int wanted = show ? View.VISIBLE : View.GONE;
+        roomForBar = show;
+        showOrHideBar();
+    }
+
+    private void showOrHideBar() {
+        int wanted = roomForBar && look.barIsOn() ? View.VISIBLE : View.GONE;
         if (bar.getVisibility() != wanted) {
             bar.setVisibility(wanted);
-            if (show) {
+            if (wanted == View.VISIBLE) {
                 bar.wake();
             }
         }
@@ -212,6 +221,15 @@ final class TabDrawers {
     void keepClearOf(Insets bars) {
         drawer.setPadding(bars.left + Math.round(SIDE_DP * dp), bars.top + Math.round(TOP_DP * dp),
                 bars.right + Math.round(SIDE_DP * dp), bars.bottom + Math.round(BOTTOM_DP * dp));
+    }
+
+    /** Opens the drawer of one of OwnBridge's own tabs, whether its tab is on the bar or not. */
+    void open(Drawer which) {
+        for (BarTab each : tabs.all()) {
+            if (each.id.equals(which.name())) {
+                open(each);
+            }
+        }
     }
 
     private void open(BarTab which) {

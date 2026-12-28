@@ -9,7 +9,16 @@ The layout follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
 
 ### Added
 
+- Four icons above your pinned and most used apps: Summary, Guardian, Assistant and Librarian. They always show, so you can reach them without the tab bar. Summary and Guardian open their page, Assistant and Librarian their drawer.
+- A Summary tab and a Summary page. The page is empty for now. The tab has room for widgets, like the others.
+- In settings, under Tab bar, a switch for each tab and one for the whole bar. A tab that is off keeps its widgets, name, icon and place. At least three tabs stay on, unless you switch the whole bar off.
+- You can have up to twelve tabs of your own. Eight tabs fit on the bar at a time, OwnBridge's own among them.
 - For the makers, and not part of a release: a test bench, a side app in the repository that tries AIs on made-up lists. For notifications it asks for one of five steps, from junk to act now. It fetches open models in the background, on a page that shows how far each is and why one failed. OwnBridge and Comms do not use it and do not change.
+
+### Changed
+
+- The Summary tab takes a place on the bar. If you had five tabs of your own, the last one is now switched off. Nothing in it is lost, and you can switch it on again when you switch another one off.
+- A layout file also says which tabs are off. An older OwnBridge can still read it: it shows all your own tabs, and says it left a few lines out.
 
 ## [0.3.134] - 2026-12-28
 
