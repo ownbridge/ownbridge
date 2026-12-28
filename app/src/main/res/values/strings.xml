@@ -170,7 +170,7 @@
     <string name="summary_job">What came in, the important things first</string>
     <string name="summary_empty">Empty for now. In a later version this page lists what came in, with the important things first. Nothing is collected for it yet.</string>
     <string name="your_widgets">Your widgets</string>
-    <string name="your_widgets_summary">Opens the drawer with the widgets you put here, also when its tab is off.</string>
+    <string name="your_widgets_summary">Opens the drawer with the widgets you put here, also when this tab is off.</string>
     <string name="assistant">Assistant</string>
     <string name="assistant_job">Asks, reminds and fetches</string>
     <string name="librarian">Librarian</string>
@@ -197,7 +197,7 @@
     <string name="bar_on_summary">Tap the grip on the bar to add, edit or bring back a tab.</string>
     <string name="bar_off_summary">Your own tabs and their widgets are kept, and come back with the bar. So does its menu to add, edit or bring back a tab. Summary, Guardian, Assistant and Librarian still open from above your pinned apps.</string>
     <string name="tab_off_own">Off. Its widgets are kept.</string>
-    <string name="tab_off_key">Off. Its widgets are kept, and still open from its icon above your pinned apps.</string>
+    <string name="tab_off_key">Off. Its widgets are kept. You still get to them by its icon above your pinned apps.</string>
     <string name="tab_least">At least %1$d tabs stay on. For fewer, switch the whole bar off.</string>
     <string name="tab_most">Off. The bar is full with %1$d tabs. Switch another one off first. Its widgets are kept.</string>
     <string name="bar_width">Width of the bar</string>
@@ -240,6 +240,8 @@
     <string name="add_tab">Add a tab</string>
     <string name="add_tab_full">Add a tab (full: switch one off or remove one)</string>
     <string name="add_tab_most">Add a tab (you have the most there can be)</string>
+    <string name="tab_went_off">The bar holds %1$d tabs, so %2$s is off now. Its widgets are kept. See Tab bar in settings.</string>
+    <string name="moved_out_of_reach">%1$s is in %2$s now, which is off the screen. See Tab bar in settings.</string>
     <string name="tab_that_is_off">%1$s (off)</string>
     <string name="tab_is_back_on">At least %1$d tabs stay on the bar, so %2$s is back on.</string>
     <string name="edit_tab">Edit a tab</string>
@@ -247,7 +249,7 @@
     <string name="tab_name_and_icon">Name and icon</string>
     <string name="which_tab">Which tab?</string>
     <string name="bring_back_tab">Bring back %1$s</string>
-    <string name="bring_back_full">Bring back %1$s (no free place)</string>
+    <string name="bring_back_full">Bring back %1$s (full: switch one off or remove one)</string>
     <string name="tab_name">Name</string>
     <string name="save">Save</string>
     <string name="add">Add</string>
@@ -258,7 +260,7 @@
         <item quantity="other">It holds %1$d widgets.</item>
     </plurals>
     <string name="tab_holds_none">It holds no widgets.</string>
-    <string name="tab_can_come_back">You can bring it back from the menu of the tab bar, with its widgets, until you remove another tab.</string>
+    <string name="tab_can_come_back">You can bring it back from the menu of the tab bar, with its widgets, when the bar has room and until you remove another tab.</string>
     <string name="tab_gone_for_good">%1$s, which you removed before, is then gone for good, with its widgets.</string>
     <!-- What the icons for a tab show. -->
     <string name="icon_heart">Heart</string>
@@ -300,6 +302,7 @@
     <string name="layout_file_tiles">Widgets to set up again: %1$d. A grey tile keeps the place of each. Tap it when you are ready.</string>
     <string name="layout_file_missing">Apps that are not on this phone: %1$d. They come back when you install them.</string>
     <string name="layout_file_bar_off">It switches the whole tab bar off. You can switch it on again in settings.</string>
+    <string name="layout_file_tabs_off">Tabs that will be off the bar, with their widgets kept: %1$d.</string>
     <string name="layout_file_left_out">Left out: %1$d. They belong to a work profile that this phone does not have, or could not be understood.</string>
     <string name="layout_file_renames">Apps that get another name:</string>
     <string name="layout_file_rename">%1$s gets the name “%2$s”</string>

@@ -165,7 +165,9 @@ public class KeyPagesTest {
             ready(home);
             assertEquals("BUDGET", String.join(",", tabs.offIds()));
         }
-        assertEquals("a widget was touched", before, widgets.getAll());
+        Map<String, Object> after = new HashMap<>(widgets.getAll());
+        after.keySet().removeIf(key -> !WidgetStore.isHistory(key)); // Not the note of an id on its way.
+        assertEquals("a widget was touched", before, after);
     }
 
     // ---- Off and on ----------------------------------------------------------------------
@@ -280,8 +282,83 @@ public class KeyPagesTest {
                 assertEquals(1, desk.widgetCount("desktop"));
                 assertEquals("it is in two places", 0, desk.widgetCount("MUSIC"));
                 desk.redo("desktop");
-                assertEquals("it is in no place", 1, desk.widgetCount("MUSIC") + desk.widgetCount("desktop"));
+                assertEquals("into the tab it was moved to, with a message", 1, desk.widgetCount("MUSIC"));
+                assertEquals(0, desk.widgetCount("desktop"));
             });
+        }
+    }
+
+    /** By a real finger, past a tab that is off. That one keeps its place between the same two. */
+    @Test
+    public void slidingATabPastOneThatIsOffLeavesThatOneWhereItWas() {
+        saved.edit().putString("tabs.off", "GUARDIAN").putString("tabs.own", "MUSIC,CALENDAR").commit();
+        try (ActivityScenario<HomeActivity> home = ActivityScenario.launch(HomeActivity.class)) {
+            ready(home);
+            slide(home, R.id.tab_calendar, R.id.tab_assistant);
+            Waits.until(home, "the order was not kept: " + look.barOrder(), activity ->
+                    "SUMMARY,CALENDAR,ASSISTANT,GUARDIAN,LIBRARIAN,MUSIC".equals(look.barOrder()));
+        }
+        tabs.switchTo("GUARDIAN", true);
+        assertEquals("SUMMARY,CALENDAR,ASSISTANT,GUARDIAN,LIBRARIAN,MUSIC", String.join(",", tabs.shownIds()));
+    }
+
+    /** Through the menu and its questions, as the owner does it. */
+    @Test
+    public void aTabThatIsOffCanBeRemovedAndComesBackOnTheBar() {
+        saved.edit().putString("tabs.own", "MUSIC,CALENDAR").putString("tabs.off", "CALENDAR").commit();
+        widgets.edit().putString("history.CALENDAR", "at=0\nStart\t901,CALENDAR,160").commit();
+        try (ActivityScenario<HomeActivity> home = ActivityScenario.launch(HomeActivity.class)) {
+            ready(home);
+            OwnTabsTest.chooseInMenu(home, "Edit a tab");
+            OwnTabsTest.click("Calendar (off)");
+            OwnTabsTest.click("Remove tab");
+            OwnTabsTest.click("Remove");
+            Waits.until(home, "it was not removed", activity -> tabs.book().removed() != null);
+            assertEquals("", saved.getString("tabs.off", ""));
+            assertTrue("its widgets stay saved", widgets.contains("history.CALENDAR"));
+            OwnTabsTest.chooseInMenu(home, "Bring back Calendar");
+            Waits.until(home, "it is not on the bar", activity -> activity.findViewById(R.id.tab_calendar) != null);
+            home.onActivity(activity -> assertEquals(1, activity.widgetDesk().widgetCount("CALENDAR")));
+        }
+    }
+
+    @Test
+    public void removingOneOfTheLastThreeInTheMenuPutsAnotherOnTheBar() {
+        saved.edit().putString("tabs.own", "MUSIC,CALENDAR").putString("tabs.off", "SUMMARY,ASSISTANT,LIBRARIAN").commit();
+        try (ActivityScenario<HomeActivity> home = ActivityScenario.launch(HomeActivity.class)) {
+            ready(home);
+            home.onActivity(activity -> assertNull(activity.findViewById(R.id.tab_summary)));
+            OwnTabsTest.chooseInMenu(home, "Edit a tab");
+            OwnTabsTest.click("Music");
+            OwnTabsTest.click("Remove tab");
+            OwnTabsTest.click("Remove");
+            Waits.until(home, "the bar has only two", activity -> activity.findViewById(R.id.tab_music) == null
+                    && activity.findViewById(R.id.tab_summary) != null);
+        }
+    }
+
+    @Test
+    public void onlyTheFirstStartSaysWhichTabWentOff() {
+        assertEquals("NOTEPAD", tabs.settleOff().get(0).id);
+        assertTrue("told twice", tabs.settleOff().isEmpty());
+        tabs.switchTo("MUSIC", false);
+        assertTrue("the owner did that", tabs.settleOff().isEmpty());
+    }
+
+    /** What an owner reads before loading a file of an older build, with five tabs of their own. */
+    @Test
+    public void aFileOfBeforeSaysThatATabWillBeOff() throws Exception {
+        LayoutFile file = new LayoutFile();
+        for (String each : new String[] {"MUSIC", "CALENDAR", "HEALTH", "BUDGET", "NOTEPAD"}) {
+            file.tabs.add(new TabBook.Own(each, "", ""));
+        }
+        java.io.File where = new java.io.File(context.getCacheDir(), "tabs test.txt");
+        try {
+            java.nio.file.Files.write(where.toPath(), file.format());
+            String words = new LayoutLoader(context).read(android.net.Uri.fromFile(where)).words;
+            assertTrue(words, words.contains(context.getString(R.string.layout_file_tabs_off, 1)));
+        } finally {
+            where.delete();
         }
     }
 
@@ -363,6 +440,36 @@ public class KeyPagesTest {
 
     private static int widgetsIn(HomeActivity activity) {
         return ((ViewGroup) activity.findViewById(R.id.drawer_widgets)).getChildCount();
+    }
+
+    /** Holds one tab until its name shows, and carries it to the place of another, on the screen itself. */
+    private void slide(ActivityScenario<HomeActivity> home, int tab, int to) {
+        float[][] at = new float[2][2];
+        home.onActivity(activity -> {
+            for (int i = 0; i < 2; i++) {
+                View view = activity.findViewById(i == 0 ? tab : to);
+                int[] corner = new int[2];
+                view.getLocationOnScreen(corner);
+                at[i][0] = corner[0] + view.getWidth() / 2f;
+                at[i][1] = corner[1] + view.getHeight() / 2f;
+            }
+        });
+        long down = SystemClock.uptimeMillis();
+        send(down, MotionEvent.ACTION_DOWN, at[0][0], at[0][1]);
+        Waits.until(home, "the tab was not lifted", activity ->
+                activity.findViewById(R.id.bar_name).getVisibility() == View.VISIBLE);
+        for (int step = 1; step <= 10; step++) {
+            SystemClock.sleep(12);
+            send(down, MotionEvent.ACTION_MOVE, at[0][0], at[0][1] + (at[1][1] - at[0][1]) * step / 10);
+        }
+        send(down, MotionEvent.ACTION_UP, at[1][0], at[1][1]);
+    }
+
+    private void send(long down, int action, float x, float y) {
+        MotionEvent event = MotionEvent.obtain(down, SystemClock.uptimeMillis(), action, x, y, 0);
+        event.setSource(InputDevice.SOURCE_TOUCHSCREEN);
+        phone.getUiAutomation().injectInputEvent(event, true);
+        event.recycle();
     }
 
     /** A quick finger from inside the view, down by this much, or up if it is less than zero. */

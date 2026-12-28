@@ -18,8 +18,9 @@ import java.util.Map;
  * <p>"All" is every tab there is. "Shown" is those on the bar. Whatever keeps, saves or brings back
  * widgets must use all of them, or the widgets of a tab that is off are lost.
  *
- * <p>An older build knows none of these keys and shows its eight tabs. It does not know either that a
- * widget can be in the histories of two places, so it may give back one that was carried into a tab.
+ * <p>0.3.134 and before do not know what is off, and show all of the owner's tabs. 0.3.52 and before know
+ * none of these keys, nor that a widget can be in the histories of two places, so they may give back one
+ * that was carried into a tab.
  */
 final class TabStore {
     private static final String OWN = "tabs.own";
@@ -166,12 +167,19 @@ final class TabStore {
     /**
      * Writes down which tabs are off, if that was never done or is not possible any more. The home
      * screen does this before it draws, so that moving tabs later does not change which one it was.
+     *
+     * @return the tabs that went off by this, for the owner to know. Usually none
      */
-    void settleOff() {
-        String off = String.join(",", offIds());
-        if (!off.equals(saved.getString(OFF, null))) {
-            saved.edit().putString(OFF, off).commit();
+    List<BarTab> settleOff() {
+        String old = saved.getString(OFF, null);
+        List<String> off = offIds();
+        if (!String.join(",", off).equals(old)) {
+            saved.edit().putString(OFF, String.join(",", off)).commit();
         }
+        off.removeAll(TabBook.readIds(old == null ? "" : old));
+        List<BarTab> gone = all();
+        gone.removeIf(each -> !off.contains(each.id));
+        return gone;
     }
 
     /** Whether the owner may switch a tab on now, or off. */

@@ -104,7 +104,11 @@ public class HomeActivity extends LookedActivity {
             }
         });
         TabStore tabs = new TabStore(this, look);
-        tabs.settleOff();
+        for (BarTab each : tabs.settleOff()) {
+            if (store.hasBar()) { // Not on a fresh install, where the owner never saw that tab.
+                Toast.makeText(this, getString(R.string.tab_went_off, TabBook.MOST, each.name), Toast.LENGTH_LONG).show();
+            }
+        }
         DesktopGrid desktopGrid = findViewById(R.id.desktop_grid);
         desk = new WidgetDesk(this, desktopGrid, new WidgetStore(this), tabs, this::drawWidgets);
         desktop = new Desktop(this, desktopGrid, desk, look, key -> apps.byKey().get(key), this::open,

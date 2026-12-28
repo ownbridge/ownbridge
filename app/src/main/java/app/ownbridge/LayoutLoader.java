@@ -142,6 +142,10 @@ final class LayoutLoader {
         if ("off".equals(file.settings.get("bar.on"))) {
             parts.add(context.getString(R.string.layout_file_bar_off));
         }
+        int off = tabsOff(file);
+        if (off > 0) {
+            parts.add(context.getString(R.string.layout_file_tabs_off, off));
+        }
         if (next.tiles > 0) {
             parts.add(context.getString(R.string.layout_file_tiles, next.tiles));
         }
@@ -166,6 +170,18 @@ final class LayoutLoader {
             parts.add(hidden.toString());
         }
         return String.join("\n\n", parts);
+    }
+
+    /** How many tabs will be off. A file of an older build does not say, but not all may fit on the bar. */
+    private static int tabsOff(LayoutFile file) {
+        List<String> all = new ArrayList<>();
+        for (Drawer each : Drawer.values()) {
+            if (each.isFixed()) {
+                all.add(each.name());
+            }
+        }
+        file.tabs.forEach(each -> all.add(each.id));
+        return TabsOff.of(all, Drawer::isFixed, file.off == null ? null : String.join(",", file.off)).size();
     }
 
     private String nameOf(LayoutFile.Part app, Map<LayoutFile.Part, String> installed) {

@@ -538,9 +538,18 @@ final class WidgetDesk {
     private void goTo(String place, int version) {
         Set<Integer> before = allHeldIds();
         Set<Integer> onDesktop = desktopLayout().ids();
+        Map<BarTab, Set<Integer>> outOfReach = outOfReach();
         OnePlace step = onePlace();
         step.goTo(place, version);
         keep(step.changed(), before);
+        outOfReach.forEach((tab, held) -> {
+            for (int id : historyOf(tab.id).current().ids()) {
+                if (!held.contains(id)) { // Or the owner would only see it vanish.
+                    Toast.makeText(home, home.getString(R.string.moved_out_of_reach, nameOf(id), tab.name),
+                            Toast.LENGTH_LONG).show();
+                }
+            }
+        });
         if (!place.equals(WidgetLayout.DESKTOP) && desktopSide != null) {
             for (int id : desktopLayout().ids()) {
                 if (!onDesktop.contains(id) && !desktopSide.hasRoomFor(id)) {
@@ -549,6 +558,19 @@ final class WidgetDesk {
                 }
             }
         }
+    }
+
+    /** What is in each tab whose drawer cannot be opened now, because it is off or the whole bar is. */
+    private Map<BarTab, Set<Integer>> outOfReach() {
+        Set<String> withinReach = new HashSet<>();
+        tabs.withinReach().forEach(each -> withinReach.add(each.id));
+        Map<BarTab, Set<Integer>> held = new LinkedHashMap<>();
+        for (BarTab each : tabs.all()) {
+            if (!withinReach.contains(each.id)) {
+                held.put(each, new HashSet<>(historyOf(each.id).current().ids()));
+            }
+        }
+        return held;
     }
 
     private OnePlace onePlace() {

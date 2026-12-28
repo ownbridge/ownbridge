@@ -431,14 +431,14 @@ public class OwnTabsTest {
         Waits.until(home, name + " is still there", activity -> activity.findViewById(id) == null);
     }
 
-    private static void chooseInMenu(ActivityScenario<HomeActivity> home, String choice) {
+    static void chooseInMenu(ActivityScenario<HomeActivity> home, String choice) {
         ready(home);
         home.onActivity(activity -> activity.findViewById(R.id.bar_grip).performClick());
         click(choice);
     }
 
     /** Presses what has exactly these words, as a screen reader would. */
-    private static void click(String words) {
+    static void click(String words) {
         AccessibilityNodeInfo node = find(each -> says(each, words::equals), words);
         while (node != null && !node.isClickable()) {
             node = node.getParent();
