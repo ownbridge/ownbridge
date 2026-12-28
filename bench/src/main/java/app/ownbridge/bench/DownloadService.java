@@ -51,7 +51,8 @@ public final class DownloadService extends JobService {
         return true;
     }
 
-    /** From mobile data to wifi, or back. The worker sees it, breaks off and goes on over the new one. */
+    /** From mobile data to wifi, or back. The worker sees it at the next piece or the next try,
+     * so within a minute or two, and goes on over the new one. */
     @Override
     public void onNetworkChanged(JobParameters job) {
         Worker worker = workers.get(job.getJobId());

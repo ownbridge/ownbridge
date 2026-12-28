@@ -107,7 +107,7 @@ final class Score {
         }
         unreadable++;
         if (said.answer() != null) {
-            String words = said.answer().lines().map(String::strip).filter(line -> !line.isEmpty())
+            String words = Arrays.stream(said.answer().split("\n")).map(String::trim).filter(line -> !line.isEmpty())
                     .collect(Collectors.joining(" / "));
             unreadableWords.add(said.item().id() + ": " + (words.isEmpty() ? "(empty)"
                     : words.substring(Math.max(0, words.length() - MOST_SHOWN_CHARS))));
