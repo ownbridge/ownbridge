@@ -26,6 +26,60 @@ public class LoginCodesTest {
         }
     }
 
+    /** One for each way of saying it, with no word for a code in any of them. */
+    @Test
+    public void aNumberToTypeIsFound() {
+        for (String words : new String[] {"Enter 482913 to continue", "Enter:482913", "Enter (482913)", "Enter G-482913",
+                "Enter 482-913 in the app", "Enter 4829 1358 now", "Enter 48 29 13", "Enter\n482913", "Please type 4829",
+                "Key in 482913", "Use 482913 to continue", "Voer 482913 in om door te gaan", "Vul 482 913 in",
+                "Typ 482913", "Toets 482913", "Gebruik 482913 om door te gaan", "482913 invoeren",
+                "Gib 482913 ein", "Geben Sie 482913 ein", "Tippe 482913", "Tippen Sie 482913", "Verwenden Sie 482913",
+                "482913 eingeben", "Ingresa 482913 para continuar", "Ingrese 482913", "Introduce 482913",
+                "Introduzca 482913", "Escribe 482913", "Usa 482913 para continuar", "Digite 482913 para continuar",
+                "Insira 482913", "Introduza 482913", "Inserisci 482913 per continuare", "Digita 482913",
+                "Immetti 482913", "Inserire 482913", "Saisis 482913", "Saisissez 482913 pour continuer",
+                "Entrez 482913", "Tapez 482913", "Composez 482913", "Utilisez 482913", "Wpisz 482913", "Ange 482913",
+                "Indtast 482913", "Tast inn 482913", "Syötä 482913", "Masukkan 482913", "Введите 482913"}) {
+            assertTrue(words, LoginCodes.mayHold(words));
+        }
+    }
+
+    @Test
+    public void aNumberToKeepSecretIsFound() {
+        for (String words : new String[] {"Do not share this with anyone", "Do not share", "don\u2019t share it",
+                "Never share this", "Do not ever share this", "Do not disclose it", "Never reveal it", "Do not forward this",
+                "Never give it to anyone", "Do not tell this to anyone", "Niet delen", "Niet doorgeven", "Nooit delen",
+                "Deel dit niet", "Deel dit nooit", "Deel dit met niemand", "Nicht weitergeben", "Nicht teilen",
+                "Geben Sie dies nicht weiter", "Teilen Sie dies nicht", "No lo compartas", "Nunca lo compartas",
+                "Não compartilhe", "Nunca compartilhe", "Não o partilhe", "Non condividerlo", "Non lo condividere",
+                "Ne le partagez pas", "Ne partagez pas", "Ne pas partager", "Ne jamais partager", "Ne pas communiquer"}) {
+            assertTrue(words, LoginCodes.mayHold("482913. " + words));
+            assertTrue(words, LoginCodes.mayHold(words + ":482913"));
+            assertTrue("the number in the title: " + words, LoginCodes.mayHold(words, "482913"));
+            assertFalse("no number: " + words, LoginCodes.mayHold(words));
+            assertFalse("from a phone number: " + words, LoginCodes.mayHold(words, "+31 6 1234 5678"));
+        }
+        assertTrue(LoginCodes.mayHold("482913", "Do not share this"));
+        assertTrue(LoginCodes.mayHold("Never give 482913 to anyone"));
+        assertTrue(LoginCodes.mayHold("Deel 482913 nooit"));
+    }
+
+    /** All with a word or a number that comes close. */
+    @Test
+    public void otherNumbersAreKept() {
+        for (String words : new String[] {"Enter now and win 2026 prizes", "Enter to win \u20AC5,000", "Enter to win \u20AC5000",
+                "Enter to win \u20AC 5000", "Enter to win 5000 euros", "Enter to win $5000", "Enter to win 5000%",
+                "Enter before 31-12-2026", "Enter from 12:30:4500", "Type 12 is out", "Enter the 2027 marathon",
+                "Centre 482913 is open", "Reuse 482913 bags", "Enter flight KL4829", "Enter hall 4829b",
+                "Introduce a friend and get 5000 points", "Vul je tank, 1500 punten cadeau",
+                "Vul je tank voor 1.899 per liter", "Never give up! You walked 10000 steps", "Gib mir die 5000 Euro morgen",
+                "What type of car is it? 4500 euro", "Do not share your seat", "Your order 482913 is on its way",
+                "Enter the hall at the far end of the long corridor, then ask for room 4829",
+                "Take 40% off your next three rides", "Call 0612345678 about the car", "Use the lift to floor 4829"}) {
+            assertFalse(words, LoginCodes.mayHold(words));
+        }
+    }
+
     @Test
     public void aCodeInAPartOfItsOwnIsFound() {
         assertTrue(LoginCodes.mayHold("482913", "Bank"));
@@ -55,14 +109,15 @@ public class LoginCodesTest {
     }
 
     /** A stranger chooses the words, so no words may keep the Guardian busy. */
-    @Test(timeout = 5000)
+    @Test(timeout = 20_000)
     public void noWordsTakeLong() {
-        for (String piece : new String[] {"a", "1", "-", "1 ", "12-", "code", "a1", "\u0301", "x.", ".a/"}) {
-            StringBuilder many = new StringBuilder();
-            while (many.length() < 20_000) {
-                many.append(piece);
-            }
-            LoginCodes.mayHold(many.toString(), many + "code", "code" + many + "!");
+        for (String piece : new String[] {"a", "1", "-", "1 ", "12-", "code", "a1", "\u0301", "x.", ".a/", "enter ", "enter 1",
+                "deel ", "deel a", "teilen sie ", "482913 ", "never ", "ne pas ", "a-", "use ", "use:", "\u20AC "}) {
+            String many = piece.repeat(200_000 / piece.length());
+            long start = System.nanoTime();
+            LoginCodes.mayHold(many, many + "code", "code" + many + "!");
+            long tookMs = (System.nanoTime() - start) / 1_000_000;
+            assertTrue(piece + " took " + tookMs + " ms", tookMs < 3000);
         }
     }
 }

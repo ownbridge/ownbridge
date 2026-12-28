@@ -7,6 +7,16 @@ The layout follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
 
 ## [Unreleased]
 
+### Fixed
+
+- The Guardian's log now also leaves out the words of a message that tells you to type a number, such as "Enter 482913 to continue", or not to share it. It knows how that is said in about a dozen languages, and will still miss some. Before, it needed a word such as "code" or "password".
+
+### Changed
+
+- Comms uses the newest way to ask Anthropic, version 2026-10-21. The key you put in stays as it is.
+
+## [0.3.122] - 2026-12-27
+
 ### Added
 
 - A second small app, OwnBridge Comms, that goes online for OwnBridge. OwnBridge itself still has no internet permission. For now it is only a test: with an AI key of your own you can send one made-up message to Claude Haiku and see its answer, also while the phone sleeps. Nothing from your phone is sent and nothing is hidden. OwnBridge works without it. It is under Settings, Comms.
@@ -287,7 +297,7 @@ The first public version. It was not put on the Releases page.
 - Locked storage: two encrypted stores on the phone. One opens by itself, the other only with your fingerprint, face or screen lock. Nothing is stored in them yet.
 - No internet permission. The app asks for three permissions, listed in `permissions.txt`.
 
-[Unreleased]: https://github.com/ownbridge/ownbridge/compare/v0.3.80...HEAD
+[Unreleased]: https://github.com/ownbridge/ownbridge/compare/v0.3.122...HEAD
 [0.3.80]: https://github.com/ownbridge/ownbridge/releases/tag/v0.3.80
 [0.3.75]: https://github.com/ownbridge/ownbridge/releases/tag/v0.3.75
 [0.3.70]: https://github.com/ownbridge/ownbridge/releases/tag/v0.3.70

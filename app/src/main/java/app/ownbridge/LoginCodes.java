@@ -42,6 +42,40 @@ final class LoginCodes {
             // in the same way as the words they are looked for in.
             + plain("|код|парол|κωδικ|رمز|كلمة|קוד|סיסמ|कोड|ओटीपी|验证|驗證|密码|密碼|认证|認証|コード|인증|비밀번호"));
 
+    /**
+     * A number that can be a code when only a word such as "enter" stands with it. Not a year, a date, a time,
+     * money, points or steps, or far too much would be left out. So a code from 1900 to 2099 is missed here.
+     */
+    private static final String NUMBER = "(?<![a-z0-9]|[0-9][.,:/\\-]|[\u20AC$\u00A3]|[\u20AC$\u00A3] )(?:[a-z]{1,3}-)?"
+            + "(?!(?:19|20)[0-9]{2}(?![0-9]))"
+            + "(?:[0-9]{4,8}|[0-9]{3}[ \\-][0-9]{3,4}|[0-9]{4}[ \\-][0-9]{4}|[0-9]{2} [0-9]{2} [0-9]{2})"
+            + "(?![a-z0-9%]|[.,:/\\-][0-9]"
+            + "| ?(?:[\u20AC$\u00A3]|eur|dollar|pound|usd|gbp|point|punt|punkt|pont|step|stap|schritt|paso|pass[io]|pas |k?cal|km))";
+    private static final Pattern HAS_NUMBER = Pattern.compile(NUMBER);
+    /** "Enter 482913 to continue": told to type a number, with no word for a code. */
+    private static final Pattern TYPE_IT = Pattern.compile("(?<![a-z])(?:(?:"
+            + "enter|type|key in|"
+            // Dutch and German
+            + "voer|vul|typ|toets|gib|geben sie|tippe|tippen sie|"
+            // Spanish, Portuguese, Italian and French
+            + "ingresa|ingrese|introduce|introduzca|escribe|digite|digita|insira|introduza|inserisci|inserire|"
+            + "immetti|saisis|saisissez|entrez|tapez|composez|"
+            // Polish, Swedish, Danish, Norwegian, Finnish, Indonesian and Russian
+            + "wpisz|ange|indtast|tast inn|syota|masukkan" + plain("|введите") + ")(?![a-z])[^0-9]{0,30}"
+            // "Use" says it only right before the number.
+            + "|(?:use|usa|usar|utiliza|utilise|utilisez|gebruik|verwende|verwenden sie)[ :]{1,3})" + NUMBER
+            // Dutch and German can put the number first.
+            + "|" + NUMBER + "[ \"']{1,3}(?:in te voeren|invoeren|intypen|eingeben|einzugeben|eintippen)");
+    /** What is said about a code and hardly about another number. Only counts with such a number. */
+    private static final Pattern KEEP_IT_SECRET = Pattern.compile("(?<![a-z])(?:"
+            + "(?:do not|don.?t|never)(?: ever)? (?:share|disclose|reveal|forward|(?:give|tell) (?:it|this|[0-9]))|"
+            // Dutch and German
+            + "niet (?:delen|doorgeven)|nooit (?:delen|doorgeven)|deel [a-z0-9 ]{0,20}(?:niet|nooit|niemand)|"
+            + "(?:nicht|niemals|nie) (?:weitergeben|teilen|weiter(?![a-z]))|teilen sie [a-z0-9 ]{0,20}(?:nicht|niemand|niemals)|"
+            // Spanish, Portuguese, Italian and French
+            + "(?:no|nunca|nao|non|mai) (?:l[aeo]s? |[ao] )?(?:compart|partilh|condivid)|"
+            + "ne (?:l[ae]s? )?(?:pas |jamais )?(?:l[ae]s? )?(?:partage|communique|divulgue))");
+
     private LoginCodes() {
     }
 
@@ -58,8 +92,24 @@ final class LoginCodes {
         for (String name : names) {
             all.append(plain(name)).append('\n');
         }
-        return SIGN_IN.matcher(all).find()
-                && (HAS_CODE.matcher(all).find() || LINK.matcher(all).find());
+        return SIGN_IN.matcher(all).find() && (HAS_CODE.matcher(all).find() || LINK.matcher(all).find())
+                || TYPE_IT.matcher(plain).find()
+                || KEEP_IT_SECRET.matcher(all).find() && hasNumber(plain, names);
+    }
+
+    /** In the words, or in a name with too few figures for a phone number. */
+    private static boolean hasNumber(String plain, String... names) {
+        if (HAS_NUMBER.matcher(plain).find()) {
+            return true;
+        }
+        for (String name : names) {
+            String plainName = plain(name);
+            if (plainName.chars().filter(each -> each >= '0' && each <= '9').count() <= 8
+                    && HAS_NUMBER.matcher(plainName).find()) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** Small letters without accents, plain figures, dashes and spaces, and none of the signs that nobody can see. */
