@@ -63,7 +63,9 @@ final class TabEditor {
 
         TabBook.Own removed = book.removed();
         if (removed != null) {
-            labels.add(home.getString(room ? R.string.bring_back_tab : R.string.bring_back_full,
+            // Never the advice to remove one: that is how the waiting tab goes for good.
+            labels.add(home.getString(room ? R.string.bring_back_tab
+                    : book.own().size() < TabBook.MOST_OWN ? R.string.bring_back_full : R.string.bring_back_most,
                     tabs.nameOf(removed)));
             enabled.add(room);
             actions.add(this::bringBack);

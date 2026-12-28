@@ -20,6 +20,9 @@ import android.view.WindowInsets;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import java.util.ArrayList;
+import java.util.List;
+
 /** The home screen: the wallpaper, the bottom bar, and the panel of apps above it. */
 public class HomeActivity extends LookedActivity {
     private static final long LAYOUT_WORKS_MS = 2000;
@@ -104,11 +107,7 @@ public class HomeActivity extends LookedActivity {
             }
         });
         TabStore tabs = new TabStore(this, look);
-        for (BarTab each : tabs.settleOff()) {
-            if (store.hasBar()) { // Not on a fresh install, where the owner never saw that tab.
-                Toast.makeText(this, getString(R.string.tab_went_off, TabBook.MOST, each.name), Toast.LENGTH_LONG).show();
-            }
-        }
+        sayWhatWentOff(tabs.settleOff());
         DesktopGrid desktopGrid = findViewById(R.id.desktop_grid);
         desk = new WidgetDesk(this, desktopGrid, new WidgetStore(this), tabs, this::drawWidgets);
         desktop = new Desktop(this, desktopGrid, desk, look, key -> apps.byKey().get(key), this::open,
@@ -149,6 +148,18 @@ public class HomeActivity extends LookedActivity {
         setUpGestures();
         findViewById(R.id.make_default).setOnClickListener(view -> askToBeHome());
         keepClearOfSystemBars(findViewById(R.id.screen));
+    }
+
+    /** Not on a fresh install, where the owner never saw that tab. The bottom bar is filled later than this. */
+    private void sayWhatWentOff(List<BarTab> off) {
+        if (off.isEmpty() || !store.hasBar()) {
+            return;
+        }
+        List<String> names = new ArrayList<>();
+        for (BarTab each : off) {
+            names.add(each.name);
+        }
+        Toast.makeText(this, getString(R.string.tab_went_off, String.join(", ", names)), Toast.LENGTH_LONG).show();
     }
 
     @Override

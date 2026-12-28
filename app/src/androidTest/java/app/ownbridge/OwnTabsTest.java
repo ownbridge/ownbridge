@@ -456,13 +456,13 @@ public class OwnTabsTest {
                 .performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, words));
     }
 
-    private static boolean says(AccessibilityNodeInfo node, Predicate<String> wanted) {
+    static boolean says(AccessibilityNodeInfo node, Predicate<String> wanted) {
         return (node.getText() != null && wanted.test(node.getText().toString()))
                 || (node.getContentDescription() != null
                         && wanted.test(node.getContentDescription().toString()));
     }
 
-    private static AccessibilityNodeInfo find(Predicate<AccessibilityNodeInfo> wanted, String what) {
+    static AccessibilityNodeInfo find(Predicate<AccessibilityNodeInfo> wanted, String what) {
         UiAutomation screen = InstrumentationRegistry.getInstrumentation().getUiAutomation();
         long end = SystemClock.uptimeMillis() + Waits.LONG_MS;
         while (SystemClock.uptimeMillis() < end) {

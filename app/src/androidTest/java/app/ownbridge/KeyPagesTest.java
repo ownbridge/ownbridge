@@ -282,13 +282,13 @@ public class KeyPagesTest {
                 assertEquals(1, desk.widgetCount("desktop"));
                 assertEquals("it is in two places", 0, desk.widgetCount("MUSIC"));
                 desk.redo("desktop");
-                assertEquals("into the tab it was moved to, with a message", 1, desk.widgetCount("MUSIC"));
+                assertEquals("it is not in the tab it was moved to", 1, desk.widgetCount("MUSIC"));
                 assertEquals(0, desk.widgetCount("desktop"));
             });
         }
     }
 
-    /** By a real finger, past a tab that is off. That one keeps its place between the same two. */
+    /** By a real finger, past a tab that is off. That one stays the fourth, whatever moves round it. */
     @Test
     public void slidingATabPastOneThatIsOffLeavesThatOneWhereItWas() {
         saved.edit().putString("tabs.off", "GUARDIAN").putString("tabs.own", "MUSIC,CALENDAR").commit();
@@ -334,6 +334,18 @@ public class KeyPagesTest {
             OwnTabsTest.click("Remove");
             Waits.until(home, "the bar has only two", activity -> activity.findViewById(R.id.tab_music) == null
                     && activity.findViewById(R.id.tab_summary) != null);
+        }
+    }
+
+    /** To remove one makes the tab that waits go for good, so the menu must never advise that. */
+    @Test
+    public void onAFullBarTheMenuSaysToSwitchOneOffToBringATabBack() {
+        saved.edit().putString("tabs.own", "MUSIC,CALENDAR,BUDGET,NOTEPAD").putString("tabs.removed", "HEALTH").commit();
+        try (ActivityScenario<HomeActivity> home = ActivityScenario.launch(HomeActivity.class)) {
+            ready(home);
+            home.onActivity(activity -> activity.findViewById(R.id.bar_grip).performClick());
+            OwnTabsTest.find(each -> OwnTabsTest.says(each, "Bring back Health (full: switch one off first)"::equals),
+                    "the line to bring it back");
         }
     }
 
