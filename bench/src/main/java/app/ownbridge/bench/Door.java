@@ -17,7 +17,6 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.URL;
-import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.util.function.LongConsumer;
 import java.util.function.Supplier;
@@ -72,31 +71,8 @@ final class Door {
         }
     }
 
-    /** Gmail, for the trial. It can look for one subject, read the head and first words of a mail, and archive it. */
-    static final TestMail.Gmail GMAIL = new TestMail.Gmail() {
-        @Override
-        public Reply find(String token) throws IOException {
-            return gmail(token, "messages?maxResults=20&q=" + URLEncoder.encode(
-                    "subject:\"" + TestMail.SUBJECT + "\" in:inbox", "UTF-8"), null);
-        }
-
-        @Override
-        public Reply read(String token, String id) throws IOException {
-            return gmail(token, "messages/" + checked(id) + "?format=metadata&metadataHeaders=Subject", null);
-        }
-
-        @Override
-        public Reply archive(String token, String id) throws IOException {
-            return gmail(token, "messages/" + checked(id) + "/modify", "{\"removeLabelIds\":[\"INBOX\"]}");
-        }
-
-        private String checked(String id) throws IOException {
-            if (!TestMail.isId(id)) {
-                throw new IOException("Not the number of a mail.");
-            }
-            return id;
-        }
-    };
+    /** Gmail, for the trial. What is asked and changed is all in {@link TestMail}. */
+    static final TestMail.Gmail GMAIL = Door::gmail;
 
     /** The address of the mailbox, which Google asks for when the owner signs out. Null if Gmail does not say. */
     static String gmailAddress(String token) {

@@ -7,6 +7,8 @@ import org.json.JSONException;
 import org.json.JSONObject;
 
 import java.io.IOException;
+import java.io.UnsupportedEncodingException;
+import java.net.URLEncoder;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -20,17 +22,21 @@ final class TestMail {
 
     /** The way to Gmail. The real one is {@link Door}, and the tests have a pretend one. */
     interface Gmail {
-        Door.Reply find(String token) throws IOException;
-
-        Door.Reply read(String token, String id) throws IOException;
-
-        Door.Reply archive(String token, String id) throws IOException;
+        /** @param change what to change, or null to only read */
+        Door.Reply ask(String token, String what, String change) throws IOException;
     }
 
     /** What went wrong, in words for the page. */
-    static final class Trouble extends Exception {
+    static class Trouble extends Exception {
         Trouble(String words) {
             super(words);
+        }
+    }
+
+    /** Gmail does not take this pass. It can be an old one that the phone still had. */
+    static final class OldPass extends Trouble {
+        OldPass() {
+            super("Gmail does not accept the sign-in any more. Tap \"Sign in with Google\" again.");
         }
     }
 
@@ -43,17 +49,21 @@ final class TestMail {
     /** Finds the mail. Fails, and changes nothing, if there is none or more than one. */
     static Mail find(Gmail gmail, String token) throws IOException, Trouble {
         try {
-            JSONArray hits = fine(gmail.find(token)).optJSONArray("messages");
-            List<Mail> same = new ArrayList<>();
+            JSONObject found = fine(gmail.ask(token, search(), null));
+            if (found.has("nextPageToken")) {
+                throw new Trouble("Too many mails look like it. Nothing was changed.");
+            }
+            JSONArray hits = found.optJSONArray("messages");
+            List<String> same = new ArrayList<>();
             for (int i = 0; hits != null && i < hits.length(); i++) {
                 String id = hits.getJSONObject(i).getString("id");
                 if (!isId(id)) {
                     throw new Trouble("Gmail gave something that is not the number of a mail.");
                 }
-                JSONObject mail = fine(gmail.read(token, id));
-                // Gmail searches loosely, so "Re: OwnBridge trial" is found too.
-                if (subjectOf(mail).equals(SUBJECT) && isInInbox(mail)) {
-                    same.add(new Mail(id, mail.optString("snippet")));
+                JSONObject head = head(gmail, token, id);
+                // Gmail searches loosely, so "Re: OwnBridge trial" is found too. Of those only the subject is read.
+                if (subjectOf(head).equals(SUBJECT) && isInInbox(head)) {
+                    same.add(id);
                 }
             }
             if (same.isEmpty()) {
@@ -64,7 +74,8 @@ final class TestMail {
                 throw new Trouble(same.size() + " mails in your inbox have that subject. Keep one there and try again. "
                         + "Nothing was changed.");
             }
-            return same.get(0);
+            return new Mail(same.get(0), fine(gmail.ask(token, "messages/" + same.get(0)
+                    + "?format=minimal&fields=snippet", null)).optString("snippet"));
         } catch (JSONException strange) {
             throw new Trouble("Gmail's answer could not be read.");
         }
@@ -73,8 +84,14 @@ final class TestMail {
     /** Takes the mail out of the inbox, and looks if that is what happened. */
     static void archive(Gmail gmail, String token) throws IOException, Trouble {
         Mail mail = find(gmail, token);
-        fine(gmail.archive(token, mail.id()));
-        JSONObject after = fine(gmail.read(token, mail.id()));
+        JSONObject after;
+        try {
+            fine(gmail.ask(token, "messages/" + mail.id() + "/modify", "{\"removeLabelIds\":[\"INBOX\"]}"));
+            after = head(gmail, token, mail.id());
+        } catch (IOException | Trouble unsure) {
+            throw new Trouble("It went wrong halfway, so the mail may be archived or not. Look in Gmail. "
+                    + unsure.getMessage());
+        }
         if (isInInbox(after)) {
             throw new Trouble("Gmail said yes, but the mail is still in the inbox.");
         }
@@ -83,11 +100,28 @@ final class TestMail {
         }
     }
 
+    private static String search() {
+        try {
+            return "messages?maxResults=20&fields=messages/id,nextPageToken&q="
+                    + URLEncoder.encode("subject:\"" + SUBJECT + "\" in:inbox", "UTF-8");
+        } catch (UnsupportedEncodingException impossible) {
+            throw new IllegalStateException(impossible); // Every Android has it.
+        }
+    }
+
+    private static JSONObject head(Gmail gmail, String token, String id) throws IOException, Trouble {
+        return fine(gmail.ask(token, "messages/" + id
+                + "?format=metadata&metadataHeaders=Subject&fields=id,labelIds,payload/headers", null));
+    }
+
     static boolean isId(String id) {
         return id.matches("[A-Za-z0-9_-]{1,64}");
     }
 
     private static JSONObject fine(Door.Reply reply) throws Trouble {
+        if (reply.status() == 401) {
+            throw new OldPass();
+        }
         if (reply.status() != 200) {
             throw new Trouble("Gmail said no (" + reply.status() + "). " + why(reply.body()));
         }

@@ -11,6 +11,7 @@ import android.widget.TextView;
 import com.google.android.gms.auth.api.identity.AuthorizationClient;
 import com.google.android.gms.auth.api.identity.AuthorizationRequest;
 import com.google.android.gms.auth.api.identity.AuthorizationResult;
+import com.google.android.gms.auth.api.identity.ClearTokenRequest;
 import com.google.android.gms.auth.api.identity.Identity;
 import com.google.android.gms.auth.api.identity.RevokeAccessRequest;
 import com.google.android.gms.common.api.ApiException;
@@ -29,6 +30,8 @@ import java.util.List;
 public final class GmailActivity extends Page {
     private static final Scope READ_AND_ARCHIVE = new Scope("https://www.googleapis.com/auth/gmail.modify");
     private static final int GOOGLES_PAGE = 1;
+    private static final String STILL_IN = "NOT signed out. Take the access away yourself, at "
+            + "myaccount.google.com/connections.";
 
     /** What to do with a pass once there is one. */
     private interface Work {
@@ -41,7 +44,7 @@ public final class GmailActivity extends Page {
     @Override
     protected void onCreate(Bundle saved) {
         super.onCreate(saved);
-        google = Identity.getAuthorizationClient(this);
+        google = Identity.getAuthorizationClient(getApplicationContext()); // It can outlive this page.
         words("Gmail sign-in, a trial", 20);
         words("This signs in to your real mailbox. The bench looks only for a mail in your inbox with exactly the subject \""
                 + TestMail.SUBJECT + "\", and can archive that one. It keeps nothing. Sign out when the trial is done.", 14);
@@ -100,6 +103,10 @@ public final class GmailActivity extends Page {
     /** Gets a pass without asking the owner anything, which is what the trial is about, and does this with it. */
     private void withPass(String meanwhile, Work work) {
         say(meanwhile);
+        withPass(work, true);
+    }
+
+    private void withPass(Work work, boolean mayTryAgain) {
         google.authorize(request()).addOnSuccessListener(answer -> {
             if (answer.hasResolution() || !isEnough(answer)) {
                 say("You are not signed in. Tap \"Sign in with Google\" first.");
@@ -110,12 +117,19 @@ public final class GmailActivity extends Page {
                 String words;
                 try {
                     words = work.run(token);
+                } catch (TestMail.OldPass old) {
+                    if (mayTryAgain) { // The phone may still have had a pass that Google took back. Then get a new one.
+                        google.clearToken(ClearTokenRequest.builder().setToken(token).build())
+                                .addOnSuccessListener(done -> withPass(work, false)).addOnFailureListener(this::tellWhy);
+                        return;
+                    }
+                    words = old.getMessage();
                 } catch (TestMail.Trouble trouble) {
                     words = trouble.getMessage();
-                } catch (IOException noNetwork) {
-                    words = "Could not reach Gmail. Nothing was changed that we know of.";
+                } catch (IOException noNetwork) { // While looking. Once it is changing something it is a Trouble.
+                    words = "Could not reach Gmail. Nothing was changed.";
                 } catch (RuntimeException fault) {
-                    words = "A fault in the bench: " + fault.getClass().getSimpleName();
+                    words = "A fault in the bench: " + fault.getClass().getSimpleName() + ". Look in Gmail.";
                 }
                 String all = words;
                 onScreen(() -> say(all));
@@ -123,7 +137,10 @@ public final class GmailActivity extends Page {
         }).addOnFailureListener(this::tellWhy);
     }
 
-    /** Google wants to know for which account, and only Gmail can tell us. The address is not kept. */
+    /**
+     * Google wants to know for which account, and only Gmail can tell us. The address is not kept. It goes on when the
+     * owner leaves the page, because a sign-out must not be lost.
+     */
     private void signOut() {
         say("Signing out…");
         google.authorize(request()).addOnSuccessListener(answer -> {
@@ -134,23 +151,22 @@ public final class GmailActivity extends Page {
             String token = answer.getAccessToken();
             WORK.execute(() -> {
                 String address = Door.gmailAddress(token);
-                onScreen(() -> takeBack(address));
+                if (address == null) {
+                    onScreen(() -> say(STILL_IN));
+                    return;
+                }
+                google.revokeAccess(RevokeAccessRequest.builder().setAccount(new Account(address, "com.google"))
+                        .setScopes(List.of(READ_AND_ARCHIVE)).build())
+                        .addOnSuccessListener(done -> lookIfOut()).addOnFailureListener(no -> say(STILL_IN));
             });
-        }).addOnFailureListener(this::tellWhy);
+        }).addOnFailureListener(no -> say(STILL_IN));
     }
 
-    private void takeBack(String address) {
-        if (address == null) {
-            say("That did not work. Take the access away yourself, at myaccount.google.com/connections.");
-            return;
-        }
-        google.revokeAccess(RevokeAccessRequest.builder().setAccount(new Account(address, "com.google"))
-                .setScopes(List.of(READ_AND_ARCHIVE)).build())
-                .addOnSuccessListener(done -> google.authorize(request()) // Look if it is really gone.
-                        .addOnSuccessListener(answer -> say(answer.hasResolution() ? "Signed out. The access is gone."
-                                : "Google still gives access. Take it away at myaccount.google.com/connections."))
-                        .addOnFailureListener(this::tellWhy))
-                .addOnFailureListener(this::tellWhy);
+    private void lookIfOut() {
+        google.authorize(request())
+                .addOnSuccessListener(answer -> say(answer.hasResolution() ? "Signed out. The access is gone." : STILL_IN))
+                .addOnFailureListener(no -> say("Google took the sign-out, but it could not be checked. Look at "
+                        + "myaccount.google.com/connections."));
     }
 
     private void tellWhy(Exception fault) {
