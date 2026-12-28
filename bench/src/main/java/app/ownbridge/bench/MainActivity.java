@@ -27,12 +27,12 @@ public final class MainActivity extends Page {
         words("2. Prompts", 18);
         prompts = words("Version " + material.prompts().version, 16);
         button("Get new prompts", this::fetchPrompts);
-        words("3. Try", 18);
+        words("3. Open models", 18);
+        button("Downloads", () -> open(DownloadsActivity.class));
+        words("4. Try", 18);
         button("The filter, without AI", () -> open(FilterActivity.class));
         button("Run", () -> open(RunActivity.class));
         button("Results", () -> open(ResultsActivity.class));
-        words("4. Tidy up", 18);
-        button("Delete the open models", this::deleteModels);
     }
 
     private void open(Class<?> next) {
@@ -56,13 +56,5 @@ public final class MainActivity extends Page {
             String words = said;
             onScreen(() -> prompts.setText(words));
         });
-    }
-
-    private void deleteModels() {
-        ask("Delete the open models?", "They are fetched again when they are needed, over wifi.", "Delete", () ->
-                WORK.execute(() -> {
-                    long freed = Gemma.deleteAll(this);
-                    onScreen(() -> prompts.setText("Freed " + Math.round(freed / 1e8) / 10.0 + " GB."));
-                }));
     }
 }

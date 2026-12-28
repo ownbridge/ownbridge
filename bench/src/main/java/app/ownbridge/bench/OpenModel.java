@@ -13,59 +13,36 @@ import com.google.ai.edge.litertlm.EngineConfig;
 import com.google.ai.edge.litertlm.SamplerConfig;
 
 import java.io.File;
-import java.io.FileInputStream;
-import java.io.IOException;
-import java.io.InputStream;
-import java.security.DigestInputStream;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
 
 /**
- * An open model that the bench keeps and runs itself, on the phone's graphics chip. Android's rule that its own AI
+ * An open model, such as Gemma or Qwen, that the bench keeps and runs itself, on the phone's graphics chip. Android's rule that its own AI
  * only works on screen does not hold for it.
  */
-final class Gemma implements Ai {
+final class OpenModel implements Ai {
     /** For the report. It must be the version in build.gradle. */
     static final String ENGINE = "LiteRT-LM 0.19.0";
     private static final int CONTEXT_TOKENS = 4000;
     /** Thinking counts as output. This also stops a model that thinks in circles. */
     private static final int THINKING_TOKENS = 2000;
-    private static final long SPARE_BYTES = 1_000_000_000L;
 
     private final Context context;
     private final Models.Model model;
     private final File file;
     private Engine engine;
 
-    Gemma(Context context, Models.Model model) {
+    OpenModel(Context context, Models.Model model) {
         this.context = context;
         this.model = model;
-        // Named after its hash, so a new version of a model never meets the file of the old one.
-        this.file = new File(folder(context), model.sha256() + ".litertlm");
-    }
-
-    static File folder(Context context) {
-        return new File(context.getNoBackupFilesDir(), "models");
-    }
-
-    /** Returns how many bytes that freed. */
-    static long deleteAll(Context context) {
-        long freed = 0;
-        File[] files = folder(context).listFiles();
-        for (File each : files == null ? new File[0] : files) {
-            long size = each.length();
-            freed += each.delete() ? size : 0;
-        }
-        return freed;
+        this.file = new ModelFiles(context).file(model);
     }
 
     @Override
     public synchronized String prepare(Consumer<String> progress) throws AiException {
         if (file.length() != model.bytes()) {
-            fetch(progress);
+            throw new AiException(model.title() + " is not on the phone yet. Start it on the page Downloads.", false);
         }
         close();
         progress.accept("Loading " + model.title());
@@ -119,61 +96,5 @@ final class Gemma implements Ai {
             engine.close();
         }
         engine = null;
-    }
-
-    // ---- Fetching the model ----------------------------------------------------------------
-
-    private void fetch(Consumer<String> progress) throws AiException {
-        File part = new File(folder(context), model.sha256() + ".part");
-        folder(context).mkdirs();
-        if (part.length() > model.bytes()) {
-            part.delete();
-        }
-        if (Door.isMetered(context)) {
-            throw new AiException(model.title() + " must be fetched first. Connect to wifi and run again.", false);
-        }
-        if (folder(context).getUsableSpace() < model.bytes() - part.length() + SPARE_BYTES) {
-            throw new AiException("There is not enough free storage for " + model.title() + ".", false);
-        }
-        try {
-            if (part.length() < model.bytes()) {
-                Door.model(model.name(), model.bytes(), part, have -> progress.accept(
-                        "Fetching " + model.title() + ": " + have * 100 / model.bytes() + "%"));
-            }
-            progress.accept("Checking " + model.title());
-            if (!hash(part).equals(model.sha256())) {
-                part.delete();
-                throw new AiException(model.title() + " is not the file that was expected, so it was thrown away. "
-                        + "Run again.", false);
-            }
-        } catch (IOException stopped) {
-            throw new AiException("Fetching " + model.title() + " stopped. Run again to carry on. "
-                    + stopped.getMessage(), false);
-        }
-        if (!part.renameTo(file)) {
-            throw new AiException("The file could not be put in its place.", false);
-        }
-    }
-
-    static String hash(File file) throws IOException {
-        MessageDigest digest;
-        try {
-            digest = MessageDigest.getInstance("SHA-256");
-        } catch (NoSuchAlgorithmException impossible) {
-            throw new IllegalStateException(impossible);
-        }
-        byte[] piece = new byte[1 << 20];
-        try (InputStream in = new DigestInputStream(new FileInputStream(file), digest)) {
-            while (in.read(piece) >= 0) {
-                if (Thread.interrupted()) {
-                    throw new IOException("Stopped.");
-                }
-            }
-        }
-        StringBuilder hex = new StringBuilder();
-        for (byte each : digest.digest()) {
-            hex.append(String.format(java.util.Locale.ROOT, "%02x", each));
-        }
-        return hex.toString();
     }
 }

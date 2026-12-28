@@ -109,6 +109,7 @@ Both apps come from this repository and have the same signing key. So this does 
 
 - **It sees nothing of yours.** It has no access to notifications, and all its lists are made up (`bench/src/main/assets/lists`). The secrets in them are fake.
 - **It has internet and outside libraries:** Google's library for the phone's own AI, which is not open source and sends usage figures to Google, and LiteRT-LM for open models. That is why it stays apart.
+- **Open models** come from huggingface.co, in the background, and are checked by their SHA-256. You can add one by its link. The hash then shows that the file came in whole, not that its maker can be trusted.
 - **Two fences, checked on every build** (`check_rules.py fence`): it has no release build, so it is never signed with the permanent key and never on the release page. And nothing in the core, in Comms or in the link between them may use it.
 - **Where to get it:** as `bench-throwaway-key` under a run of "Build OwnBridge" in GitHub's Actions. The throwaway key can change. Then Android refuses the update: copy your marks out first, remove the old one and put the marks back.
 - **What a cloud AI gets:** the made-up text, with a key of your own. No made-up secret in it is real.

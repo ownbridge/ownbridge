@@ -40,6 +40,10 @@ final class Score {
     private final List<String> missedMustSee = new ArrayList<>();
     /** How often each step was given, for each mark. Place 0 is for no usable answer. */
     private final Map<Mark, int[]> steps = new EnumMap<>(Mark.class);
+    /** The end of an answer is shown: thoughts come first. */
+    private static final int MOST_SHOWN_CHARS = 200;
+    /** The answers that could not be read, as they came. */
+    private final List<String> unreadableWords = new ArrayList<>();
     private int unreadable;
     private int held;
 
@@ -69,6 +73,9 @@ final class Score {
                 .append(given[0] == 0 ? "" : ", no answer: " + given[0]));
         if (withNumbers) {
             out.append("\nMistakes: ").append(String.join("; ", score.mistakes));
+            if (!score.unreadableWords.isEmpty()) {
+                out.append("\nAnswers that could not be read:\n").append(String.join("\n", score.unreadableWords));
+            }
         }
         return new Report(out.toString(), String.join("\n\n", score.missedMustSee));
     }
@@ -93,6 +100,20 @@ final class Score {
         mistakes.add(said.item().id() + " " + field + " " + truth + ">" + answer);
     }
 
+    /** An item without any answer is counted too, but there is nothing to show of it. */
+    private void countUnreadable(Said said, boolean isUnreadable) {
+        if (!isUnreadable) {
+            return;
+        }
+        unreadable++;
+        if (said.answer() != null) {
+            String words = Arrays.stream(said.answer().split("\n")).map(String::trim).filter(line -> !line.isEmpty())
+                    .collect(Collectors.joining(" / "));
+            unreadableWords.add(said.item().id() + ": " + (words.isEmpty() ? "(empty)"
+                    : words.substring(Math.max(0, words.length() - MOST_SHOWN_CHARS))));
+        }
+    }
+
     private static String name(Mark mark) {
         return mark.name().toLowerCase(Locale.ROOT);
     }
@@ -103,7 +124,7 @@ final class Score {
             return;
         }
         int given = Reading.step(said.answer() == null ? "" : said.answer());
-        unreadable += given == 0 ? 1 : 0;
+        countUnreadable(said, given == 0);
         steps.computeIfAbsent(mark, each -> new int[MOST_STEPS + 1])[given]++;
         int step = given == 0 ? MIDDLE : given; // As in the real app: not sorted yet.
         boolean good = switch (mark) {
@@ -140,7 +161,7 @@ final class Score {
         } else {
             count("3 Other mail, left in peace", !type.equals("needs_you"));
         }
-        unreadable += type.equals(Reading.NONE) ? 1 : 0;
+        countUnreadable(said, type.equals(Reading.NONE));
         plain(said, "4 Action right", "action", "DO", ACTIONS_EMAIL);
         Set<String> truth = said.item().labels();
         Set<String> labels = Reading.labels(said.answer() == null ? "" : said.answer());
@@ -157,7 +178,7 @@ final class Score {
             return;
         }
         String size = plain(said, "1 Size right", "size", "SIZE", SIZES);
-        unreadable += size.equals(Reading.NONE) ? 1 : 0;
+        countUnreadable(said, size.equals(Reading.NONE));
         if (said.item().isRight("size", "big")) {
             count("2 Big, not called small", !size.equals("small"));
         }

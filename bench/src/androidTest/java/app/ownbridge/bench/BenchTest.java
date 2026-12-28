@@ -40,12 +40,19 @@ public class BenchTest {
         app.getSharedPreferences("finals", Context.MODE_PRIVATE).edit().clear().commit();
         material.eraseResults();
         new File(app.getFilesDir(), "prompts.txt").delete();
+        new File(app.getFilesDir(), "own-models.txt").delete();
+        openModels().forEach(new Downloads(app)::delete);
+        app.getSharedPreferences("downloads", Context.MODE_PRIVATE).edit().clear().commit();
+    }
+
+    private List<Models.Model> openModels() {
+        return material.models().stream().filter(each -> each.kind() == Models.Kind.OPEN).toList();
     }
 
     @Test
     public void everyPageOpens() {
         for (Class<?> page : List.of(MainActivity.class, MarkActivity.class, KeyActivity.class, FilterActivity.class,
-                RunActivity.class, ResultsActivity.class)) {
+                RunActivity.class, ResultsActivity.class, DownloadsActivity.class)) {
             try (ActivityScenario<Page> scenario = ActivityScenario.launch(new Intent(app, page))) {
                 scenario.onActivity(open -> assertTrue(page.getName(), open.page.getChildCount() > 3));
             }
@@ -154,12 +161,12 @@ public class BenchTest {
     /** A file of a few gigabytes can get damaged. That must not take the bench down. */
     @Test
     public void aDamagedModelGivesAMessage() throws Exception {
-        Models.Model model = material.models().stream().filter(each -> each.kind() == Models.Kind.GEMMA).findFirst().orElseThrow();
+        Models.Model model = material.models().stream().filter(each -> each.kind() == Models.Kind.OPEN).findFirst().orElseThrow();
         File broken = new File(app.getCacheDir(), "broken.litertlm");
         Files.write(broken.toPath(), new byte[100_000]);
-        Gemma gemma = new Gemma(app, model);
-        assertThrows(Ai.AiException.class, () -> gemma.load(broken));
-        gemma.close();
+        OpenModel open = new OpenModel(app, model);
+        assertThrows(Ai.AiException.class, () -> open.load(broken));
+        open.close();
         assertTrue(broken.delete());
     }
 
@@ -167,7 +174,102 @@ public class BenchTest {
     public void theHashOfAFileIsRight() throws Exception {
         File file = new File(app.getCacheDir(), "abc");
         Files.write(file.toPath(), "abc".getBytes(StandardCharsets.UTF_8));
-        assertEquals("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad", Gemma.hash(file));
+        assertEquals("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad", ModelFiles.hash(file));
         assertTrue(file.delete());
+    }
+
+    // ---- Downloads and models that the owner adds ---------------------------------------------
+
+    private static final String ANSWER = "{'sha':'b706afd6d1b710ce4f40a76a2d3d1641612ed5d7','siblings':["
+            + "{'rfilename':'README.md','size':5},"
+            + "{'rfilename':'a_int4.litertlm','size':2700000000,'lfs':{'sha256':'" + "ab".repeat(32) + "','size':2700000000}},"
+            + "{'rfilename':'b.litertlm','size':9,'lfs':{'sha256':'" + "cd".repeat(32) + "','size':900000000}}]}";
+
+    @Test
+    public void aModelThatWasLookedUpIsKeptAndCanGo() throws Exception {
+        Finder.Link all = Finder.read("https://huggingface.co/maker/model");
+        assertEquals(2, Finder.models(all, ANSWER).size());
+        List<Models.Model> one = Finder.models(Finder.read("https://huggingface.co/maker/model/blob/main/a_int4.litertlm"), ANSWER);
+        Models.Model model = one.get(0);
+        assertEquals("maker/model/resolve/b706afd6d1b710ce4f40a76a2d3d1641612ed5d7/a_int4.litertlm", model.name());
+        assertEquals("a_int4 (2.7 GB)", model.title());
+        int before = material.models().size();
+        assertTrue(material.addOwnModel(model));
+        assertFalse("twice", material.addOwnModel(model));
+        assertEquals(before + 1, material.models().size());
+        assertTrue(new Material(app).models().contains(model));
+        material.removeOwnModel(model);
+        assertEquals(before, material.models().size());
+    }
+
+    @Test
+    public void anOddAnswerIsRefused() {
+        Finder.Link link = Finder.read("https://huggingface.co/maker/model");
+        for (String odd : new String[] {"", "<html>", "{}", ANSWER.replace("b706", "zzzz"), ANSWER.replace(".litertlm", ".bin")}) {
+            Exception why = assertThrows(odd, Exception.class, () -> Finder.models(link, odd));
+            assertFalse("would crash: " + why, why instanceof RuntimeException);
+        }
+    }
+
+    /** A file name is a stranger's text too. It must not be able to write lines of its own in the list. */
+    @Test
+    public void oneOddFileIsLeftOutAndTheOtherStays() throws Exception {
+        Finder.Link link = Finder.read("https://huggingface.co/maker/model");
+        for (String odd : new String[] {ANSWER.replace("ab".repeat(32), "x"), ANSWER.replace("a_int4", "a|b"),
+                ANSWER.replace("a_int4", "../a"), ANSWER.replace("a_int4", "a | claude | m\\nz"),
+                ANSWER.replace("a_int4", "a | nano | fast\\nb | c | nano | d"), ANSWER.replace("'size':2700000000}", "'size':-1}")}) {
+            List<Models.Model> found = Finder.models(link, odd);
+            assertEquals(odd, 1, found.size());
+            assertEquals("b (0.9 GB)", found.get(0).title());
+        }
+    }
+
+    @Test
+    public void aModelThatIsReadyIsNotFetchedAgain() throws Exception {
+        Models.Model tiny = Models.read("own-x | Tiny | open | maker/m/resolve/x/a.litertlm | 3 | " + "ef".repeat(32)).get(0);
+        Files.write(new ModelFiles(app).file(tiny).toPath(), new byte[3]);
+        Downloads downloads = new Downloads(app);
+        downloads.start(tiny, true);
+        assertFalse(downloads.isWanted(tiny));
+        assertEquals(Downloads.State.READY, downloads.state(tiny));
+        downloads.delete(tiny);
+        assertEquals(Downloads.State.NONE, downloads.state(tiny));
+    }
+
+    /** Whether the virtual phone has internet does not matter: Android must take the job, and Pause must end it. */
+    @Test
+    public void aDownloadCanBeStartedAndPaused() {
+        Models.Model model = openModels().get(0);
+        Downloads downloads = new Downloads(app);
+        android.app.job.JobScheduler jobs = app.getSystemService(android.app.job.JobScheduler.class);
+        assertEquals(Downloads.State.NONE, downloads.state(model));
+        try (ActivityScenario<DownloadsActivity> scenario = ActivityScenario.launch(new Intent(app, DownloadsActivity.class))) {
+            scenario.onActivity(open -> downloads.start(model, false));
+            assertTrue(downloads.log(model), downloads.isWanted(model));
+            assertTrue("Android has no such job", jobs.getPendingJob(Downloads.jobId(model)) != null);
+            assertTrue(List.of(Downloads.State.WAITING, Downloads.State.RUNNING).contains(downloads.state(model)));
+            scenario.onActivity(open -> downloads.pause(model));
+            assertFalse(downloads.isWanted(model));
+            assertNull(jobs.getPendingJob(Downloads.jobId(model)));
+        }
+        assertTrue(downloads.log(model), downloads.log(model).contains("Paused by you."));
+    }
+
+    @Test
+    public void aLostDownloadSaysSo() {
+        Models.Model model = openModels().get(0);
+        Downloads downloads = new Downloads(app);
+        app.getSharedPreferences("downloads", Context.MODE_PRIVATE).edit().putBoolean(model.sha256() + ".wanted", true).commit();
+        downloads.noticeLost(model);
+        assertEquals(Downloads.State.FAILED, downloads.state(model));
+        assertTrue(downloads.why(model).contains("Start carries on"));
+    }
+
+    @Test
+    public void anOpenModelThatIsNotThereGivesAResultThatSaysWhereToGo() throws Exception {
+        Prompts prompts = material.prompts();
+        new Runner(app, words -> { }).run(List.of(new Runner.Round(Job.EMAILS, openModels().get(0),
+                prompts.of(Job.EMAILS).get(0), false, false, 5)), prompts);
+        assertTrue(material.results(true), material.results(true).contains("Start it on the page Downloads."));
     }
 }

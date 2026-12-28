@@ -4,6 +4,8 @@ package app.ownbridge.bench;
 
 import android.content.Context;
 import android.net.ConnectivityManager;
+import android.net.Network;
+import android.net.NetworkCapabilities;
 
 import java.io.ByteArrayOutputStream;
 import java.io.File;
@@ -14,6 +16,7 @@ import java.io.OutputStream;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.util.function.LongConsumer;
+import java.util.function.Supplier;
 
 import javax.net.ssl.HttpsURLConnection;
 
@@ -31,6 +34,7 @@ final class Door {
     /** Opus can think for a while before the first word. */
     private static final int THINK_MS = 180_000;
     private static final int MOST_ANSWER_BYTES = 512 * 1024;
+    private static final int MOST_ABOUT_BYTES = 4 * 1024 * 1024;
     private static final long TELL_EVERY = 20_000_000;
 
     private Door() {
@@ -80,10 +84,22 @@ final class Door {
     /**
      * Fetches a model into this file, and carries on where an earlier try stopped. Hugging Face sends us on to
      * another server for big files, so here a redirect is followed. What comes in is checked by its hash, not here.
+     *
+     * @param given     the connection that Android gives for this. It is asked again and again, because it can change
+     * @param mobileToo false if it may only come in over a connection that Android counts as free, such as most wifi
      */
-    static void model(String place, long bytes, File part, LongConsumer progress) throws IOException {
+    static void model(Context context, Supplier<Network> given, boolean mobileToo, String place, long bytes, File part,
+                      LongConsumer progress) throws IOException {
+        Network network = given.get();
+        if (network == null) {
+            throw new IOException("Android gave no connection.");
+        }
+        NetworkCapabilities can = context.getSystemService(ConnectivityManager.class).getNetworkCapabilities(network);
+        if (!mobileToo && (can == null || !can.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED))) {
+            throw new IOException("The connection is gone or counts as paid.");
+        }
         long have = part.length();
-        HttpsURLConnection line = open(MODELS + place, READ_MS);
+        HttpsURLConnection line = ready((HttpsURLConnection) network.openConnection(new URL(MODELS + place)), READ_MS);
         try {
             if (have > 0) {
                 line.setRequestProperty("Range", "bytes=" + have + "-");
@@ -91,7 +107,7 @@ final class Door {
             int status = line.getResponseCode();
             boolean carriesOn = status == HttpsURLConnection.HTTP_PARTIAL;
             if (!carriesOn && status != HttpsURLConnection.HTTP_OK) {
-                throw new IOException("The server answered " + status + ".");
+                throw Fetch.Refused.by(status);
             }
             if (!carriesOn) {
                 have = 0;
@@ -102,6 +118,9 @@ final class Door {
                 for (int read = in.read(piece); read >= 0; read = in.read(piece)) {
                     if (Thread.interrupted()) {
                         throw new IOException("Stopped.");
+                    }
+                    if (!network.equals(given.get())) {
+                        throw new IOException("The phone moved to another connection.");
                     }
                     out.write(piece, 0, read);
                     have += read;
@@ -119,16 +138,40 @@ final class Door {
         }
     }
 
+    /** What Hugging Face says of a model: its exact version, and the size and hash of each file. */
+    static String aboutModel(String repo, String version) throws IOException {
+        HttpsURLConnection line = open(MODELS + "api/models/" + repo + "/revision/" + version + "?blobs=true", READ_MS);
+        try {
+            int status = line.getResponseCode();
+            if (status != HttpsURLConnection.HTTP_OK) {
+                throw Fetch.Refused.by(status);
+            }
+            try (InputStream in = line.getInputStream()) {
+                return readAll(in, MOST_ABOUT_BYTES);
+            }
+        } finally {
+            line.disconnect();
+        }
+    }
+
+    static boolean isOnline(Context context) {
+        return context.getSystemService(ConnectivityManager.class).getActiveNetwork() != null;
+    }
+
     /** True on mobile data, where a model of a few gigabytes is not welcome. */
     static boolean isMetered(Context context) {
         return context.getSystemService(ConnectivityManager.class).isActiveNetworkMetered();
     }
 
     private static HttpsURLConnection open(String address, int readMs) throws IOException {
-        HttpsURLConnection line = (HttpsURLConnection) new URL(address).openConnection();
+        return ready((HttpsURLConnection) new URL(address).openConnection(), readMs);
+    }
+
+    private static HttpsURLConnection ready(HttpsURLConnection line, int readMs) {
         line.setConnectTimeout(CONNECT_MS);
         line.setReadTimeout(readMs);
         line.setUseCaches(false);
+        line.setRequestProperty("User-Agent", "OwnBridge-Bench"); // Android's own one tells which phone this is.
         return line;
     }
 

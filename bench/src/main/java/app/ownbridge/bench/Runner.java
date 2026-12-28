@@ -48,7 +48,7 @@ final class Runner {
     synchronized void stop() {
         stopped = true;
         if (working != null) {
-            working.interrupt(); // Or it would first finish fetching a few gigabytes.
+            working.interrupt(); // Or it would first wait for the answer.
         }
     }
 
@@ -97,7 +97,7 @@ final class Runner {
     private Ai open(Models.Model model) throws Ai.AiException {
         return switch (model.kind()) {
             case NANO -> new Nano(model);
-            case GEMMA -> new Gemma(context, model);
+            case OPEN -> new OpenModel(context, model);
             case CLAUDE -> {
                 try {
                     yield new Claude(model, KeyBox.read(context));

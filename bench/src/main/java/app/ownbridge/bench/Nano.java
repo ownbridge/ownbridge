@@ -41,12 +41,14 @@ final class Nano implements Ai {
         this.model = model;
     }
 
-    /** A finished model goes before a preview, which Google may change. */
+    /** A finished model goes before a preview, which Google may change, unless the preview is asked for by name. */
     @Override
     public synchronized String prepare(Consumer<String> progress) throws AiException {
         close();
         AiException problem = null;
-        for (int stage : new int[] {ModelReleaseStage.STABLE, ModelReleaseStage.PREVIEW}) {
+        int[] stages = model.name().endsWith("-preview") ? new int[] {ModelReleaseStage.PREVIEW}
+                : new int[] {ModelReleaseStage.STABLE, ModelReleaseStage.PREVIEW};
+        for (int stage : stages) {
             GenerativeModelFutures link = open(stage);
             boolean keep = false;
             try {
@@ -79,7 +81,7 @@ final class Nano implements Ai {
     private GenerativeModelFutures open(int stage) {
         ModelConfig.Builder which = new ModelConfig.Builder();
         which.setReleaseStage(stage);
-        which.setPreference(model.name().equals("full") ? ModelPreference.FULL : ModelPreference.FAST);
+        which.setPreference(model.name().startsWith("full") ? ModelPreference.FULL : ModelPreference.FAST);
         GenerationConfig.Builder config = new GenerationConfig.Builder();
         config.setModelConfig(which.build());
         return GenerativeModelFutures.from(Generation.INSTANCE.getClient(config.build()));
