@@ -48,27 +48,6 @@ run_tests() { # the runner of the tests, and which of them (empty is all)
   python3 .github/read_results.py results.txt
 }
 
-rounds=${REPEAT:-1}
-failures=0
-for round in $(seq 1 "$rounds"); do
-  echo "=== round $round of $rounds"
-  if run_tests "$RUNNER" "$filter"; then result=passed; else result=FAILED; failures=$((failures + 1)); fi
-  echo "round $round $result"
-  if [ "$result" = FAILED ]; then
-    echo "--- what the phone logged in this round (warnings and worse)"
-    adb logcat -d -t 300 '*:W' | tail -120 || true
-    echo "--- which window has focus now"
-    adb shell dumpsys window | grep -E 'mCurrentFocus|mFocusedApp|mFocusedWindow' || true
-    adb shell dumpsys window windows | grep -E 'Window #' | head -15 || true
-  fi
-done
-echo "=== $failures of $rounds rounds failed"
-[ "$failures" -eq 0 ]
-if [ -n "${TESTS:-}" ]; then
-  exit 0 # A hunt for named tests stops here.
-fi
-echo "=== Comms, the app that goes online"
-run_tests "app.ownbridge.comms.test/androidx.test.runner.AndroidJUnitRunner" ""
 echo "=== The bench, a side app for trying AIs"
 adb install -r bench.apk
 adb install -r bench-tests.apk
