@@ -52,7 +52,7 @@ public class BenchTest {
     @Test
     public void everyPageOpens() {
         for (Class<?> page : List.of(MainActivity.class, MarkActivity.class, KeyActivity.class, FilterActivity.class,
-                RunActivity.class, ResultsActivity.class, DownloadsActivity.class)) {
+                RunActivity.class, ResultsActivity.class, DownloadsActivity.class, GmailActivity.class)) {
             try (ActivityScenario<Page> scenario = ActivityScenario.launch(new Intent(app, page))) {
                 scenario.onActivity(open -> assertTrue(page.getName(), open.page.getChildCount() > 3));
             }

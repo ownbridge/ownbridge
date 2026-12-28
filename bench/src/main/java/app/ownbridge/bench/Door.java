@@ -7,6 +7,9 @@ import android.net.ConnectivityManager;
 import android.net.Network;
 import android.net.NetworkCapabilities;
 
+import org.json.JSONException;
+import org.json.JSONObject;
+
 import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileOutputStream;
@@ -14,6 +17,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.URL;
+import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.util.function.LongConsumer;
 import java.util.function.Supplier;
@@ -21,14 +25,16 @@ import java.util.function.Supplier;
 import javax.net.ssl.HttpsURLConnection;
 
 /**
- * The only place in the bench's own code that goes online, and it knows three addresses: Claude for answers, GitHub
- * for the prompts and Hugging Face for the open models. Google's library for its AI has internet code of its own.
+ * The only place in the bench's own code that goes online, and it knows four addresses: Claude for answers, GitHub
+ * for the prompts, Hugging Face for the open models and Gmail for the trial of its sign-in. Google's libraries have
+ * internet code of their own.
  */
 final class Door {
     private static final String CLAUDE = "https://api.anthropic.com/v1/messages";
     private static final String PROMPTS =
             "https://raw.githubusercontent.com/ownbridge/ownbridge/bench-prompts/prompts.txt";
     private static final String MODELS = "https://huggingface.co/";
+    private static final String MAILBOX = "https://gmail.googleapis.com/gmail/v1/users/me/";
     private static final int CONNECT_MS = 15_000;
     private static final int READ_MS = 60_000;
     /** Opus can think for a while before the first word. */
@@ -56,6 +62,67 @@ final class Door {
             line.setFixedLengthStreamingMode(bytes.length);
             try (OutputStream out = line.getOutputStream()) {
                 out.write(bytes);
+            }
+            int status = line.getResponseCode();
+            try (InputStream in = status == HttpsURLConnection.HTTP_OK ? line.getInputStream() : line.getErrorStream()) {
+                return new Reply(status, in == null ? "" : readAll(in, MOST_ANSWER_BYTES));
+            }
+        } finally {
+            line.disconnect();
+        }
+    }
+
+    /** Gmail, for the trial. It can look for one subject, read the head and first words of a mail, and archive it. */
+    static final TestMail.Gmail GMAIL = new TestMail.Gmail() {
+        @Override
+        public Reply find(String token) throws IOException {
+            return gmail(token, "messages?maxResults=20&q=" + URLEncoder.encode(
+                    "subject:\"" + TestMail.SUBJECT + "\" in:inbox", StandardCharsets.UTF_8), null);
+        }
+
+        @Override
+        public Reply read(String token, String id) throws IOException {
+            return gmail(token, "messages/" + checked(id) + "?format=metadata&metadataHeaders=Subject", null);
+        }
+
+        @Override
+        public Reply archive(String token, String id) throws IOException {
+            return gmail(token, "messages/" + checked(id) + "/modify", "{\"removeLabelIds\":[\"INBOX\"]}");
+        }
+
+        private String checked(String id) throws IOException {
+            if (!TestMail.isId(id)) {
+                throw new IOException("Not the number of a mail.");
+            }
+            return id;
+        }
+    };
+
+    /** The address of the mailbox, which Google asks for when the owner signs out. Null if Gmail does not say. */
+    static String gmailAddress(String token) {
+        try {
+            Reply reply = gmail(token, "profile", null);
+            String address = reply.status() == HttpsURLConnection.HTTP_OK
+                    ? new JSONObject(reply.body()).optString("emailAddress") : "";
+            return address.isEmpty() ? null : address;
+        } catch (IOException | JSONException | RuntimeException noAnswer) {
+            return null;
+        }
+    }
+
+    /** @param change what to change, or null to only read */
+    private static Reply gmail(String token, String what, String change) throws IOException {
+        HttpsURLConnection line = open(MAILBOX + what, READ_MS);
+        try {
+            line.setInstanceFollowRedirects(false); // It would take the pass along to another address.
+            line.setRequestProperty("authorization", "Bearer " + token);
+            if (change != null) {
+                line.setRequestMethod("POST");
+                line.setRequestProperty("content-type", "application/json");
+                line.setDoOutput(true);
+                try (OutputStream out = line.getOutputStream()) {
+                    out.write(change.getBytes(StandardCharsets.UTF_8));
+                }
             }
             int status = line.getResponseCode();
             try (InputStream in = status == HttpsURLConnection.HTTP_OK ? line.getInputStream() : line.getErrorStream()) {

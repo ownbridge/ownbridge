@@ -113,6 +113,16 @@ jobs:
             echo "::error::There is a release build of the bench. There must not be one."
             exit 1
           fi
+      # Only on the branch of the Gmail trial: the fingerprint that Google's project needs, and what its library brings.
+      - name: What Google's sign-in needs and brings
+        if: always()
+        run: |
+          keytool -list -v -keystore "$HOME/throwaway-key/ownbridge.p12" -storepass throwaway | grep 'SHA1:' || true
+          gradle --no-daemon -q :bench:dependencies --configuration debugRuntimeClasspath || true
+          find ~/.gradle/caches/modules-2 -path '*play-services*' \( -name '*.aar' -o -name '*.jar' \) -exec ls -l {} + -exec sha256sum {} + || true
+          ls -l *.apk || true
+          tool=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)
+          "${tool}aapt2" dump xmltree --file AndroidManifest.xml bench.apk | grep -A3 -E 'E: (uses-permission|activity|service|receiver|provider)' | grep -E 'E:|name|exported|permission' || true
       - name: Read the manifests of the finished apps
         run: |
           tool=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)

@@ -17,7 +17,7 @@ public final class MainActivity extends Page {
         super.onResume();
         page.removeAllViews();
         words("OwnBridge Bench", 24);
-        words("Tries AIs on made-up lists. Nothing of yours is in them, and the bench cannot read your notifications. "
+        words("Tries AIs on made-up lists. Nothing of yours is in them, but for the Gmail trial at the bottom, and the bench cannot read your notifications. "
                 + "Version " + Runner.version(this) + ".", 14);
         List<Lists.Item> items = material.list(Job.NOTIFICATIONS).items;
         words("1. Before any AI runs", 18);
@@ -33,6 +33,8 @@ public final class MainActivity extends Page {
         button("The filter, without AI", () -> open(FilterActivity.class));
         button("Run", () -> open(RunActivity.class));
         button("Results", () -> open(ResultsActivity.class));
+        words("5. Something else: a trial of Google's sign-in", 18);
+        button("Gmail sign-in", () -> open(GmailActivity.class));
     }
 
     private void open(Class<?> next) {
