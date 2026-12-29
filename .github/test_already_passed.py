@@ -1,9 +1,12 @@
 # Copyright 2026 Benjamin Sanchez and the OwnBridge contributors.
 # SPDX-License-Identifier: Apache-2.0
 """Tests of already_passed.py: one yes, and every way it must say no. Run: python3 -m unittest test_already_passed"""
+import http.server
 import os
 import tempfile
+import threading
 import unittest
+import urllib.error
 from unittest import mock
 
 import already_passed
@@ -39,9 +42,11 @@ class AlreadyPassedTest(unittest.TestCase):
         self.markers = []
         self.assertFalse(self.passed())
 
-    def test_a_commit_that_is_no_merge_is_a_no(self):
-        self.commit["parents"] = [{"sha": BRANCH}]
-        self.assertFalse(self.passed())
+    def test_a_commit_that_is_no_merge_of_two_is_a_no(self):
+        for parents in ([BRANCH], [MAIN, BRANCH, MAIN]):
+            with self.subTest(parents=len(parents)):
+                self.commit["parents"] = [{"sha": parent} for parent in parents]
+                self.assertFalse(self.passed())
 
     def test_a_wrong_marker_is_a_no(self):
         for wrong in ({"expired": True}, {"name": NAME + "x"}, {"workflow_run": {"id": 7, "head_sha": MAIN}}):
@@ -70,6 +75,29 @@ class AlreadyPassedTest(unittest.TestCase):
         self.assertEqual("passed=yes\n", self.answer_of_main(self.ask))
         self.markers = []
         self.assertEqual("passed=no\n", self.answer_of_main(self.ask))
+
+    def test_the_token_does_not_follow_github_to_another_address(self):
+        asked = []
+
+        class Moved(http.server.BaseHTTPRequestHandler):
+            def do_GET(self):
+                asked.append(self.path)
+                self.send_response(302)
+                self.send_header("Location", "/elsewhere")
+                self.end_headers()
+
+            def log_message(self, *words):
+                pass
+
+        with http.server.HTTPServer(("127.0.0.1", 0), Moved) as server:
+            threading.Thread(target=server.serve_forever, daemon=True).start()
+            here = {"GITHUB_API_URL": f"http://127.0.0.1:{server.server_port}", "GITHUB_REPOSITORY": "o/r",
+                    "GH_TOKEN": "made-up", "no_proxy": "127.0.0.1"}
+            with mock.patch.dict(os.environ, here), self.assertRaises(urllib.error.HTTPError) as answer:
+                already_passed.ask_github("x")
+            answer.exception.close()
+            server.shutdown()
+        self.assertEqual(["/repos/o/r/x"], asked)
 
     def test_when_github_does_not_answer_or_says_something_odd_it_is_a_no(self):
         self.assertEqual("passed=no\n", self.answer_of_main(mock.Mock(side_effect=OSError("no line"))))

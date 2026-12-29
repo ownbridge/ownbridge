@@ -4,7 +4,7 @@
 """Says whether the phone tests already passed on exactly this code, before it was merged.
 
 A merge to main usually puts there the very same files that its pull request was tested with, so running
-the phone tests again says nothing new. When they pass on a pull request, the phone job leaves a small
+the phone tests again says almost nothing new. When they pass on a pull request, the phone job leaves a small
 marker: a build file named after the git tree it tested. A tree's name is a checksum of every file in the
 repository, so the same name means the same code.
 
@@ -46,6 +46,13 @@ def decide(sha, ask):
     return False, f"no passed run of the pull request was found for exactly this code (tree {tree})"
 
 
+class NoRedirects(urllib.request.HTTPRedirectHandler):
+    """GitHub answers these questions itself. Following it elsewhere would take our token along."""
+
+    def redirect_request(self, *details):
+        return None  # Then urllib raises an error, and the answer is a no.
+
+
 def ask_github(path):
     """GitHub's answer for a path under this repository."""
     url = f"{os.environ['GITHUB_API_URL']}/repos/{os.environ['GITHUB_REPOSITORY']}/{path}"
@@ -53,7 +60,7 @@ def ask_github(path):
         "Authorization": f"Bearer {os.environ['GH_TOKEN']}",
         "Accept": "application/vnd.github+json",
         "X-GitHub-Api-Version": "2022-11-28"})
-    with urllib.request.urlopen(request, timeout=30) as answer:
+    with urllib.request.build_opener(NoRedirects).open(request, timeout=30) as answer:
         return json.load(answer)
 
 

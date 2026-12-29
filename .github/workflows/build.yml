@@ -225,6 +225,9 @@ jobs:
       - name: Look up whether exactly this code already passed on its pull request
         id: before
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        # If the look-up itself breaks or hangs, there is no answer, and the tests run.
+        continue-on-error: true
+        timeout-minutes: 2
         env:
           GH_TOKEN: ${{ github.token }}
         run: python3 .github/already_passed.py
