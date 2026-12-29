@@ -1,13 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- A draft in the style of the maintainer's own drawings. Summary: two halves of the hexagon, back to back, as a
-     funnel: much goes in, little comes out. -->
+<!-- From the maintainer's own idea: every drawing is made of one chevron and one line, as long as an arm of it.
+     Summary: a box with a lid, everything in one place. Drawn at 30 dp, the lid and the top of the box start and end
+     on whole dp, so the gap between them stays clear. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp" android:height="24dp"
-    android:viewportWidth="100" android:viewportHeight="100">
-    <path android:fillColor="@color/art_dark" android:strokeColor="@color/art_line"
-        android:strokeWidth="3.6" android:strokeLineJoin="miter" android:strokeMiterLimit="4"
-        android:pathData="M67.00 50.00L84.00 79.44L74.76 79.44L62.38 58.00L37.62 58.00L25.24 79.44L16.00 79.44L33.00 50.00Z" />
-    <path android:fillColor="@color/art_light" android:strokeColor="@color/art_line"
-        android:strokeWidth="3.6" android:strokeLineJoin="miter" android:strokeMiterLimit="4"
-        android:pathData="M67.00 50.00L84.00 20.56L74.76 20.56L62.38 42.00L37.62 42.00L25.24 20.56L16.00 20.56L33.00 50.00Z" />
+    android:viewportWidth="24" android:viewportHeight="24">
+    <path android:strokeColor="@color/art_line" android:strokeWidth="2.4"
+        android:strokeLineCap="butt" android:strokeLineJoin="miter" android:strokeMiterLimit="6"
+        android:pathData="M6.75 8.4L17.25 8.4L17.25 18.9L6.75 18.9ZM6.75 4.4L17.25 4.4" />
 </vector>
