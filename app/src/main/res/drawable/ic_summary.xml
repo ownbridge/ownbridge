@@ -1,11 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- From the maintainer's own idea: every drawing is made of one chevron and one line, as long as an arm of it.
-     Summary: a box with a lid, everything in one place. Drawn at 30 dp, the lid and the top of the box start and end
-     on whole dp, so the gap between them stays clear. -->
+<!-- From the maintainer's own idea: chevrons and lines, folded. The blue side is the one in the shade.
+     The blue is a hair wider and the ink that meets it lies on top, so no gap shows between them.
+     Summary: a box with a lid, everything in one place. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp" android:height="24dp"
     android:viewportWidth="24" android:viewportHeight="24">
-    <path android:strokeColor="@color/art_line" android:strokeWidth="2.4"
-        android:strokeLineCap="butt" android:strokeLineJoin="miter" android:strokeMiterLimit="6"
-        android:pathData="M6.75 8.4L17.25 8.4L17.25 18.9L6.75 18.9ZM6.75 4.4L17.25 4.4" />
+    <path android:fillColor="@color/art_blue"
+        android:strokeColor="@color/art_blue" android:strokeWidth="0.1"
+        android:pathData="M18.88 7.03L18.88 20.78L16.67 18.57L16.67 9.22ZM18.88 20.78L5.13 20.78L7.32 18.57L16.67 18.57Z" />
+    <path android:fillColor="@color/art_ink"
+        android:pathData="M5.13 7.03L18.88 7.03L16.67 9.22L7.32 9.22ZM5.13 20.78L5.13 7.03L7.32 9.22L7.32 18.57ZM6.22 5.42L17.77 5.42L17.77 3.22L6.22 3.22Z" />
 </vector>

@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 package app.ownbridge;
 
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
@@ -30,21 +31,45 @@ import java.util.function.BooleanSupplier;
 @RunWith(AndroidJUnit4.class)
 public class AppButtonTest {
     @Test
-    public void theBridgeGoesUpThenComesTheWaterAndBackIsAsItWas() {
+    public void theBridgeGoesHalfwayThenUprightAndBackIsAsItWas() {
         try (ActivityScenario<HomeActivity> home = ActivityScenario.launch(HomeActivity.class)) {
-            waitFor(home, 0, 0);
+            waitFor(home, 0);
             Bitmap down = pictureOf(home);
             press(home);
-            waitFor(home, 1, 0);
-            Bitmap up = pictureOf(home);
+            waitFor(home, 45);
+            Bitmap halfway = pictureOf(home);
             press(home);
-            waitFor(home, 1, 1);
-            Bitmap water = pictureOf(home);
-            assertFalse("up looks like down", down.sameAs(up));
-            assertFalse("the water cannot be seen", up.sameAs(water));
+            waitFor(home, 90);
+            Bitmap upright = pictureOf(home);
+            assertFalse("halfway looks like down", down.sameAs(halfway));
+            assertFalse("upright looks like halfway", halfway.sameAs(upright));
+            int ink = inkOf(home);
+            assertFalse("something stands on the road while it is closed", hasInkAboveTheRoad(down, ink));
+            assertTrue("halfway it does not go up", hasInkAboveTheRoad(halfway, ink));
+            assertTrue("upright it does not stand on the road", hasInkAboveTheRoad(upright, ink));
             home.onActivity(HomeActivity::onBackPressed);
-            waitFor(home, 0, 0);
+            waitFor(home, 0);
             assertTrue("it did not come back as it was", down.sameAs(pictureOf(home)));
+        }
+    }
+
+    /** The maintainer's rule: when the bridge is closed, its road is on the middle line of the round button. */
+    @Test
+    public void theClosedRoadIsOnTheMiddleLine() {
+        try (ActivityScenario<HomeActivity> home = ActivityScenario.launch(HomeActivity.class)) {
+            waitFor(home, 0);
+            Bitmap down = pictureOf(home);
+            int ink = inkOf(home);
+            int first = -1;
+            int last = -1;
+            for (int y = 0; y < down.getHeight(); y++) {
+                if (down.getPixel(down.getWidth() / 2, y) == ink) {
+                    first = first < 0 ? y : first;
+                    last = y;
+                }
+            }
+            assertTrue("there is no road in the middle of the button", first >= 0);
+            assertEquals("the road is not on the middle line", down.getHeight() / 2f, (first + last + 1) / 2f, 1f);
         }
     }
 
@@ -66,9 +91,9 @@ public class AppButtonTest {
             });
             AppButton button = made[0];
             Bitmap down = pictureOf(button);
-            stopWhen(home, button, "on its way up", () -> button.raised() > 0 && button.raised() < 1);
+            stopWhen(home, button, "in its first step", () -> button.degreesUp() > 0 && button.degreesUp() < 45);
             assertTrue("it did not come back as it was", down.sameAs(pictureOf(button)));
-            stopWhen(home, button, "with half the water", () -> button.water() > 0 && button.water() < 1);
+            stopWhen(home, button, "in its second step", () -> button.degreesUp() > 45 && button.degreesUp() < 90);
             assertTrue("it did not come back as it was", down.sameAs(pictureOf(button)));
         } finally {
             run(before == null ? "settings delete global animator_duration_scale"
@@ -102,8 +127,7 @@ public class AppButtonTest {
         boolean seen = turned.await(Waits.LONG_MS, TimeUnit.MILLISECONDS);
         main.removeCallbacks(look);
         assertTrue("the bridge was never " + where, seen);
-        Waits.until(home, "the bridge did not come down again", activity ->
-                button.raised() == 0 && button.water() == 0);
+        Waits.until(home, "the bridge did not come down again", activity -> button.degreesUp() == 0);
     }
 
     /** Runs a command on the phone, and waits until it is done. */
@@ -120,14 +144,31 @@ public class AppButtonTest {
         return activity.findViewById(R.id.app_button);
     }
 
+    private static int inkOf(ActivityScenario<HomeActivity> home) {
+        int[] ink = new int[1];
+        home.onActivity(activity -> ink[0] = activity.getColor(R.color.art_ink));
+        return ink[0];
+    }
+
+    /** Whether there is any ink in the top 45 hundredths of the button. The closed road is below that. */
+    private static boolean hasInkAboveTheRoad(Bitmap picture, int ink) {
+        for (int y = 0; y < picture.getHeight() * 45 / 100; y++) {
+            for (int x = 0; x < picture.getWidth(); x++) {
+                if (picture.getPixel(x, y) == ink) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
     private static void press(ActivityScenario<HomeActivity> home) {
         home.onActivity(activity -> button(activity).performClick());
     }
 
-    private static void waitFor(ActivityScenario<HomeActivity> home, float raised, float water) {
-        Waits.until(home, "the bridge did not get to " + raised + " with water " + water, activity ->
-                button(activity).getWidth() > 0 && button(activity).raised() == raised
-                        && button(activity).water() == water);
+    private static void waitFor(ActivityScenario<HomeActivity> home, float degrees) {
+        Waits.until(home, "the bridge did not get to " + degrees + " degrees", activity ->
+                button(activity).getWidth() > 0 && button(activity).degreesUp() == degrees);
     }
 
     private static Bitmap pictureOf(ActivityScenario<HomeActivity> home) {

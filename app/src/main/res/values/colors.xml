@@ -6,15 +6,22 @@
     <color name="text">#FF151A21</color>
     <color name="card">#FFF7F4EE</color>
     <color name="hint">#FF5E6167</color>
-    <!-- The two tones of every drawing, cool dark and warm light. These two never swap. -->
+    <!-- Our two tones, cool dark and warm light. These two never swap. -->
     <color name="art_dark">#FF151A21</color>
     <color name="art_light">#FFEAE5DC</color>
-    <!-- What the drawings stand on, and the lines on it. They swap between dark and light. -->
+    <!-- What everything stands on, and the lines on it. They swap between dark and light. -->
     <color name="art_ground">#FFEAE5DC</color>
     <color name="art_line">#FF151A21</color>
+    <!-- The drawings: our own icons, the tab icons and the bridge on the app button. The blue is only the shaded side
+         of a fold, never a status. They swap too. -->
+    <color name="art_ink">#FF14223A</color>
+    <color name="art_blue">#FF3B6FC4</color>
+    <!-- The launcher icon always stands on art_dark, so these two never swap. As art_ink and art_blue on dark. -->
+    <color name="logo_ink">#FFF1E0C2</color>
+    <color name="logo_blue">#FF5B82C4</color>
     <!-- The outline of a small text button: the lines, but faint. -->
     <color name="faint_line">#40151A21</color>
-    <!-- Colour is only for status and warnings. Red: something is about to be uninstalled. -->
+    <!-- But for that blue, colour is only for status and warnings. Red: something is about to be uninstalled. -->
     <color name="warning">#FFD0402F</color>
     <!-- The lights of our own services. A word always stands beside them. -->
     <color name="light_good">#FF6BA57C</color>

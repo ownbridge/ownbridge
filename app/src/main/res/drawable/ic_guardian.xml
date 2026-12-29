@@ -1,10 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- From the maintainer's own idea: every drawing is made of one chevron and one line, as long as an arm of it.
-     Guardian: a sergeant's badge. Drawn at 30 dp, its two lines start and end on whole dp. -->
+<!-- From the maintainer's own idea: chevrons and lines, folded. The blue side is the one in the shade.
+     The blue is a hair wider and the ink that meets it lies on top, so no gap shows between them.
+     Guardian: a sergeant's badge. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp" android:height="24dp"
     android:viewportWidth="24" android:viewportHeight="24">
-    <path android:strokeColor="@color/art_line" android:strokeWidth="2.4"
-        android:strokeLineCap="butt" android:strokeLineJoin="miter" android:strokeMiterLimit="6"
-        android:pathData="M6.75 13.4L12 4.31L17.25 13.4M6.75 16.4L17.25 16.4M6.75 20.4L17.25 20.4" />
+    <path android:fillColor="@color/art_blue"
+        android:strokeColor="@color/art_blue" android:strokeWidth="0.1"
+        android:pathData="M12 2.93L18.92 12.81L17.12 14.07L12 6.76Z" />
+    <path android:fillColor="@color/art_ink"
+        android:pathData="M12 2.93L5.08 12.81L6.88 14.07L12 6.76ZM6.22 17.52L17.77 17.52L17.77 15.32L6.22 15.32ZM6.22 21.07L17.77 21.07L17.77 18.87L6.22 18.87Z" />
 </vector>
