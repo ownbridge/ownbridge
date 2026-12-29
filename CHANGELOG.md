@@ -10,6 +10,18 @@ The layout follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
 ### Added
 
 - For the makers, and not part of a release: a test bench, a side app in the repository that tries AIs on made-up lists. For notifications it asks for one of five steps, from junk to act now. It fetches open models in the background, on a page that shows how far each is and why one failed. OwnBridge and Comms do not use it and do not change.
+
+### Changed
+
+- New drawings with a fold: Summary, Guardian, Assistant, Librarian, Remove, Undo and Redo. One side of each is blue, as if it is bent. That blue is only shade and never says anything about status.
+- The app button is a new drawbridge: a road of three dashes on two pillars. The middle dash goes up with your swipe, halfway for your pinned apps and upright for all apps. The water is gone.
+- A new launcher icon, the bridge with its middle dash raised. Comms has the same one.
+- The icons of your own tabs are a little warmer in dark mode and a little cooler in light mode, to go with the new ones.
+
+## [0.3.176] - 2026-12-29
+
+### Added
+
 - Lists, a page of the Guardian's and of the Summary's. Put on the white list what is important to you: an app, one kind of its notifications, or a chat. It then stands at the top of the Summary, under "For you", and the icon above your pinned apps counts it. An app or a kind on the black list stands at the bottom. A chat can only go on the white list. For now that is all the lists do: your phone rings and shows everything as before.
 - "How the lists work", behind the "?" on that page, with the order in plain words.
 - OwnBridge asks for your fingerprint, face or screen lock before the first change of each visit to that page.
@@ -353,6 +365,7 @@ The first public version. It was not put on the Releases page.
 - No internet permission. The app asks for three permissions, listed in `permissions.txt`.
 
 [Unreleased]: https://github.com/ownbridge/ownbridge/compare/v0.3.169...HEAD
+[0.3.176]: https://github.com/ownbridge/ownbridge/releases/tag/v0.3.176
 [0.3.169]: https://github.com/ownbridge/ownbridge/releases/tag/v0.3.169
 [0.3.161]: https://github.com/ownbridge/ownbridge/releases/tag/v0.3.161
 [0.3.156]: https://github.com/ownbridge/ownbridge/releases/tag/v0.3.156

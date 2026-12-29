@@ -1,10 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- From the maintainer's own idea: every drawing is made of one chevron and one line, as long as an arm of it.
+<!-- From the maintainer's own idea: chevrons and lines, folded. The blue side is the one in the shade.
+     The blue is a hair wider and the ink that meets it lies on top, so no gap shows between them.
      Assistant: the prompt that waits for your words. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp" android:height="24dp"
     android:viewportWidth="24" android:viewportHeight="24">
-    <path android:strokeColor="@color/art_line" android:strokeWidth="2.4"
-        android:strokeLineCap="butt" android:strokeLineJoin="miter" android:strokeMiterLimit="6"
-        android:pathData="M2.9 5.6L11.99 10.85L2.9 16.1M11.1 18.5L21.6 18.5" />
+    <path android:fillColor="@color/art_blue"
+        android:strokeColor="@color/art_blue" android:strokeWidth="0.1"
+        android:pathData="M12.96 11.09L3.07 18.01L1.81 16.21L9.12 11.09Z" />
+    <path android:fillColor="@color/art_ink"
+        android:pathData="M12.96 11.09L3.07 4.16L1.81 5.97L9.12 11.09ZM10.64 19.84L22.19 19.84L22.19 17.64L10.64 17.64Z" />
 </vector>

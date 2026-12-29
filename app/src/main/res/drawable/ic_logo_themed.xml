@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The logo for themed icons, which Android gives one colour. So there is no blue, and a slit in each pillar
+     stands in for the fold. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <path android:fillColor="@color/logo_ink"
+        android:pathData="M38.35 57.14L27.92 72.03L32.11 74.96L38.35 66.05ZM40.07 57.14L50.49 72.03L46.31 74.96L40.07 66.05ZM67.93 57.14L57.51 72.03L61.69 74.96L67.93 66.05ZM69.65 57.14L80.08 72.03L75.89 74.96L69.65 66.05ZM24.41 54.99L38.13 54.99L38.13 49.88L24.41 49.88ZM69.87 54.99L83.59 54.99L83.59 49.88L69.87 49.88ZM43.9 56.05L63.3 36.65L59.68 33.04L40.28 52.44Z" />
+</vector>

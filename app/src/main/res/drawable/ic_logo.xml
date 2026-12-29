@@ -1,10 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- From the maintainer's own idea. The logo: the closed bridge, as on the app button at rest. Its colour does not follow
-     dark or light mode. Android tints the same drawing for themed icons. -->
+<!-- From the maintainer's own idea. The logo: the bridge with its middle part raised, as on the app button when the
+     pinned apps are open. It always stands on dark, so its colours do not follow dark or light mode. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp" android:height="108dp"
     android:viewportWidth="108" android:viewportHeight="108">
-    <path android:strokeColor="@color/art_light" android:strokeWidth="6"
-        android:strokeLineCap="butt" android:strokeLineJoin="miter" android:strokeMiterLimit="6"
-        android:pathData="M52.5 62L32.5 62L42.5 44.68M55.5 62L75.5 62L65.5 44.68" />
+    <path android:fillColor="@color/logo_blue"
+        android:strokeColor="@color/logo_blue" android:strokeWidth="0.3"
+        android:pathData="M39.21 57.14L49.63 72.03L45.44 74.96L39.21 66.05ZM68.79 57.14L58.37 72.03L62.56 74.96L68.79 66.05Z" />
+    <path android:fillColor="@color/logo_ink"
+        android:pathData="M39.21 57.14L28.78 72.03L32.97 74.96L39.21 66.05ZM68.79 57.14L79.22 72.03L75.03 74.96L68.79 66.05ZM24.41 54.99L38.13 54.99L38.13 49.88L24.41 49.88ZM69.87 54.99L83.59 54.99L83.59 49.88L69.87 49.88ZM43.9 56.05L63.3 36.65L59.68 33.04L40.28 52.44Z" />
 </vector>

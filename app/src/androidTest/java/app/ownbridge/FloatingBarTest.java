@@ -285,7 +285,7 @@ public class FloatingBarTest {
             ready(home);
             home.onActivity(activity -> assertEquals(1f, bar(activity).solid(), 0f));
             Bitmap screen = InstrumentationRegistry.getInstrumentation().getUiAutomation().takeScreenshot();
-            int ink = context.getColor(R.color.art_light); // The usual look is the dark one.
+            int ink = context.getColor(R.color.logo_ink); // The usual look is the dark one, and this is its ink.
             for (Drawer each : onTheBar()) {
                 assertTrue(each + " cannot be seen", inkIn(screen, home, each.tab, ink) > 40);
             }

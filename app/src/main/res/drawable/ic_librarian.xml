@@ -1,10 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- From the maintainer's own idea: every drawing is made of one chevron and one line, as long as an arm of it.
+<!-- From the maintainer's own idea: chevrons and lines, folded. The blue side is the one in the shade.
+     The blue is a hair wider and the ink that meets it lies on top, so no gap shows between them.
      Librarian: three books, one leaning. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp" android:height="24dp"
     android:viewportWidth="24" android:viewportHeight="24">
-    <path android:strokeColor="@color/art_line" android:strokeWidth="2.4"
-        android:strokeLineCap="butt" android:strokeLineJoin="miter" android:strokeMiterLimit="6"
-        android:pathData="M5.8 6.75L5.8 17.25M10 6.75L10 17.25M14 7.56L19.25 16.65" />
+    <path android:fillColor="@color/art_blue"
+        android:strokeColor="@color/art_blue" android:strokeWidth="0.1"
+        android:pathData="M8.19 6.22L8.19 17.77L10.39 17.77L10.39 6.22Z" />
+    <path android:fillColor="@color/art_ink"
+        android:pathData="M4.19 6.22L4.19 17.77L6.39 17.77L6.39 6.22ZM12.13 7.77L17.91 17.77L19.81 16.67L14.04 6.67Z" />
 </vector>

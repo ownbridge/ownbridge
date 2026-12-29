@@ -1,10 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- From the maintainer's own idea: every drawing is made of one chevron and one line, as long as an arm of it.
-     Redo: the mirror image of undo. Always beside the word. -->
+<!-- From the maintainer's own idea: chevrons and lines, folded. The blue side is the one in the shade.
+     The blue is a hair wider and the ink that meets it lies on top, so no gap shows between them.
+     Redo: the mirror image of undo, with the blue still on the underside. Always beside the word. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp" android:height="24dp"
     android:viewportWidth="24" android:viewportHeight="24">
-    <path android:strokeColor="@color/art_line" android:strokeWidth="2.4"
-        android:strokeLineCap="butt" android:strokeLineJoin="miter" android:strokeMiterLimit="6"
-        android:pathData="M10.14 5.05L19.23 10.3L10.14 15.55M19.23 10.3L8.73 10.3L3.48 19.39" />
+    <path android:fillColor="@color/art_ink"
+        android:pathData="M8.46 9.32L18.66 9.32L18.66 11.52L9.6 11.52Z" />
+    <path android:fillColor="@color/art_blue"
+        android:strokeColor="@color/art_blue" android:strokeWidth="0.1"
+        android:pathData="M8.46 9.32L1.5 19.25L3.31 20.51L9.6 11.52ZM22.5 10.42L12.61 17.34L11.35 15.54L18.66 10.42Z" />
+    <path android:fillColor="@color/art_ink"
+        android:pathData="M22.5 10.42L12.61 3.49L11.35 5.29L18.66 10.42Z" />
 </vector>
