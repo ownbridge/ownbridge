@@ -364,7 +364,7 @@ The first public version. It was not put on the Releases page.
 - Locked storage: two encrypted stores on the phone. One opens by itself, the other only with your fingerprint, face or screen lock. Nothing is stored in them yet.
 - No internet permission. The app asks for three permissions, listed in `permissions.txt`.
 
-[Unreleased]: https://github.com/ownbridge/ownbridge/compare/v0.3.169...HEAD
+[Unreleased]: https://github.com/ownbridge/ownbridge/compare/v0.3.176...HEAD
 [0.3.176]: https://github.com/ownbridge/ownbridge/releases/tag/v0.3.176
 [0.3.169]: https://github.com/ownbridge/ownbridge/releases/tag/v0.3.169
 [0.3.161]: https://github.com/ownbridge/ownbridge/releases/tag/v0.3.161
