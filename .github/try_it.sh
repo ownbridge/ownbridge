@@ -65,6 +65,15 @@ done
 echo "=== $failures of $rounds rounds failed"
 [ "$failures" -eq 0 ]
 if [ -n "${TESTS:-}" ]; then
+  python3 -m pip -q install pillow
+  for f in 0-shut 0-open 0-end 0-lists 0-lists2 0-find 0-help 1-shut 1-lists 1-lists2; do
+    adb exec-out run-as $APP cat files/look-$f.png > "$f.png"
+    python3 -c "
+import base64,io,sys
+from PIL import Image
+p=Image.open('$f.png').convert('RGB'); p.thumbnail((700,1500)); o=io.BytesIO(); p.save(o,'JPEG',quality=70)
+print('PICTURE','look-$f',base64.b64encode(o.getvalue()).decode())"
+  done
   exit 0 # A hunt for named tests stops here.
 fi
 echo "=== Comms, the app that goes online"
