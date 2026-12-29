@@ -16,7 +16,8 @@ import java.util.concurrent.ScheduledExecutorService;
 import java.util.function.Consumer;
 
 /**
- * The way to the Guardian's {@link ShadowLog} for the rest of the app. Everything that touches the log
+ * The way to the Guardian's {@link ShadowLog}, and to the {@link SummaryBook} beside it, for the rest of the app.
+ * Everything that touches the two
  * is done on one thread of its own, one thing after another. So Android's calls and the screen
  * never wait for the store, and nothing is written while the store is being erased.
  *
@@ -43,6 +44,16 @@ final class GuardianLog {
         String trouble = "";
     }
 
+    /** What the Summary's page shows. */
+    static final class SummaryLook {
+        SummaryLines lines = SummaryLines.none();
+        int over;
+        int damagedPages;
+        /** Something may have come in that is not here. */
+        boolean mayMissSome;
+        String trouble = "";
+    }
+
     /** Makes new rules of the ones there are. */
     interface RuleChange {
         GuardianRules to(GuardianRules rules) throws StoreException;
@@ -63,8 +74,9 @@ final class GuardianLog {
         QUEUE.posted(listener, posted);
     }
 
-    static void removed(GuardianListener listener, String key) {
-        QUEUE.removed(listener, key);
+    /** @param reason Android's own number for why */
+    static void removed(GuardianListener listener, StatusBarNotification removed, int reason) {
+        QUEUE.removed(listener, removed, reason);
     }
 
     static void woke(GuardianListener listener) {
@@ -101,17 +113,44 @@ final class GuardianLog {
         });
     }
 
+    /** Reads the Summary and hands it over, on the log's own thread. */
+    static void lookAtSummary(Context context, Consumer<SummaryLook> shown) {
+        Context app = context.getApplicationContext();
+        WORK.execute(() -> {
+            SummaryLook look = new SummaryLook();
+            LOG.tidy(app);
+            if (LogNotes.wasStarted(app)) {
+                LOG.saveWhatWaits(app);
+                LOG.forTheOwner(app, log -> {
+                    SummaryBook summary = LOG.summary();
+                    look.lines = summary.lines(System.currentTimeMillis(), log.book().rules());
+                    look.over = summary.over() + QUEUE.turnedAway();
+                    look.damagedPages = summary.damagedPages();
+                    look.mayMissSome = summary.mayMissSome() || QUEUE.turnedAway() > 0;
+                });
+            }
+            look.trouble = LOG.troubleToTell();
+            shown.accept(look);
+        });
+    }
+
     /**
-     * Leaves an app out of the log from now on, or takes it in again. {@code done} gets what went
-     * wrong, or an empty text.
+     * Leaves an app out of the log from now on, or takes it in again. Left out, it goes from the Summary at once, and
+     * from the log only if {@code eraseToo}. {@code done} gets what went wrong, or an empty text.
      */
     static void leaveOut(Context context, String app, boolean out, boolean eraseToo,
             Consumer<String> done) {
         change(context, log -> {
             RuleBook book = log.book();
             book.change(known(book).withLeftOut(app, out, System.currentTimeMillis()));
-            if (eraseToo) {
-                log.eraseApp(app);
+            try {
+                if (eraseToo) {
+                    log.eraseApp(app);
+                }
+            } finally { // Whatever went wrong with the log, this must not be left.
+                if (out) {
+                    LOG.summary().eraseApp(app);
+                }
             }
         }, done);
     }
@@ -144,10 +183,20 @@ final class GuardianLog {
         return book.rules();
     }
 
+    /** The log, and the Summary with it. */
     static void erase(Context context, Consumer<String> done) {
         Context app = context.getApplicationContext();
         WORK.execute(() -> {
             LOG.erase(app);
+            done.accept(LOG.trouble());
+        });
+    }
+
+    /** Only the Summary. The log stays. */
+    static void eraseSummary(Context context, Consumer<String> done) {
+        Context app = context.getApplicationContext();
+        WORK.execute(() -> {
+            LOG.eraseSummary(app);
             done.accept(LOG.trouble());
         });
     }
@@ -163,6 +212,11 @@ final class GuardianLog {
     /** How the Guardian's rules stood when somebody last looked. Quick. */
     static RuleBook.State rulesNow() {
         return RULES_SEEN.state();
+    }
+
+    /** How much waits in the Summary, as far as is known. Quick. {@link #follow} sees to it that somebody looks. */
+    static SummaryCount summaryCount() {
+        return LOG.count();
     }
 
     /**
@@ -266,7 +320,7 @@ final class GuardianLog {
         List<LogEntry> entries = new ArrayList<>();
         try {
             WORK.submit(() -> LOG.with(context, log -> {
-                log.save();
+                LOG.saveBoth();
                 entries.addAll(log.newestFirst(System.currentTimeMillis()));
             })).get();
         } catch (ExecutionException failed) {

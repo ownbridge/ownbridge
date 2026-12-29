@@ -173,7 +173,7 @@ public final class GuardianLogActivity extends LookedActivity {
         }
     }
 
-    private static int wordFor(LogEntry.Withheld why) {
+    static int wordFor(LogEntry.Withheld why) {
         switch (why) {
             case CALL:
                 return R.string.withheld_call;

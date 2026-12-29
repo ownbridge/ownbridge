@@ -13,6 +13,7 @@ final class LogNotes {
     private static final String SAVED = "guardian";
     private static final String STARTED = "log.started";
     private static final String ERASED_AT = "log.erased.at";
+    private static final String SUMMARY_ERASED_AT = "summary.erased.at";
     /** The owner started the store again because it did not open. The Guardian's rules went with it. */
     private static final String RULES_LOST = "log.choices.lost";
 
@@ -58,10 +59,36 @@ final class LogNotes {
         }
     }
 
+    /** Only the Summary was erased, and the log was not. */
+    static void rememberSummaryErased(Context context) throws StoreException {
+        if (!saved(context).edit().putLong(SUMMARY_ERASED_AT, System.currentTimeMillis()).commit()) {
+            throw new StoreException("It is erased, but what still shows on the phone may come back into the Summary");
+        }
+    }
+
+    /** Nothing sent before this goes into the Summary. Erasing the log erases the Summary too. */
+    static long summaryErasedAt(Context context, long now) {
+        return Math.max(erasedAt(context, now), timeOf(SUMMARY_ERASED_AT, context, now));
+    }
+
     /** Nothing sent before this goes into the log. A time that is still to come is from a wrong clock. */
     static long erasedAt(Context context, long now) {
-        long at = saved(context).getLong(ERASED_AT, 0);
-        return at <= now ? at : 0;
+        return timeOf(ERASED_AT, context, now);
+    }
+
+    /**
+     * When that was, or 0. A time that is still to come is forgotten and not only passed over. Otherwise it would
+     * count after all once that time has come, and what came in meanwhile would go.
+     */
+    private static long timeOf(String name, Context context, long now) {
+        long at = saved(context).getLong(name, 0);
+        if (at <= now) {
+            return at;
+        }
+        if (now >= ShadowLog.CLOCK_IS_RIGHT) { // Or it is this clock that is wrong.
+            saved(context).edit().remove(name).apply();
+        }
+        return 0;
     }
 
     private static SharedPreferences saved(Context context) {

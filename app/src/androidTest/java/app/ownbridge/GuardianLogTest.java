@@ -838,11 +838,11 @@ public class GuardianLogTest {
 
     // ---- Helpers -------------------------------------------------------------------------
 
-    private interface Change {
+    interface Change {
         void start(java.util.function.Consumer<String> done);
     }
 
-    private static String change(Change change) throws InterruptedException {
+    static String change(Change change) throws InterruptedException {
         CountDownLatch finished = new CountDownLatch(1);
         String[] trouble = new String[1];
         change.start(said -> {
@@ -883,7 +883,7 @@ public class GuardianLogTest {
                 notification, user, System.currentTimeMillis());
     }
 
-    private static TextView saying(View view, String words) {
+    static TextView saying(View view, String words) {
         if (view instanceof TextView && ((TextView) view).getText().toString().equals(words)) {
             return (TextView) view;
         }
@@ -910,7 +910,7 @@ public class GuardianLogTest {
         until("the access did not change", () -> Guardian.hasAccess(context) == on);
     }
 
-    private static void until(String message, Callable<Boolean> holds) throws Exception {
+    static void until(String message, Callable<Boolean> holds) throws Exception {
         long end = SystemClock.uptimeMillis() + Waits.LONG_MS;
         while (!holds.call()) {
             assertFalse(message, SystemClock.uptimeMillis() >= end);
@@ -924,7 +924,7 @@ public class GuardianLogTest {
     }
 
     /** Runs a command as Android's shell and waits for it to end. */
-    private static String shell(String command) throws IOException {
+    static String shell(String command) throws IOException {
         try (InputStream out = new ParcelFileDescriptor.AutoCloseInputStream(
                 InstrumentationRegistry.getInstrumentation().getUiAutomation()
                         .executeShellCommand(command))) {

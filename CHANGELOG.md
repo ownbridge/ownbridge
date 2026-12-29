@@ -10,6 +10,17 @@ The layout follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
 ### Added
 
 - For the makers, and not part of a release: a test bench, a side app in the repository that tries AIs on made-up lists. For notifications it asks for one of five steps, from junk to act now. It fetches open models in the background, on a page that shows how far each is and why one failed. OwnBridge and Comms do not use it and do not change.
+- The Summary page lists what came in, one line for each chat or app, the newest first. Tap a line to read its messages in full. People and apps stand above groups and adverts, and what you have seen goes to a folded part at the bottom. Plain rules decide that, without AI, and a "?" on the page says which. Nothing is cleared or silenced: your phone rings and shows everything as before.
+- **New: OwnBridge now keeps your messages in full, for 7 days, in locked storage on this phone.** Before, it kept only the first line, in the Guardian's log. It keeps no words of what looks like a login code, though it can miss one. Calls, alarms and what is going on, such as music, are not in the Summary. Neither are apps that you switched off under "Apps to log".
+- The Summary's icon above your pinned apps says how many lines have something new, or that it does not know.
+- "Erase the Summary", at the bottom of its page. Use it before you go back to an older OwnBridge, because that cannot erase it.
+
+### Changed
+
+- "Erase the log" now erases the Summary too. If you switch an app off under "Apps to log", what the Summary has of it is erased at once.
+- The page "Summary" inside the Guardian's log is now called "In numbers", because there is another Summary.
+
+## [0.3.161] - 2026-12-29
 
 ### Changed
 
@@ -326,7 +337,8 @@ The first public version. It was not put on the Releases page.
 - Locked storage: two encrypted stores on the phone. One opens by itself, the other only with your fingerprint, face or screen lock. Nothing is stored in them yet.
 - No internet permission. The app asks for three permissions, listed in `permissions.txt`.
 
-[Unreleased]: https://github.com/ownbridge/ownbridge/compare/v0.3.156...HEAD
+[Unreleased]: https://github.com/ownbridge/ownbridge/compare/v0.3.161...HEAD
+[0.3.161]: https://github.com/ownbridge/ownbridge/releases/tag/v0.3.161
 [0.3.156]: https://github.com/ownbridge/ownbridge/releases/tag/v0.3.156
 [0.3.134]: https://github.com/ownbridge/ownbridge/releases/tag/v0.3.134
 [0.3.122]: https://github.com/ownbridge/ownbridge/releases/tag/v0.3.122

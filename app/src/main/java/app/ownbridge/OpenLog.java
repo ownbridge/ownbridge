@@ -10,8 +10,9 @@ import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 
 /**
- * The {@link ShadowLog} while the app runs: opens it when it is needed, saves it, removes what is too old, and
- * remembers what went wrong. A store that refuses is no fault of the Guardian's: a full phone must not put it
+ * The {@link ShadowLog} and the {@link SummaryBook} while the app runs: opens the two when they are needed, saves
+ * them, removes what is too old, and remembers what went wrong. Trouble with the one counts as trouble with both.
+ * A store that refuses is no fault of the Guardian's: a full phone must not put it
  * to sleep. All of it is only for the log's own thread, which {@link GuardianLog} has.
  */
 final class OpenLog {
@@ -32,10 +33,16 @@ final class OpenLog {
 
     /** Null until it is needed, and after the store was erased. */
     private ShadowLog shadow;
+    /** What the Summary shows. There if {@link #shadow} is. */
+    private SummaryBook summary;
+    /** The last count that was given out, and the {@link SummaryBook#changes} it was made of. */
+    private volatile SummaryCount count = SummaryCount.NOT_KNOWN;
+    private int countedAt;
     /** The store that {@link #shadow} is in. */
     private Records store;
     /** The marks of the messages that the log of an erased store saw. None of their words. */
     private List<Long> marksBefore = Collections.emptyList();
+    private List<Long> summaryMarksBefore = Collections.emptyList();
     private long tidiedAt;
     /** When the owner's rules were last looked for while they were not known. */
     private long lookedForRulesAt;
@@ -82,6 +89,28 @@ final class OpenLog {
             }
         } catch (StoreException refused) {
             trouble = refused.getMessage();
+        } finally {
+            countAgain();
+        }
+    }
+
+    /** The Summary. Only for work that {@link #with} does, because before that it may not be there. */
+    SummaryBook summary() {
+        return summary;
+    }
+
+    /** How much waits in the Summary. For any thread, and quick. */
+    SummaryCount count() {
+        return count;
+    }
+
+    private void countAgain() {
+        if (summary == null) {
+            count = SummaryCount.NOT_KNOWN;
+        } else if (count == SummaryCount.NOT_KNOWN || countedAt != summary.changes()) {
+            countedAt = summary.changes();
+            count = SummaryCount.of(summary.lines(System.currentTimeMillis(), shadow.book().rules()),
+                    summary.mayMissSome());
         }
     }
 
@@ -109,10 +138,16 @@ final class OpenLog {
     }
 
     private void open(Context context, Records in, GuardedRecords guarded) throws StoreException {
-        ShadowLog opened = new ShadowLog(in, guarded, LogNotes.rulesWereLost(context));
+        SummaryBook openedToo = new SummaryBook(in);
+        // With something in the Summary there were rules once, also if the log is empty.
+        ShadowLog opened = new ShadowLog(in, guarded, LogNotes.rulesWereLost(context) || !openedToo.isEmpty());
         opened.rememberMarks(marksBefore);
+        openedToo.rememberMarks(summaryMarksBefore);
         marksBefore = Collections.emptyList();
+        summaryMarksBefore = Collections.emptyList();
         shadow = opened;
+        summary = openedToo;
+        count = SummaryCount.NOT_KNOWN;
         store = in;
         couldNotOpen = false;
         LogNotes.started(context);
@@ -172,12 +207,28 @@ final class OpenLog {
             saveTrouble = "";
             return;
         }
-        withCare(app, ShadowLog::save);
+        withCare(app, log -> saveBoth());
         saveTrouble = trouble;
     }
 
+    /** Only for work that {@link #with} does. */
+    void saveBoth() throws StoreException {
+        try {
+            shadow.save();
+        } finally { // Trouble with the one must not hold up the other.
+            saveSummary();
+        }
+    }
+
+    private void saveSummary() throws StoreException {
+        if (summary.hasUnsaved()) {
+            shadow.book().keep(); // Always before the first page, as for the log.
+            summary.save();
+        }
+    }
+
     private boolean hasUnsaved() {
-        return shadow != null && shadow.hasUnsaved();
+        return shadow != null && (shadow.hasUnsaved() || summary.hasUnsaved());
     }
 
     /** Removes what is too old, once an hour at most. */
@@ -186,8 +237,13 @@ final class OpenLog {
         if (LogNotes.wasStarted(context) && Math.abs(now - tidiedAt) >= TIDY_EVERY_MS) {
             tidiedAt = now;
             withCare(context, log -> {
-                log.tidy(now);
-                log.book().finishTheMove();
+                try {
+                    log.tidy(now);
+                    log.book().finishTheMove();
+                } finally {
+                    summary.tidy(now, log.book().rules(), LogNotes.summaryErasedAt(context, now));
+                    saveSummary();
+                }
             });
             tidyTrouble = trouble;
             watch.oldLinesStay(!tidyTrouble.isEmpty());
@@ -199,13 +255,19 @@ final class OpenLog {
 
     // ---- Erasing --------------------------------------------------------------------------
 
-    /** Takes every line out of the log. The store and the rules stay. */
+    /** Takes every line out of the log and out of the Summary. The store and the rules stay. */
     void erase(Context app) {
         trouble = "";
         if (LogNotes.wasStarted(app)) { // Otherwise there is nothing to erase, and no store need be made.
             withCare(app, log -> {
-                log.erase();
-                LogNotes.rememberErased(app);
+                // Each is written down by itself, or what still shows on the phone would come back into it.
+                try {
+                    summary.erase();
+                    LogNotes.rememberSummaryErased(app);
+                } finally {
+                    log.erase();
+                    LogNotes.rememberErased(app);
+                }
             });
         }
         if (trouble.isEmpty()) {
@@ -215,10 +277,24 @@ final class OpenLog {
         }
     }
 
+    /** Takes every line out of the Summary only. */
+    void eraseSummary(Context app) {
+        trouble = "";
+        if (LogNotes.wasStarted(app)) {
+            withCare(app, log -> {
+                summary.erase();
+                LogNotes.rememberSummaryErased(app);
+            });
+        }
+    }
+
     /** The store is erased, or is about to be. Only the marks of what was logged are remembered. */
     void letGo() {
         marksBefore = shadow == null ? marksBefore : shadow.marks();
+        summaryMarksBefore = summary == null ? summaryMarksBefore : summary.marks();
         shadow = null;
+        summary = null;
+        count = SummaryCount.NOTHING_KEPT;
         store = null;
         trouble = "";
         saveTrouble = "";
@@ -264,6 +340,7 @@ final class OpenLog {
             // Without a log no store need be opened, or even made, to tell.
             rulesSeen.noLogYet(LogNotes.rulesWereLost(app));
             watch.noLogYet();
+            count = SummaryCount.NOTHING_KEPT;
         }
     }
 

@@ -44,6 +44,7 @@ final class NoticeReader {
         } catch (RuntimeException | StackOverflowError made) {
             notice.notUnderstood = true;
             notice.messages.clear();
+            notice.full = "";
             notice.chatId = 0;
         }
         return notice;
@@ -101,12 +102,38 @@ final class NoticeReader {
         }
         notice.mustStay |= isLonger(extras.getCharSequence(Notification.EXTRA_TITLE), LONGEST_NAME)
                 || isLonger(extras.getCharSequence(Notification.EXTRA_TEXT), LONGEST);
+        readFull(notice, extras);
         readBehind(notice, extras);
         notice.chat = cut(extras.getCharSequence(Notification.EXTRA_CONVERSATION_TITLE), LONGEST_NAME);
         notice.group = extras.getBoolean(Notification.EXTRA_IS_GROUP_CONVERSATION);
         readMessages(notice, extras);
         if (!notice.messages.isEmpty() || notice.category.equals(Notification.CATEGORY_MESSAGE)) {
             notice.chatId = Notice.chatIdOf(notice.app, shortcut);
+        }
+    }
+
+    /**
+     * The short text, the long one or the list of lines, whichever has the most in it. Apps differ in where they
+     * put the whole of it.
+     */
+    private static void readFull(Notice notice, Bundle extras) {
+        takeIfLonger(notice, extras.getCharSequence(Notification.EXTRA_TEXT));
+        takeIfLonger(notice, extras.getCharSequence(Notification.EXTRA_BIG_TEXT));
+        CharSequence[] lines = extras.getCharSequenceArray(Notification.EXTRA_TEXT_LINES);
+        if (lines != null) {
+            StringBuilder all = new StringBuilder();
+            for (int i = 0; i < lines.length && all.length() <= LONGEST; i++) {
+                all.append(i == 0 ? "" : "\n").append(cut(lines[i], LONGEST));
+            }
+            takeIfLonger(notice, all);
+        }
+    }
+
+    private static void takeIfLonger(Notice notice, CharSequence words) {
+        String read = cut(words, LONGEST);
+        if (ManyLines.longer(notice.full, read) != notice.full) {
+            notice.full = read;
+            notice.fullIsCut = isLonger(words, LONGEST);
         }
     }
 
@@ -146,7 +173,8 @@ final class NoticeReader {
             Person sender = each.getSenderPerson();
             Notice.Message message = new Notice.Message(
                     sender == null ? "" : cut(sender.getName(), LONGEST_NAME),
-                    cut(each.getText(), LONGEST), each.getTimestamp(), isOwner(sender, owner));
+                    cut(each.getText(), LONGEST), each.getTimestamp(), isOwner(sender, owner),
+                    isLonger(each.getText(), LONGEST));
             signs += message.sender.length() + message.text.length();
             notice.messages.add(0, message);
             notice.mustStay |= isLonger(each.getText(), LONGEST);
@@ -176,6 +204,12 @@ final class NoticeReader {
             return "";
         }
         return words.length() <= longest ? words.toString() : words.subSequence(0, longest).toString();
+    }
+
+    /** Whether it only sums up the others in its pack. An app can make one that cannot be read. */
+    static boolean isSummary(StatusBarNotification posted) {
+        Notification inside = posted.getNotification();
+        return inside != null && (inside.flags & Notification.FLAG_GROUP_SUMMARY) != 0;
     }
 
     /** Android's name for a notification. The app chooses a part of it, so it can be very long. */

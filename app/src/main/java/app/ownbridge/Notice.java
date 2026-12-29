@@ -17,12 +17,19 @@ final class Notice {
         final String text;
         final long sent;
         final boolean own;
+        /** Its text was longer than what was read. */
+        final boolean cut;
 
         Message(String sender, String text, long sent, boolean own) {
+            this(sender, text, sent, own, false);
+        }
+
+        Message(String sender, String text, long sent, boolean own, boolean cut) {
             this.sender = sender;
             this.text = text;
             this.sent = sent;
             this.own = own;
+            this.cut = cut;
         }
     }
 
@@ -55,6 +62,9 @@ final class Notice {
 
     String title = "";
     String text = "";
+    /** The longest text in it, which the owner sees when it is unfolded. If empty, {@link #text} is all. */
+    String full = "";
+    boolean fullIsCut;
     /** The name of the chat, if its app gives one. */
     String chat = "";
     boolean group;
@@ -68,6 +78,10 @@ final class Notice {
     /** A number, so that an id with a phone number in it is not kept as it is. */
     static long chatIdOf(String app, String id) {
         return id == null || id.isEmpty() ? 0 : LogEntry.markOf(app, "chat", id);
+    }
+
+    String fullest() {
+        return ManyLines.longer(text, full);
     }
 
     Notice(String app, String key, long posted) {

@@ -19,7 +19,7 @@ final class LogEntry {
     static final int LONGEST_NAME = 80;
     static final int LONGEST_LINE = 200;
     private static final int LONGEST_CATEGORY = 24;
-    private static final int LONGEST_APP = 255; // Android's own limit for the name of a package.
+    static final int LONGEST_APP = 255; // Android's own limit for the name of a package.
 
     /** What the Guardian would have done. It is saved as its place in this list, so only add at the end. */
     enum Level { RING, BUZZ, SHOW, DIGEST, LEFT_ALONE }

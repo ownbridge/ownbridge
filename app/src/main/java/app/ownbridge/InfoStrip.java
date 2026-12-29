@@ -23,8 +23,8 @@ import java.util.function.Consumer;
  * alarm. Below that are the four fixed ways into OwnBridge itself: Summary, Guardian, Assistant and
  * Librarian. They always show, also when a tab or the whole bar is off. A tap on the first two opens
  * their page, and on the other two, which have no page yet, their drawer. Each has its status under it.
- * Only the Guardian is built, so only its light means something. Below them is a box for what OwnBridge has to
- * tell, such as that the Guardian is asleep (see {@link News}). When there is
+ * Only the Guardian's light means something. The Summary's stays grey and says how much waits. Below them is a
+ * box for what OwnBridge has to tell, such as that the Guardian is asleep (see {@link News}). When there is
  * nothing it says so in a softer colour, and "All quiet" only if everything is known to be well. Other apps' widgets
  * do not go here. It needs no permission: Android tells any app when the next alarm clock goes off.
  */
@@ -37,6 +37,7 @@ final class InfoStrip {
     private final LinearLayout services;
     private final TextView newsBox;
     private final View guardian;
+    private final TextView summaryWords;
     private final Runnable lookAgain = this::lookAgainIfSeen;
     /** What the Guardian's place says now, or null before the first time. */
     private GuardianState.Status shown;
@@ -48,8 +49,9 @@ final class InfoStrip {
         strip = home.findViewById(R.id.info_strip);
         alarm = home.findViewById(R.id.info_alarm);
         services = home.findViewById(R.id.info_services);
-        addPlace(R.id.place_summary, Drawer.SUMMARY, R.string.nothing_yet,
-                () -> home.startActivity(new Intent(home, SummaryActivity.class)));
+        summaryWords = addPlace(R.id.place_summary, Drawer.SUMMARY, R.string.nothing_yet,
+                () -> home.startActivity(new Intent(home, SummaryActivity.class)))
+                .findViewById(R.id.service_status);
         guardian = addPlace(R.id.place_guardian, Drawer.GUARDIAN, R.string.not_set_up,
                 () -> home.startActivity(new Intent(home, GuardianActivity.class)));
         addPlace(R.id.place_assistant, Drawer.ASSISTANT, R.string.comes_later,
@@ -123,9 +125,34 @@ final class InfoStrip {
                     needsOwner ? R.drawable.light_attention : light(now), 0, 0, 0);
             showNews();
         }
+        showSummary(GuardianLog.summaryCount(), now, newest == News.ALL_QUIET);
         strip.removeCallbacks(lookAgain);
         // It stops by itself once the panel is shut or home is left. Showing the strip starts it again.
         strip.postDelayed(lookAgain, LOOK_AGAIN_MS);
+    }
+
+    private void showSummary(SummaryCount count, GuardianState.Status status, boolean allWell) {
+        String words = wordsFor(home, count, status, allWell);
+        if (!words.contentEquals(summaryWords.getText())) { // It is asked every second.
+            summaryWords.setText(words);
+        }
+    }
+
+    private static String wordsFor(Context context, SummaryCount count, GuardianState.Status status,
+            boolean allWell) {
+        switch (count.says(status, allWell)) {
+            case FOR_YOU:
+                return context.getString(R.string.summary_count_for_you, count.forYou);
+            case NEW:
+                return context.getString(R.string.summary_count_new, count.waiting);
+            case NOTHING_NEW:
+                return context.getString(R.string.summary_count_none);
+            case NOTHING_YET:
+                return context.getString(R.string.nothing_yet);
+            case NOT_KNOWN:
+            default:
+                return context.getString(R.string.summary_count_not_known);
+        }
     }
 
     /** What to tell now. The Guardian's page asks this too, so the two never say different things. */
@@ -146,7 +173,7 @@ final class InfoStrip {
         newsBox.setClickable(trouble);
     }
 
-    private static int wordsFor(News news) {
+    static int wordsFor(News news) {
         switch (news) {
             case NONE:
                 return R.string.news_none;
@@ -166,7 +193,7 @@ final class InfoStrip {
         }
     }
 
-    private static Class<? extends Activity> pageFor(News news) {
+    static Class<? extends Activity> pageFor(News news) {
         switch (news) {
             case ASLEEP:
                 return GuardianActivity.class;

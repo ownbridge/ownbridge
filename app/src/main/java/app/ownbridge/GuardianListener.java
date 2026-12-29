@@ -8,7 +8,8 @@ import android.service.notification.StatusBarNotification;
 
 /**
  * Android calls this for every notification on the phone, once the owner has given the access. It
- * counts them and hands them to the {@link GuardianLog}. It hides nothing and changes nothing.
+ * counts them and hands them to the {@link GuardianLog}, which keeps the log and the Summary. It hides
+ * nothing and changes nothing.
  *
  * <p>It runs inside the home screen's own process, so nothing may escape from it: every call from
  * Android goes through {@link #carefully}. A process of its own would keep home safe too, but two
@@ -53,10 +54,10 @@ public final class GuardianListener extends NotificationListenerService {
     }
 
     @Override
-    public void onNotificationRemoved(StatusBarNotification removed) {
+    public void onNotificationRemoved(StatusBarNotification removed, RankingMap ranking, int reason) {
         carefully(() -> {
             if (isForTheOwner(removed)) {
-                GuardianLog.removed(this, removed.getKey());
+                GuardianLog.removed(this, removed, reason);
             }
         });
     }

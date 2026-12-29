@@ -2,10 +2,8 @@
 // SPDX-License-Identifier: Apache-2.0
 package app.ownbridge;
 
-import java.util.ArrayList;
 import java.util.Collection;
 import java.util.LinkedHashMap;
-import java.util.List;
 import java.util.Map;
 
 /**
@@ -39,24 +37,30 @@ final class NoticeSorter {
             };
 
     /**
-     * The lines for the log. A message that was logged before is among them: the log itself knows
-     * those, also after a restart. Anything else comes once, and again only when its words change.
+     * What to keep of it. A message that was kept before is among it: the log and the Summary know
+     * those themselves, also after a restart. Anything else has a line for the log once, and again only when its
+     * words change. For the Summary it is marked instead, because more may stand under the same first line.
      *
      * @param rules what the owner decided, or null if that is not known
      */
-    List<LogEntry> sort(Notice notice, GuardianRules rules, long now) {
+    NoticeRules.Kept sort(Notice notice, GuardianRules rules, long now) {
         if (notice.summary && othersInPack(notice)) {
-            return new ArrayList<>(); // The others in the pack say it all.
+            return new NoticeRules.Kept(); // The others in the pack say it all.
         }
-        List<LogEntry> entries = NoticeRules.entries(notice, rules, now);
+        NoticeRules.Kept kept = NoticeRules.keep(notice, rules, now);
         int said = 0;
-        for (LogEntry each : entries) {
+        for (LogEntry each : kept.entries) {
             said = 31 * (31 * said + each.who.hashCode()) + each.line.hashCode();
         }
         Showing before = showing.remove(notice.key);
         showing.put(notice.key, new Showing(notice.pack, notice.summary, said));
         boolean known = before != null && (notice.lasting || before.said == said);
-        return known && notice.messages.isEmpty() ? new ArrayList<>() : entries;
+        kept.appeared = before == null;
+        if (known && notice.messages.isEmpty()) {
+            kept.entries.clear();
+            kept.again = true;
+        }
+        return kept;
     }
 
     /** It is no longer showing. If it comes back, it is a new one. */
