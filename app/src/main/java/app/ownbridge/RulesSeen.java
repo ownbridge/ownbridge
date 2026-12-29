@@ -37,7 +37,8 @@ final class RulesSeen {
 
     /** @return whether this gives a doubt, so that somebody has to look a second time soon */
     boolean saw(RuleBook.State found) {
-        boolean toldAlready = state == RuleBook.State.LOST || state == RuleBook.State.NOT_TRUSTED;
+        boolean toldAlready = state == RuleBook.State.LOST || state == RuleBook.State.NOT_TRUSTED
+                || state == RuleBook.State.LISTS_LOST;
         if (found == RuleBook.State.KNOWN) {
             doubted = false;
             state = found;

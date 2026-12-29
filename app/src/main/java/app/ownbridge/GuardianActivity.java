@@ -93,8 +93,8 @@ public final class GuardianActivity extends LookedActivity {
         content.addView(rows.note(getString(R.string.guardian_intro)));
         content.addView(rows.action(R.string.guardian_log, getString(R.string.guardian_log_summary),
                 () -> startActivity(new Intent(this, GuardianLogActivity.class))));
-        content.addView(rows.action(R.string.guardian_rules, getString(R.string.guardian_rules_summary),
-                () -> startActivity(new Intent(this, GuardianRulesActivity.class))));
+        content.addView(rows.action(R.string.lists, getString(R.string.lists_summary),
+                () -> startActivity(new Intent(this, GuardianListsActivity.class))));
         content.addView(rows.action(R.string.your_widgets, getString(R.string.your_widgets_summary),
                 () -> HomeActivity.showDrawer(this, Drawer.GUARDIAN)));
         content.addView(rows.header(R.string.section_guardian_status,
@@ -125,6 +125,9 @@ public final class GuardianActivity extends LookedActivity {
         } else if (news == News.RULES_NOT_TRUSTED) {
             content.addView(rows.action(R.string.guardian_rules_old, getString(R.string.news_rules_old),
                     () -> startActivity(new Intent(this, StorageActivity.class))));
+        } else if (news == News.LISTS_LOST) {
+            content.addView(rows.action(R.string.lists_lost, getString(R.string.news_lists_lost),
+                    () -> startActivity(new Intent(this, GuardianListsActivity.class))));
         }
         if (hasAccess) {
             seen = (TextView) rows.note("");

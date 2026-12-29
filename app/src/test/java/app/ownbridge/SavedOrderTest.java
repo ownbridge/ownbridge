@@ -32,6 +32,11 @@ public class SavedOrderTest {
 
     @Test
     public void whereALineOfTheSummaryCameFromKeepsItsPlaces() {
-        assertEquals("[PERSON, GROUP, APP, PROMO]", Arrays.toString(SummaryItem.Kind.values()));
+        assertEquals("[PERSON, GROUP, APP, PROMO, EMAIL]", Arrays.toString(SummaryItem.Kind.values()));
+    }
+
+    @Test
+    public void whatStandsOnAListKeepsItsPlaces() {
+        assertEquals("[APP, KIND, CHAT]", Arrays.toString(OwnerLists.What.values()));
     }
 }

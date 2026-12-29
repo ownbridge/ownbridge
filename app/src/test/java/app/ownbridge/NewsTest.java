@@ -41,6 +41,7 @@ public class NewsTest {
         assertEquals(News.LOG_STOPPED, News.of(AWAKE, GOOD, true, STOPPED, LOST));
         assertEquals(News.RULES_LOST, News.of(AWAKE, GOOD, true, WORKS, LOST));
         assertEquals(News.RULES_NOT_TRUSTED, News.of(AWAKE, GOOD, true, WORKS, RuleBook.State.NOT_TRUSTED));
+        assertEquals(News.LISTS_LOST, News.of(AWAKE, GOOD, true, WORKS, RuleBook.State.LISTS_LOST));
     }
 
     @Test

@@ -187,6 +187,8 @@ final class InfoStrip {
                 return R.string.news_log_stopped;
             case RULES_LOST:
                 return R.string.news_rules_lost;
+            case LISTS_LOST:
+                return R.string.news_lists_lost;
             case RULES_NOT_TRUSTED:
             default:
                 return R.string.news_rules_old;
@@ -200,6 +202,8 @@ final class InfoStrip {
             case LOG_STOPPED:
             case RULES_LOST:
                 return GuardianLogActivity.class;
+            case LISTS_LOST:
+                return GuardianListsActivity.class;
             case STORE_TROUBLE:
             case RULES_NOT_TRUSTED:
             default:

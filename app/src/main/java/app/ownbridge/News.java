@@ -19,7 +19,9 @@ enum News {
     /** The storage opens, but lines are not kept or not saved. */
     LOG_STOPPED,
     RULES_LOST,
-    RULES_NOT_TRUSTED;
+    RULES_NOT_TRUSTED,
+    /** All is kept, but nobody can tell what is important to the owner. */
+    LISTS_LOST;
 
     /**
      * What nobody could look at yet is no news, but it is not quiet either.
@@ -45,6 +47,9 @@ enum News {
         }
         if (rules == RuleBook.State.NOT_TRUSTED) {
             return RULES_NOT_TRUSTED;
+        }
+        if (rules == RuleBook.State.LISTS_LOST) {
+            return LISTS_LOST;
         }
         return storeLooked && log == LogWatch.State.WORKS && rules == RuleBook.State.KNOWN ? ALL_QUIET : NONE;
     }

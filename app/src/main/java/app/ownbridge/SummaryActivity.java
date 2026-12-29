@@ -31,9 +31,9 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * The Summary's page, opened from its icon above the pinned apps: what came in, one line for each chat, the important
- * things first. A tap on a line opens it out, with every message that is kept, in full. {@link SummaryLines} says what
- * stands where.
+ * The Summary's page, opened from its icon above the pinned apps: what came in, one line for each chat and for each
+ * app, the important things first. A tap on a line opens it out, with every message that is kept, in full.
+ * {@link SummaryLines} says what stands where.
  *
  * <p>It shows strangers' words, so nobody can take a picture of this page and it is not seen among the recent apps.
  * Those words stand between quotes in lines of their own, as plain text, so they cannot pass for ours. An empty page
@@ -44,7 +44,7 @@ public final class SummaryActivity extends LookedActivity {
 
     private final Handler main = new Handler(Looper.getMainLooper());
     private final Map<String, String> appNames = new HashMap<>();
-    /** The lines that are opened out, by their thread. */
+    /** The lines that are opened out, by their key. */
     private final Set<Long> opened = new HashSet<>();
     private boolean seenIsOpen;
 
@@ -87,6 +87,8 @@ public final class SummaryActivity extends LookedActivity {
             return WindowInsets.CONSUMED;
         });
         bottom.addView(rows.action(R.string.guardian_log_refresh, "", this::refresh));
+        bottom.addView(rows.action(R.string.lists, getString(R.string.lists_summary),
+                () -> startActivity(new Intent(this, GuardianListsActivity.class))));
         bottom.addView(rows.action(R.string.your_widgets, getString(R.string.your_widgets_summary),
                 () -> HomeActivity.showDrawer(this, Drawer.SUMMARY)));
         bottom.addView(rows.action(R.string.summary_erase, getString(R.string.summary_erase_summary),
@@ -144,6 +146,9 @@ public final class SummaryActivity extends LookedActivity {
         if (guardian == GuardianState.Status.NOT_SET_UP || guardian == GuardianState.Status.SWITCHED_OFF) {
             top.addView(rows.action(R.string.summary_no_access, getString(R.string.summary_no_access_summary),
                     () -> startActivity(new Intent(this, GuardianActivity.class))));
+        } else if (news == News.LISTS_LOST) {
+            top.addView(rows.action(R.string.lists_lost, getString(R.string.news_lists_lost),
+                    () -> startActivity(new Intent(this, GuardianListsActivity.class))));
         } else if (news.isTrouble()) {
             top.addView(rows.action(R.string.summary_not_all, getString(InfoStrip.wordsFor(news)),
                     () -> startActivity(new Intent(this, InfoStrip.pageFor(news)))));
@@ -204,8 +209,8 @@ public final class SummaryActivity extends LookedActivity {
     private void tap(Row row) {
         if (row.foldsSeen) {
             seenIsOpen = !seenIsOpen;
-        } else if (row.canBeTapped() && !opened.remove(row.line.thread)) {
-            opened.add(row.line.thread);
+        } else if (row.canBeTapped() && !opened.remove(row.line.key)) {
+            opened.add(row.line.key);
         }
         list.show(look.lines);
     }
@@ -216,9 +221,12 @@ public final class SummaryActivity extends LookedActivity {
         void show(SummaryLines lines) {
             shown = new ArrayList<>();
             if (look != null) {
-                shown.add(Row.heading(getString(R.string.summary_for_you), getString(R.string.summary_for_you_none)));
-                group(R.string.summary_people, lines.peopleAndApps);
-                group(R.string.summary_groups, lines.groupsAndPromos);
+                shown.add(Row.heading(getString(R.string.summary_for_you), !lines.forYou.isEmpty() ? ""
+                        : getString(look.listsChosen ? R.string.summary_for_you_none
+                                : R.string.summary_for_you_not_chosen)));
+                lines.forYou.forEach(this::add);
+                group(R.string.summary_people, "", lines.peopleAndApps);
+                group(R.string.summary_rest, getString(R.string.summary_rest_note), lines.theRest);
             }
             if (!lines.seen.isEmpty()) {
                 Row fold = Row.heading(getString(R.string.summary_seen, lines.seen.size()),
@@ -232,16 +240,16 @@ public final class SummaryActivity extends LookedActivity {
             notifyDataSetChanged();
         }
 
-        private void group(int name, List<SummaryLines.Line> lines) {
+        private void group(int name, String note, List<SummaryLines.Line> lines) {
             if (!lines.isEmpty()) {
-                shown.add(Row.heading(getString(name), ""));
+                shown.add(Row.heading(getString(name), note));
                 lines.forEach(this::add);
             }
         }
 
         private void add(SummaryLines.Line line) {
             shown.add(Row.of(line, null));
-            if (opened.contains(line.thread)) {
+            if (opened.contains(line.key)) {
                 line.messages.forEach(each -> shown.add(Row.of(line, each)));
             }
         }
@@ -288,23 +296,23 @@ public final class SummaryActivity extends LookedActivity {
         }
 
         private void showLine(LinearLayout view, SummaryLines.Line line) {
-            boolean open = opened.contains(line.thread);
+            boolean open = opened.contains(line.key);
             String app = quoted(nameOf(line.app));
             String name = line.isChat() && !line.who.isEmpty()
                     ? getString(R.string.log_line, app, quoted(line.who)) : app;
-            StringBuilder about = new StringBuilder(when(line.newest()));
+            StringBuilder about = new StringBuilder(when(line.front()));
             if (line.fresh > 0) {
                 about.append(" · ").append(getString(R.string.summary_new, line.fresh));
             }
             if (line.messages.size() > 1) {
                 about.append(" · ").append(getString(R.string.summary_messages, line.messages.size()));
             }
-            SummaryItem newest = line.newest();
+            SummaryItem front = line.front();
             if (!open) {
-                about.append(special(newest, false));
+                about.append(special(front, false));
             }
-            fill(view, 32, name, about.toString(), open ? "" : from(line, newest),
-                    open ? "" : quoted(newest.text), 2);
+            fill(view, 32, name, about.toString(), open ? "" : from(line, front),
+                    open ? "" : quoted(front.text), 2);
             view.setStateDescription(getString(open ? R.string.summary_line_open : R.string.summary_line_shut));
         }
 

@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 package app.ownbridge;
 
+import android.service.notification.NotificationListenerService;
 import android.service.notification.StatusBarNotification;
 
 import java.util.Arrays;
@@ -64,7 +65,7 @@ final class NoticeQueue {
             turnedAway.incrementAndGet();
             return;
         }
-        Notice notice = NoticeReader.read(posted, false);
+        Notice notice = NoticeReader.read(posted, false, listener.getCurrentRanking());
         thread.execute(() -> {
             noLongerWaits(app);
             listener.carefully(() -> handle(listener, notice));
@@ -107,10 +108,11 @@ final class NoticeQueue {
                 keys.add(NoticeReader.brief(each.getKey()));
             }
             sorter.keepOnly(keys);
+            NotificationListenerService.RankingMap ranking = listener.getCurrentRanking();
             Arrays.sort(showing, Comparator.comparingLong(StatusBarNotification::getPostTime));
             for (StatusBarNotification each : showing) {
                 if (listener.isForTheOwner(each)) {
-                    handle(listener, NoticeReader.read(each, true));
+                    handle(listener, NoticeReader.read(each, true, ranking));
                 }
             }
         }));

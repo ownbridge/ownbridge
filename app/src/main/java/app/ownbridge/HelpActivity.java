@@ -39,13 +39,25 @@ public final class HelpActivity extends LookedActivity {
                 R.string.private_store, R.string.help_private_store,
                 R.string.help_key_title, R.string.help_key),
         SUMMARY(R.string.help_summary, R.string.help_summary_intro,
+                R.string.help_order_title, R.string.help_order,
                 R.string.summary_for_you, R.string.help_summary_for_you,
                 R.string.summary_people, R.string.help_summary_people,
-                R.string.summary_groups, R.string.help_summary_groups,
+                R.string.summary_rest, R.string.help_summary_rest,
+                R.string.help_summary_lines_title, R.string.help_summary_lines,
                 R.string.help_summary_seen_title, R.string.help_summary_seen,
                 R.string.help_summary_count_title, R.string.help_summary_count,
                 R.string.help_summary_not_title, R.string.help_summary_not,
-                R.string.help_summary_kept_title, R.string.help_summary_kept);
+                R.string.help_summary_kept_title, R.string.help_summary_kept),
+        /** Its order is the same words as in {@link #SUMMARY}, so the two cannot say different things. */
+        LISTS(R.string.help_lists, R.string.help_lists_intro,
+                R.string.help_order_title, R.string.help_order,
+                R.string.help_lists_whatsapp_title, R.string.help_lists_whatsapp,
+                R.string.help_lists_uber_title, R.string.help_lists_uber,
+                R.string.help_lists_chats_title, R.string.help_lists_chats,
+                R.string.help_lists_noisy_title, R.string.help_lists_noisy,
+                R.string.help_lists_always_title, R.string.help_lists_always,
+                R.string.help_lists_now_title, R.string.help_lists_now,
+                R.string.help_lists_later_title, R.string.help_lists_later);
 
         final int name;
         final int intro;

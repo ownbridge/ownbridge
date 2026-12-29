@@ -39,7 +39,10 @@ final class SummaryBook {
     static final int BYTES_A_PAGE = 64 * 1024;
     private static final String PAGE = "summary.page.";
     private static final String OVER = "summary.over";
-    private static final int FORMAT = 1;
+    /** Since the lines say what kind of notification they were. An older page is read, and written as this. */
+    private static final int FORMAT = 2;
+    private static final int FORMAT_WITHOUT_KINDS = 1;
+    private static final int FORMAT_OF_OVER = 1;
     private static final int MOST_LINES_A_PAGE = BYTES_A_PAGE / 80 + 1;
     private static final int MOST_KNOWN = 20_000;
     /** A login code has no words here, so only the time tells that another one took its place. */
@@ -419,10 +422,21 @@ final class SummaryBook {
 
     // ---- Reading --------------------------------------------------------------------------
 
-    /** All of it as the page shows it. Nothing older than a week, also if it could not be removed yet. */
-    SummaryLines lines(long now, GuardianRules rules) {
-        return new SummaryLines(those(each -> each.at >= now - NoticeRules.KEEP_MS
-                && (rules == null || !rules.leavesOut(each.app))));
+    /**
+     * All of it as the page shows it.
+     *
+     * @param lists the owner's lists, or null if they are not known. Then only the plain rules count
+     */
+    SummaryLines lines(long now, GuardianRules rules, OwnerLists lists) {
+        return new SummaryLines(newestFirst(now, rules), lists == null ? OwnerLists.NONE : lists);
+    }
+
+    /** Every message. Nothing older than a week, also if it could not be removed yet. */
+    List<SummaryItem> newestFirst(long now, GuardianRules rules) {
+        List<SummaryItem> found = those(each -> each.at >= now - NoticeRules.KEEP_MS
+                && (rules == null || !rules.leavesOut(each.app)));
+        found.sort(SummaryItem.NEWEST_FIRST);
+        return found;
     }
 
     int over() {
@@ -541,14 +555,17 @@ final class SummaryBook {
 
     private static List<SummaryItem> readPage(byte[] saved) throws IOException {
         try (DataInputStream in = new DataInputStream(new ByteArrayInputStream(saved))) {
-            checkFormat(in);
+            int format = in.readUnsignedByte();
+            if (format != FORMAT && format != FORMAT_WITHOUT_KINDS) {
+                throw new IOException("Damaged, or from a newer OwnBridge");
+            }
             int many = in.readInt();
             if (many < 0 || many > MOST_LINES_A_PAGE) {
                 throw new IOException("A page of the Summary makes no sense");
             }
             List<SummaryItem> found = new ArrayList<>();
             for (int i = 0; i < many; i++) {
-                found.add(SummaryItem.read(in));
+                found.add(SummaryItem.read(in, format != FORMAT_WITHOUT_KINDS));
             }
             checkEnd(in);
             return found;
@@ -558,7 +575,7 @@ final class SummaryBook {
     private byte[] overBytes() throws StoreException {
         ByteArrayOutputStream bytes = new ByteArrayOutputStream();
         try (DataOutputStream out = new DataOutputStream(bytes)) {
-            out.writeByte(FORMAT);
+            out.writeByte(FORMAT_OF_OVER);
             out.writeInt(over);
             out.writeInt(overUnseen);
             out.writeLong(overAt);
@@ -577,7 +594,9 @@ final class SummaryBook {
                 return;
             }
             try (DataInputStream in = new DataInputStream(new ByteArrayInputStream(saved))) {
-                checkFormat(in);
+                if (in.readUnsignedByte() != FORMAT_OF_OVER) {
+                    throw new IOException("Damaged, or from a newer OwnBridge");
+                }
                 int many = in.readInt();
                 int unseen = in.readInt();
                 long when = in.readLong();
@@ -590,12 +609,6 @@ final class SummaryBook {
             }
         } catch (StoreException | IOException broken) {
             over = 0;
-        }
-    }
-
-    private static void checkFormat(DataInputStream in) throws IOException {
-        if (in.readUnsignedByte() != FORMAT) {
-            throw new IOException("Damaged, or from a newer OwnBridge");
         }
     }
 

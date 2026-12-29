@@ -73,11 +73,23 @@ final class Notice {
      * and someone who writes in the chat cannot. So a chat is known by this, and never by its name.
      */
     long chatId;
+    /**
+     * Made of the app and its own id for this kind of notification, such as its adverts, or 0. Android calls a kind
+     * a channel.
+     */
+    long kindId;
+    /** What its app calls that kind, or empty. */
+    String kindName = "";
     final List<Message> messages = new ArrayList<>();
 
     /** A number, so that an id with a phone number in it is not kept as it is. */
     static long chatIdOf(String app, String id) {
         return id == null || id.isEmpty() ? 0 : LogEntry.markOf(app, "chat", id);
+    }
+
+    /** The same for a kind. */
+    static long kindIdOf(String app, String id) {
+        return id == null || id.isEmpty() ? 0 : LogEntry.markOf(app, "kind", id);
     }
 
     String fullest() {

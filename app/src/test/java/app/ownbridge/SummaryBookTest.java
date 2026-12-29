@@ -11,6 +11,8 @@ import static org.junit.Assert.fail;
 import org.junit.Before;
 import org.junit.Test;
 
+import java.io.ByteArrayOutputStream;
+import java.io.DataOutputStream;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -118,7 +120,7 @@ public class SummaryBookTest {
     }
 
     private SummaryLines lines() {
-        return book.lines(NOW, GuardianRules.NONE);
+        return book.lines(NOW, GuardianRules.NONE, OwnerLists.NONE);
     }
 
     private static List<String> texts(SummaryLines.Line line) {
@@ -141,9 +143,9 @@ public class SummaryBookTest {
                 Arrays.asList(lines.peopleAndApps.get(0).app, lines.peopleAndApps.get(1).app));
         assertEquals(2, lines.peopleAndApps.size());
         assertEquals(Arrays.asList("shop", "chat"),
-                Arrays.asList(lines.groupsAndPromos.get(0).app, lines.groupsAndPromos.get(1).app));
-        assertEquals("Dads", lines.groupsAndPromos.get(1).who);
-        assertEquals("Bob", lines.groupsAndPromos.get(1).newest().sender);
+                Arrays.asList(lines.theRest.get(0).app, lines.theRest.get(1).app));
+        assertEquals("Dads", lines.theRest.get(1).who);
+        assertEquals("Bob", lines.theRest.get(1).newest().sender);
         assertEquals(4, lines.waiting());
         assertEquals(0, lines.seen.size());
     }
@@ -199,12 +201,15 @@ public class SummaryBookTest {
         deep.full = "Hello\nDear customer\nYour login code is 482913";
         take(deep);
         take(chat("chat", "x", false, from("Anna", "Look\nthe password is\nab12cd", NOW)));
-        assertEquals(3, lines().waiting());
+        assertEquals("the bank is one line", 2, lines().waiting());
+        assertEquals(2, line("bank").fresh);
+        assertEquals(1, line("chat").fresh);
         for (SummaryLines.Line line : lines().peopleAndApps) {
-            assertEquals(LogEntry.Withheld.CODE, line.newest().withheld);
-            assertEquals("", line.newest().text + line.newest().who + line.newest().sender);
+            for (SummaryItem each : line.messages) {
+                assertEquals(LogEntry.Withheld.CODE, each.withheld);
+                assertEquals("", each.text + each.who + each.sender);
+            }
         }
-        assertFalse(line("chat").app.isEmpty());
     }
 
     private SummaryLines.Line line(String app) {
@@ -454,7 +459,7 @@ public class SummaryBookTest {
         take(whole("other", "k", "", "Title", "Words", NOW));
         book.save();
         GuardianRules rules = GuardianRules.NONE.withLeftOut("app", true, NOW);
-        assertEquals("not shown, also before it is erased", 1, book.lines(NOW, rules).waiting());
+        assertEquals("not shown, also before it is erased", 1, book.lines(NOW, rules, OwnerLists.NONE).waiting());
         book.eraseApp("app");
         restart();
         assertEquals("other", lines().peopleAndApps.get(0).app);
@@ -539,7 +544,7 @@ public class SummaryBookTest {
         for (int i = 0; i < SummaryBook.MOST_IN_A_CHAT + 30; i++) {
             take(chat("chat", "a", true, from("Bob", "Message " + i, NOW - 1000 + i)));
         }
-        SummaryLines.Line dads = lines().groupsAndPromos.get(0);
+        SummaryLines.Line dads = lines().theRest.get(0);
         assertEquals(SummaryBook.MOST_IN_A_CHAT, dads.messages.size());
         assertEquals("Message " + (SummaryBook.MOST_IN_A_CHAT + 29), dads.newest().text);
         assertEquals(30, book.over());
@@ -610,7 +615,8 @@ public class SummaryBookTest {
         book.countOver(3, NOW);
         book.save();
         long later = NOW + 7 * DAY + 1;
-        assertEquals("not shown, also before it is removed", 0, book.lines(later, GuardianRules.NONE).waiting());
+        assertEquals("not shown, also before it is removed", 0,
+                book.lines(later, GuardianRules.NONE, OwnerLists.NONE).waiting());
         book.tidy(NOW + 6 * DAY, null, 0);
         assertEquals(1, lines().waiting());
         book.tidy(1000, null, 0);
@@ -639,13 +645,15 @@ public class SummaryBookTest {
         Notice dads = chat("chat", "d", true, from("Bob", "One\n\ntwo", NOW - 7),
                 new Notice.Message("", "Mine", 5, true, true));
         dads.late = true;
+        dads.kindId = 44;
+        dads.kindName = "Group messages";
         take(dads);
         book.countOver(7, NOW);
         assertTrue(book.mayMissSome());
         book.save();
-        SummaryLines.Line before = lines().groupsAndPromos.get(0);
+        SummaryLines.Line before = lines().theRest.get(0);
         restart();
-        SummaryLines.Line after = lines().groupsAndPromos.get(0);
+        SummaryLines.Line after = lines().theRest.get(0);
         assertEquals(7, book.over());
         assertTrue(book.mayMissSome());
         assertEquals(2, after.messages.size());
@@ -654,10 +662,62 @@ public class SummaryBookTest {
             SummaryItem other = after.messages.get(i);
             assertEquals(Arrays.asList(one.app, one.who, one.sender, one.text, one.kind, one.withheld, one.own,
                     one.cut, one.late, one.seen, one.at, one.sent, one.mark, one.markWithoutTime, one.thread,
-                    one.place, one.number),
+                    one.place, one.kindId, one.kindName, one.number),
                     Arrays.asList(other.app, other.who, other.sender, other.text, other.kind, other.withheld,
                     other.own, other.cut, other.late, other.seen, other.at, other.sent, other.mark,
-                    other.markWithoutTime, other.thread, other.place, other.number));
+                    other.markWithoutTime, other.thread, other.place, other.kindId, other.kindName, other.number));
+        }
+    }
+
+    /** A page as 0.3.169 wrote it, before a line said what kind of notification it was. */
+    @Test
+    public void aPageOfTheVersionBeforeIsReadAndWrittenAsANewOne() throws Exception {
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        DataOutputStream out = new DataOutputStream(bytes);
+        out.writeByte(1);
+        out.writeInt(2);
+        for (int i = 1; i <= 2; i++) {
+            for (String each : new String[] {"mail", "Bank", "", "Statement " + i}) {
+                out.writeUTF(each);
+            }
+            out.writeByte(2); // An app.
+            out.writeByte(0);
+            for (int j = 0; j < 4; j++) {
+                out.writeBoolean(false);
+            }
+            for (long each : new long[] {NOW, NOW - 9 + i, 100 + i, 0, 200 + i, 200 + i, i}) {
+                out.writeLong(each);
+            }
+        }
+        memory.all.put("summary.page.0", bytes.toByteArray());
+        restart();
+        assertEquals(0, book.damagedPages());
+        assertEquals(Arrays.asList("Statement 2", "Statement 1"), texts(line("mail")));
+        assertEquals(0, line("mail").newest().kindId);
+        book.seen(202);
+        book.save();
+        restart();
+        assertEquals("it is new until it is seen", 1, line("mail").fresh);
+        assertEquals("Statement 1", line("mail").front().text);
+        assertEquals(2, memory.all.get("summary.page.0")[0]);
+    }
+
+    /** Its app's own word for a kind. Not if no words may be kept, but a login code has a kind like any other. */
+    @Test
+    public void theNameOfAKindFollowsTheRulesForWords() {
+        Notice code = whole("bank", "c", "", "Bank", "Your code is 482913", NOW);
+        Notice secret = whole("bank", "s", "", "Bank", "Hello", NOW);
+        secret.secret = true;
+        for (Notice each : Arrays.asList(code, secret)) {
+            each.kindId = 5;
+            each.kindName = "Sign-in";
+            take(each);
+        }
+        assertEquals(2, line("bank").messages.size());
+        for (SummaryItem each : line("bank").messages) {
+            assertEquals("", each.text);
+            assertEquals(5, each.kindId);
+            assertEquals(each.withheld == LogEntry.Withheld.CODE ? "Sign-in" : "", each.kindName);
         }
     }
 
@@ -798,6 +858,8 @@ public class SummaryBookTest {
                     new Notice.Message(words(random), words(random), random.nextLong(), random.nextBoolean()))
                     : whole("a", "k" + random.nextInt(9), "", words(random), words(random), NOW + i);
             notice.full = words(random);
+            notice.kindId = random.nextInt(4);
+            notice.kindName = words(random);
             take(notice);
             if (random.nextInt(9) == 0) {
                 seen(notice);

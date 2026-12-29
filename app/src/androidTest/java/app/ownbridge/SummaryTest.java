@@ -42,6 +42,7 @@ import java.util.concurrent.TimeUnit;
 public class SummaryTest {
     private static final String CHAT = "com.somebody.chat";
     private static final String MAIL = "com.somebody.mail";
+    private static final String MONITOR = "com.somebody.monitor";
     /** Android's number for an app that was updated. It is not among those that apps can use by name. */
     private static final int BY_AN_UPDATE = 5;
 
@@ -73,7 +74,7 @@ public class SummaryTest {
         String words = "Some_words_" + System.currentTimeMillis();
         GuardianLogTest.shell("cmd notification post -t A_title sum-real " + words);
         GuardianLogTest.until("it is not there", () -> of("com.android.shell").stream()
-                .anyMatch(each -> each.newest().text.equals(words)));
+                .flatMap(each -> each.messages.stream()).anyMatch(each -> each.text.equals(words)));
     }
 
     @Test
@@ -94,7 +95,7 @@ public class SummaryTest {
         post(as(MAIL, "lines", builder().setContentTitle("Two").setContentText("2 new")
                 .setStyle(new Notification.InboxStyle().addLine("First line").addLine("Second line"))));
         List<String> texts = new ArrayList<>();
-        of(MAIL).forEach(each -> texts.add(each.newest().text));
+        only(MAIL).messages.forEach(each -> texts.add(each.text));
         assertTrue(texts.toString(), texts.contains("Lunch\nAt one?"));
         assertTrue(texts.toString(), texts.contains("First line\nSecond line"));
     }
@@ -197,6 +198,85 @@ public class SummaryTest {
         assertEquals(1, of(MAIL).size());
     }
 
+    // ---- The owner's lists ----------------------------------------------------------------
+
+    /** What Ben checks as 171, 172 and 176, all in one. */
+    @Test
+    public void theListsPutThingsAtTheTopAndAtTheBottom() throws Exception {
+        post(chat("anna", false, message("Anna", "One")));
+        post(chat("bob", false, message("Bob", "Two")));
+        for (int i = 0; i < 5; i++) {
+            post(as(MONITOR, "m" + i, builder().setContentTitle("Noise").setContentText("Heard " + i)));
+        }
+        post(as(MAIL, "e1", builder().setCategory(Notification.CATEGORY_EMAIL).setContentText("Letter one")));
+        post(as(MAIL, "e2", builder().setCategory(Notification.CATEGORY_EMAIL).setContentText("Letter two")));
+        assertEquals("each email has a line", 2, of(MAIL).size());
+        assertEquals("the monitor has one", 5, only(MONITOR).fresh);
+        assertTrue(in(look().lines.peopleAndApps, MONITOR));
+
+        long anna = Notice.chatIdOf(CHAT, "anna");
+        list(lists -> lists.with(OwnerLists.Entry.app(CHAT), false)
+                .with(OwnerLists.Entry.chat(CHAT, anna, "Anna", false), true)
+                .with(OwnerLists.Entry.kind(MONITOR, Notice.kindIdOf(MONITOR, "test"), ""), true));
+        for (int i = 0; i < 2; i++) { // And once more after a restart.
+            SummaryLines lines = look().lines;
+            assertTrue(in(lines.forYou, MONITOR));
+            assertEquals(1, lines.forYou.stream().filter(each -> each.key == anna).count());
+            assertTrue("Bob is on the black list with his app", in(lines.theRest, CHAT));
+            assertFalse(in(lines.peopleAndApps, CHAT));
+            assertEquals("home hears of it at once", 2, GuardianLog.summaryCount().forYou);
+            LockedStorage.restart();
+        }
+        assertEquals("", GuardianLogTest.change(done -> GuardianLog.leaveOut(context, CHAT, true, false, done)));
+        assertEquals("nothing of an app that is left out stays on a list", 1, lists().lists.white().size());
+        assertEquals(0, lists().lists.black().size());
+    }
+
+    /** A kind has a name if Android knows it: the test's own notifications go through a real channel. */
+    @Test
+    public void aRealNotificationSaysWhatKindItIs() throws Exception {
+        String words = "Of_a_kind_" + System.currentTimeMillis();
+        GuardianLogTest.shell("cmd notification post -t A_title sum-kind " + words);
+        GuardianLogTest.until("its kind is not there", () -> lists().kinds.stream()
+                .anyMatch(each -> each.app.equals("com.android.shell") && !each.name.isEmpty()));
+    }
+
+    /** Lists from a newer OwnBridge, say. The Summary goes on, and says so. */
+    @Test
+    public void listsThatCannotBeReadAreToldAndNothingElseStops() throws Exception {
+        list(lists -> lists.with(OwnerLists.Entry.app(CHAT), true));
+        LockedStorage.working(context).guarded().put(RuleBook.LISTS, new byte[] {99});
+        LockedStorage.restart();
+        post(chat("anna", false, message("Anna", "One")));
+        assertEquals("One", only(CHAT).newest().text);
+        assertTrue(in(look().lines.peopleAndApps, CHAT));
+        assertTrue(lists().listsAreLost);
+        GuardianLog.askSoon();
+        GuardianLogTest.until("home does not hear of it", () -> {
+            GuardianLog.follow(context);
+            return GuardianLog.rulesNow() == RuleBook.State.LISTS_LOST;
+        });
+        try (ActivityScenario<SummaryActivity> page = ActivityScenario.launch(SummaryActivity.class)) {
+            assertNotNull(shows(page, context.getString(R.string.lists_lost)));
+        }
+        assertEquals("", GuardianLogTest.change(done -> GuardianLog.startListsAgain(context, done)));
+        assertEquals(0, lists().lists.white().size());
+        list(lists -> lists.with(OwnerLists.Entry.app(CHAT), true));
+        assertTrue(in(look().lines.forYou, CHAT));
+    }
+
+    private static boolean in(List<SummaryLines.Line> lines, String app) {
+        return lines.stream().anyMatch(each -> each.app.equals(app));
+    }
+
+    private void list(GuardianLog.ListChange change) throws Exception {
+        assertEquals("", GuardianLogTest.change(done -> GuardianLog.changeLists(context, change, done)));
+    }
+
+    private GuardianLog.ListsLook lists() throws InterruptedException {
+        return GuardianListsTest.look(context);
+    }
+
     // ---- The page and the icon ------------------------------------------------------------
 
     @Test
@@ -292,7 +372,7 @@ public class SummaryTest {
         SummaryLines lines = look().lines;
         List<SummaryLines.Line> found = new ArrayList<>();
         for (List<SummaryLines.Line> each : java.util.Arrays.asList(lines.forYou, lines.peopleAndApps,
-                lines.groupsAndPromos, lines.seen)) {
+                lines.theRest, lines.seen)) {
             each.stream().filter(line -> line.app.equals(app)).forEach(found::add);
         }
         return found;

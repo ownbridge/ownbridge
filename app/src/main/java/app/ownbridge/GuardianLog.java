@@ -52,11 +52,32 @@ final class GuardianLog {
         /** Something may have come in that is not here. */
         boolean mayMissSome;
         String trouble = "";
+        /** The owner put something on a list once. */
+        boolean listsChosen;
+    }
+
+    /** What the page with the owner's lists shows. */
+    static final class ListsLook {
+        /** Null if they are not known. */
+        OwnerLists lists = OwnerLists.NONE;
+        /** The rules are known, and the lists are not. */
+        boolean listsAreLost;
+        GuardianRules rules = GuardianRules.NONE;
+        /** What else can go on a list, but for the apps. */
+        List<OwnerLists.Entry> chats = Collections.emptyList();
+        List<OwnerLists.Entry> kinds = Collections.emptyList();
+        List<ListChoices.Offer> offers = Collections.emptyList();
+        String trouble = "";
     }
 
     /** Makes new rules of the ones there are. */
     interface RuleChange {
         GuardianRules to(GuardianRules rules) throws StoreException;
+    }
+
+    /** Makes new lists of the ones there are. */
+    interface ListChange {
+        OwnerLists to(OwnerLists lists) throws StoreException;
     }
 
     /** Work on the store itself. */
@@ -123,10 +144,42 @@ final class GuardianLog {
                 LOG.saveWhatWaits(app);
                 LOG.forTheOwner(app, log -> {
                     SummaryBook summary = LOG.summary();
-                    look.lines = summary.lines(System.currentTimeMillis(), log.book().rules());
+                    look.lines = summary.lines(System.currentTimeMillis(), log.book().rules(),
+                            log.book().lists());
+                    look.listsChosen = log.book().lists() != null && log.book().lists().chosen();
                     look.over = summary.over() + QUEUE.turnedAway();
                     look.damagedPages = summary.damagedPages();
                     look.mayMissSome = summary.mayMissSome() || QUEUE.turnedAway() > 0;
+                });
+            }
+            look.trouble = LOG.troubleToTell();
+            shown.accept(look);
+        });
+    }
+
+    /** Reads the owner's lists and what could go on them, and hands that over on the log's own thread. */
+    static void lookAtLists(Context context, Consumer<ListsLook> shown) {
+        Context app = context.getApplicationContext();
+        WORK.execute(() -> {
+            ListsLook look = new ListsLook();
+            LOG.tidy(app);
+            if (LogNotes.wasStarted(app) || LogNotes.rulesWereLost(app)) {
+                look.lists = null; // Until they were seen. The store may not open.
+                look.rules = null;
+            }
+            if (LogNotes.wasStarted(app)) {
+                LOG.lookForRulesNow(); // The owner is looking.
+                LOG.forTheOwner(app, log -> {
+                    RuleBook book = log.book();
+                    look.listsAreLost = book.listsAreLost();
+                    look.rules = book.rules();
+                    look.lists = book.lists();
+                    if (look.lists != null) {
+                        long now = System.currentTimeMillis();
+                        look.chats = ListChoices.chats(log.newestFirst(now), look.rules, look.lists);
+                        look.kinds = ListChoices.kinds(LOG.summary().newestFirst(now, look.rules), look.lists);
+                        look.offers = ListChoices.offers(look.rules, look.lists);
+                    }
                 });
             }
             look.trouble = LOG.troubleToTell();
@@ -149,7 +202,14 @@ final class GuardianLog {
                 }
             } finally { // Whatever went wrong with the log, this must not be left.
                 if (out) {
-                    LOG.summary().eraseApp(app);
+                    try {
+                        LOG.summary().eraseApp(app);
+                    } finally { // The names of its chats are on the lists.
+                        OwnerLists lists = book.lists();
+                        if (lists != null && lists.withoutApp(app) != lists) {
+                            book.changeLists(lists.withoutApp(app));
+                        }
+                    }
                 }
             }
         }, done);
@@ -161,6 +221,23 @@ final class GuardianLog {
             RuleBook book = log.book();
             book.change(change.to(known(book)));
         }, done);
+    }
+
+    /** Changes the owner's lists. The caller must have checked that it is the owner who asks. */
+    static void changeLists(Context context, ListChange change, Consumer<String> done) {
+        change(context, log -> {
+            RuleBook book = log.book();
+            known(book);
+            if (book.lists() == null) {
+                throw new StoreException("Your lists cannot be read. Start them again first");
+            }
+            book.changeLists(change.to(book.lists()));
+        }, done);
+    }
+
+    /** For lists that cannot be read. If they can after all, they stay as they are. */
+    static void startListsAgain(Context context, Consumer<String> done) {
+        change(context, log -> log.book().startListsAgain(), done);
     }
 
     /** For rules that are lost. If they are known after all, they stay as they are. */

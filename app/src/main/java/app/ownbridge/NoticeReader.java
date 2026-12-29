@@ -3,9 +3,11 @@
 package app.ownbridge;
 
 import android.app.Notification;
+import android.app.NotificationChannel;
 import android.app.Person;
 import android.os.Bundle;
 import android.os.Parcelable;
+import android.service.notification.NotificationListenerService;
 import android.service.notification.StatusBarNotification;
 
 import java.util.Arrays;
@@ -29,12 +31,19 @@ final class NoticeReader {
 
     /** Only for one of the owner's own profile. */
     static Notice read(StatusBarNotification posted, boolean late) {
+        return read(posted, late, null);
+    }
+
+    /** @param ranking what Android says about all that is showing, for the name of its kind. Or null */
+    static Notice read(StatusBarNotification posted, boolean late, NotificationListenerService.RankingMap ranking) {
         Notice notice = new Notice(posted.getPackageName(), brief(posted.getKey()),
                 posted.getPostTime());
         notice.late = late;
         try {
             Notification inside = posted.getNotification();
             readKind(notice, inside);
+            notice.kindId = Notice.kindIdOf(notice.app, inside.getChannelId());
+            notice.kindName = nameOfKind(posted, ranking);
             notice.pack = brief(posted.getGroupKey());
             notice.summary = (inside.flags & Notification.FLAG_GROUP_SUMMARY) != 0;
             notice.secret = inside.visibility == Notification.VISIBILITY_SECRET;
@@ -46,8 +55,24 @@ final class NoticeReader {
             notice.messages.clear();
             notice.full = "";
             notice.chatId = 0;
+            notice.kindName = "";
         }
         return notice;
+    }
+
+    /**
+     * What its app calls this kind of notification. Android can keep a kind of its own for one chat, and that bears
+     * the name of a person, so then there is none.
+     */
+    private static String nameOfKind(StatusBarNotification posted, NotificationListenerService.RankingMap ranking) {
+        NotificationListenerService.Ranking found = new NotificationListenerService.Ranking();
+        if (ranking == null || !ranking.getRanking(posted.getKey(), found)) {
+            return "";
+        }
+        NotificationChannel kind = found.getChannel();
+        return kind == null || kind.getConversationId() != null
+                || !kind.getId().equals(posted.getNotification().getChannelId())
+                ? "" : cut(kind.getName(), LONGEST_NAME);
     }
 
     private static void readKind(Notice notice, Notification inside) {
