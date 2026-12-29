@@ -65,6 +65,10 @@ done
 echo "=== $failures of $rounds rounds failed"
 [ "$failures" -eq 0 ]
 if [ -n "${TESTS:-}" ]; then
+  mkdir -p screens
+  for f in 0-sheet 0-remove 0-remove-lit 0-pinned 0-menu 1-sheet 1-remove 1-remove-lit 1-pinned 1-menu; do
+    adb exec-out run-as $APP cat files/look-$f.png > "screens/$f.png"
+  done
   exit 0 # A hunt for named tests stops here.
 fi
 echo "=== Comms, the app that goes online"
