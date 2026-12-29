@@ -14,6 +14,7 @@ The layout follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
 - In settings, under Tab bar, a switch for each tab and one for the whole bar. A tab that is off keeps its widgets, name, icon and place. At least three tabs stay on, unless you switch the whole bar off.
 - You can have up to twelve tabs of your own. Eight tabs fit on the bar at a time, OwnBridge's own among them.
 - For the makers, and not part of a release: a test bench, a side app in the repository that tries AIs on made-up lists. For notifications it asks for one of five steps, from junk to act now. It fetches open models in the background, on a page that shows how far each is and why one failed. OwnBridge and Comms do not use it and do not change.
+- For the makers: a phone test that once failed without a known cause now says what the home screen was doing.
 
 ### Changed
 

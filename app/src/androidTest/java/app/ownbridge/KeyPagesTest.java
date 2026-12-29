@@ -436,10 +436,30 @@ public class KeyPagesTest {
 
     private static void openPanel(ActivityScenario<HomeActivity> home) {
         Waits.until(home, "no focus", HomeActivity::hasWindowFocus);
-        home.onActivity(activity -> activity.findViewById(R.id.app_button).performClick());
-        Waits.until(home, "the icons did not show", activity ->
-                activity.findViewById(R.id.info_services).isShown()
-                        && activity.findViewById(R.id.info_services).getHeight() > 0);
+        String[] before = new String[1];
+        home.onActivity(activity -> {
+            before[0] = state(activity);
+            activity.findViewById(R.id.app_button).performClick();
+            before[0] += "; just after the tap: " + state(activity);
+        });
+        if (!Waits.within(home, Waits.LONG_MS, activity -> activity.findViewById(R.id.info_services).isShown()
+                && activity.findViewById(R.id.info_services).getHeight() > 0)) {
+            home.onActivity(activity -> {
+                throw new AssertionError("the icons did not show. Before: " + before[0] + "; now: " + state(activity));
+            });
+        }
+    }
+
+    /** What home is doing, for when a test on the virtual phone fails only sometimes. */
+    private static String state(HomeActivity activity) {
+        View services = activity.findViewById(R.id.info_services);
+        return "home " + System.identityHashCode(activity) + (activity.isFinishing() ? " finishing" : "")
+                + (activity.hasWindowFocus() ? " has focus" : " no focus") + ", window "
+                + activity.getWindow().getDecorView().getWindowVisibility() + ", root "
+                + activity.findViewById(R.id.root).getVisibility() + ", panel "
+                + activity.findViewById(R.id.panel).getVisibility() + ", icons " + services.getVisibility() + " high "
+                + services.getHeight() + (services.isLayoutRequested() ? " waiting for a layout" : "") + ", drawer "
+                + activity.findViewById(R.id.drawer).getVisibility();
     }
 
     private static boolean isOpen(HomeActivity activity) {
