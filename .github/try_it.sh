@@ -71,7 +71,7 @@ if [ -n "${TESTS:-}" ]; then
     python3 -c "
 import base64,io
 from PIL import Image
-p=Image.open('screens/$f.png').convert('RGB'); p.thumbnail((1000,1300)); o=io.BytesIO(); p.save(o,'JPEG',quality=80)
+p=Image.open('screens/$f.png').convert('RGB'); p.thumbnail((1000,1300)); o=io.BytesIO(); p.save(o,'PNG' if 'sheet' in '$f' else 'JPEG')
 print('PICTURE','$f',base64.b64encode(o.getvalue()).decode())"
   done
   exit 0 # A hunt for named tests stops here.
