@@ -160,7 +160,8 @@ public class SummaryTest {
 
     /** Erased while the phone's clock was ahead. That must not count once the time has come. */
     @Test
-    public void aTimeOfErasingThatIsStillToComeIsForgotten() {
+    public void aTimeOfErasingThatIsStillToComeIsForgotten() throws Exception {
+        endEmpty(); // Asleep, or the Guardian forgets that time itself when something real comes in.
         android.content.SharedPreferences saved = context.getSharedPreferences("guardian", Context.MODE_PRIVATE);
         long now = System.currentTimeMillis();
         saved.edit().putLong("log.erased.at", now + 5_000).putLong("summary.erased.at", now + 9_000).commit();
