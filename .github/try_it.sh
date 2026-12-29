@@ -65,9 +65,14 @@ done
 echo "=== $failures of $rounds rounds failed"
 [ "$failures" -eq 0 ]
 if [ -n "${TESTS:-}" ]; then
-  mkdir -p screens
+  mkdir -p screens; python3 -m pip -q install pillow
   for f in 0-sheet 0-remove 0-remove-lit 0-pinned 0-menu 1-sheet 1-remove 1-remove-lit 1-pinned 1-menu; do
     adb exec-out run-as $APP cat files/look-$f.png > "screens/$f.png"
+    python3 -c "
+import base64,io
+from PIL import Image
+p=Image.open('screens/$f.png').convert('RGB'); p.thumbnail((1000,1300)); o=io.BytesIO(); p.save(o,'JPEG',quality=80)
+print('PICTURE','$f',base64.b64encode(o.getvalue()).decode())"
   done
   exit 0 # A hunt for named tests stops here.
 fi
