@@ -16,6 +16,8 @@ The layout follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
 - New drawings, all made of one chevron and one line: Summary, Guardian, Assistant, Librarian, Remove, undo and redo.
 - The app button is still a drawbridge, but now it goes up with your swipe. Down is home, up is your pinned apps, and up with water under it is all apps.
 - A new launcher icon, the bridge when it is down. Comms has the same one.
+- In a tab's drawer, Add widget, Undo, Redo and Edit tab are now in a menu under three dots at the top right, so your widgets get the room at the bottom. Undo and Redo say what they will change and leave the menu open. An empty drawer still has its own Add widget button.
+- In the Guardian's drawer, "Set up and status" and "Log" are in that menu too.
 
 ## [0.3.156] - 2026-12-29
 

@@ -206,7 +206,9 @@ pages() {
     tap_text "Music"; shot "8-$theme-edit" 2
     tap_text "Remove tab"; shot "8-$theme-remove" 2; back
     tap_id tab_guardian; shot "8-$theme-drawer" 2; back
-    tap_id tab_music; shot "8-$theme-drawer-own" 2; back
+    tap_id tab_music; shot "8-$theme-drawer-own" 2
+    # Back shuts the menu first, and then the drawer.
+    tap_id drawer_more; shot "8-$theme-drawer-menu" 2; back; back
     tap_id app_button; shot "8-$theme-pinned" 2
     tap_id place_summary; shot "8-$theme-summary-page" 2; back
     tap_id app_button; shot "8-$theme-all" 2; back
@@ -237,6 +239,7 @@ guardian() {
   adb shell pm clear "$APP" >/dev/null; adb shell cmd package set-home-activity "$APP/.HomeActivity"
   adb shell input keyevent KEYCODE_HOME; sleep 5
   tap_id tab_guardian; shot 8-guardian-drawer 2
+  tap_id drawer_more; shot 8-guardian-menu 2
   tap_id guardian_page; shot 8-guardian-not-set-up 2
   tap_what "What does this mean?"; shot 8-help-status 2; back
   adb shell cmd notification allow_listener "$listener"; sleep 5
@@ -244,7 +247,7 @@ guardian() {
   adb shell input keyevent KEYCODE_HOME; sleep 2; back
   tap_id app_button; shot 8-guardian-place 3; back
   # The log blocks pictures, so this one must come out black. What it says is printed instead.
-  tap_id tab_guardian; sleep 2; tap_id guardian_log; shot 8-guardian-log-must-be-black 3
+  tap_id tab_guardian; sleep 2; tap_id drawer_more; sleep 2; tap_id guardian_log; shot 8-guardian-log-must-be-black 3
   adb shell uiautomator dump /sdcard/ui.xml >/dev/null
   adb shell cat /sdcard/ui.xml | grep -oE 'text="[^"]+"' | head -40
   tap_text "Apps to log"; sleep 3; adb shell uiautomator dump /sdcard/ui.xml >/dev/null

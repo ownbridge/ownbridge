@@ -244,6 +244,7 @@ public class FloatingBarTest {
         java.util.Map<String, ?> before = new java.util.HashMap<>(prefs.getAll());
         float dp = context.getResources().getDisplayMetrics().density;
         try (ActivityScenario<HomeActivity> home = ActivityScenario.launch(HomeActivity.class)) {
+            Waits.inFront(home);
             home.onActivity(activity -> {
                 assertEquals(960, activity.widgetDesk().desktopLayout().in("desktop").get(0).id);
                 assertEquals("off the bar, and kept", 1, activity.widgetDesk().widgetCount("NOTEPAD"));
@@ -254,7 +255,7 @@ public class FloatingBarTest {
                     assertEquals(each.name(), Math.round(heightOf(each) * dp),
                             widgets.getChildAt(0).getLayoutParams().height);
                     assertEquals(each == Drawer.MUSIC,
-                            activity.findViewById(R.id.undo_widget).isEnabled());
+                            Waits.menuLine(activity, R.id.undo_widget).isEnabled());
                     activity.onBackPressed();
                     assertEquals(View.GONE, activity.findViewById(R.id.drawer).getVisibility());
                 }
@@ -429,7 +430,7 @@ public class FloatingBarTest {
             Waits.until(home, "the bin did not take it", activity -> ids(activity).equals("901"));
             home.onActivity(activity -> {
                 assertFalse("the bins are gone", activity.desktop().bins().isShown());
-                activity.findViewById(R.id.undo_widget).performClick();
+                Waits.menuLine(activity, R.id.undo_widget).performClick();
                 assertEquals("902,901", ids(activity));
             });
         }

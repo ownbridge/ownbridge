@@ -79,6 +79,20 @@ final class Waits {
         return now[0];
     }
 
+    /** The home screen is in front. Only then can a menu open over it. */
+    static void inFront(ActivityScenario<HomeActivity> home) {
+        until(home, "the home screen never got focus", HomeActivity::hasWindowFocus);
+    }
+
+    /** A line of the open drawer's menu, which is opened first if it is shut. */
+    static View menuLine(HomeActivity activity, int id) {
+        DrawerMenu menu = activity.tabDrawers().menu();
+        if (menu.line(id) == null) {
+            activity.findViewById(R.id.drawer_more).performClick();
+        }
+        return menu.line(id);
+    }
+
     /** The first thing on the desktop, or null if there is nothing there. */
     static View firstOnDesktop(HomeActivity activity) {
         return ((ViewGroup) activity.findViewById(R.id.desktop_grid)).getChildAt(0);

@@ -215,7 +215,7 @@ public class OwnTabsTest {
 
                 activity.findViewById(R.id.tab_health).performClick();
                 assertEquals(1, shownWidgets(activity));
-                activity.findViewById(R.id.undo_widget).performClick();
+                Waits.menuLine(activity, R.id.undo_widget).performClick();
                 assertEquals(0, shownWidgets(activity));
                 assertEquals("undo in the drawer puts it back", 1, in(activity, "desktop"));
             });
@@ -254,7 +254,7 @@ public class OwnTabsTest {
         }
     }
 
-    // ---- Holding a tab, and the button in its drawer ----------------------------------------
+    // ---- Holding a tab, and the menu in its drawer ----------------------------------------
 
     @Test
     public void holdingATabAndLettingGoOffersToChangeOrRemoveIt() {
@@ -278,24 +278,26 @@ public class OwnTabsTest {
     }
 
     @Test
-    public void theButtonInTheDrawerChangesTheTabThatIsOpen() {
+    public void theMenuInTheDrawerChangesTheTabThatIsOpen() {
         widgets.edit().putString("history.MUSIC", "at=0\nStart\t901,MUSIC,160").commit();
         try (ActivityScenario<HomeActivity> home = ActivityScenario.launch(HomeActivity.class)) {
             ready(home);
             home.onActivity(activity -> {
                 activity.findViewById(R.id.tab_guardian).performClick();
                 assertEquals("a fixed tab can be edited", View.GONE,
-                        activity.findViewById(R.id.edit_tab).getVisibility());
+                        Waits.menuLine(activity, R.id.edit_tab).getVisibility());
                 activity.findViewById(R.id.drawer_close).performClick();
                 activity.findViewById(R.id.tab_music).performClick();
             });
-            click("Edit");
+            click("More for this tab");
+            click("Edit tab");
             type("Radio");
             click("Save");
             Waits.until(home, "the open drawer has the old name", activity -> "Radio".contentEquals(
                     ((TextView) activity.findViewById(R.id.drawer_title)).getText()));
             home.onActivity(activity -> assertEquals(1, shownWidgets(activity)));
-            click("Edit");
+            click("More for this tab");
+            click("Edit tab");
             click("Remove tab");
             click("Remove");
             Waits.until(home, "the drawer of a removed tab stays open", activity ->

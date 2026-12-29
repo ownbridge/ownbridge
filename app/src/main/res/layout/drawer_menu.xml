@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The lines of a drawer's menu (see DrawerMenu). It scrolls on a low screen or with large text. -->
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:clipToPadding="false"
+    android:paddingVertical="8dp">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical">
+
+        <TextView
+            android:id="@+id/undo_widget"
+            style="@style/MenuLine.WithIcon"
+            android:drawableStart="@drawable/ic_undo" />
+
+        <TextView
+            android:id="@+id/redo_widget"
+            style="@style/MenuLine.WithIcon"
+            android:drawableStart="@drawable/ic_redo" />
+
+        <TextView
+            android:id="@+id/add_widget"
+            style="@style/MenuLine"
+            android:text="@string/add_widget" />
+
+        <TextView
+            android:id="@+id/edit_tab"
+            style="@style/MenuLine"
+            android:text="@string/edit_this_tab" />
+
+        <TextView
+            android:id="@+id/guardian_page"
+            style="@style/MenuLine"
+            android:text="@string/guardian_page" />
+
+        <TextView
+            android:id="@+id/guardian_log"
+            style="@style/MenuLine"
+            android:text="@string/guardian_log" />
+    </LinearLayout>
+</ScrollView>

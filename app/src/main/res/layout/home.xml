@@ -289,30 +289,13 @@
                     android:textSize="14sp" />
             </LinearLayout>
 
-            <Button
-                android:id="@+id/edit_tab"
-                style="@style/RoundButton"
-                android:layout_width="72dp"
-                android:layout_marginStart="8dp"
-                android:text="@string/edit"
-                android:visibility="gone" />
+            <!-- Everything that is not used every day (see DrawerMenu). -->
+            <ImageButton
+                android:id="@+id/drawer_more"
+                style="@style/Cross"
+                android:contentDescription="@string/drawer_more"
+                android:src="@drawable/ic_more" />
         </LinearLayout>
-
-        <Button
-            android:id="@+id/guardian_page"
-            style="@style/RoundButton"
-            android:layout_width="match_parent"
-            android:layout_marginTop="16dp"
-            android:text="@string/guardian_page"
-            android:visibility="gone" />
-
-        <Button
-            android:id="@+id/guardian_log"
-            style="@style/RoundButton"
-            android:layout_width="match_parent"
-            android:layout_marginTop="8dp"
-            android:text="@string/guardian_log"
-            android:visibility="gone" />
 
         <TextView
             android:id="@+id/drawer_body"
@@ -322,6 +305,16 @@
             android:paddingHorizontal="16dp"
             android:textColor="@color/text"
             android:textSize="16sp" />
+
+        <!-- Only in an empty drawer, or a new owner may not find the menu. -->
+        <Button
+            android:id="@+id/add_first_widget"
+            style="@style/RoundButton.Main"
+            android:layout_width="160dp"
+            android:layout_marginStart="16dp"
+            android:layout_marginTop="16dp"
+            android:text="@string/add_widget"
+            android:visibility="gone" />
 
         <!-- The thin bar shows only when there is more than fits. It sits in the drawer's own
              margin, so it takes no room from the widgets. -->
@@ -345,39 +338,5 @@
                 android:layout_height="wrap_content"
                 android:orientation="vertical" />
         </ScrollView>
-
-        <!-- They share the width, and their words shrink when the phone's text is large. -->
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:gravity="center_vertical"
-            android:orientation="horizontal">
-
-            <Button
-                android:id="@+id/undo_widget"
-                style="@style/RoundButton"
-                android:layout_width="0dp"
-                android:layout_weight="5"
-                android:text="@string/undo"
-                android:drawableStart="@drawable/ic_undo" />
-
-            <Button
-                android:id="@+id/redo_widget"
-                style="@style/RoundButton"
-                android:layout_width="0dp"
-                android:layout_weight="5"
-                android:layout_marginStart="8dp"
-                android:text="@string/redo"
-                android:drawableStart="@drawable/ic_redo" />
-
-            <Button
-                android:id="@+id/add_widget"
-                style="@style/RoundButton.Main"
-                android:layout_width="0dp"
-                android:layout_weight="7"
-                android:layout_marginStart="8dp"
-                android:text="@string/add_widget" />
-        </LinearLayout>
     </LinearLayout>
 </FrameLayout>
