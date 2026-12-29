@@ -6,9 +6,9 @@ import java.io.IOException;
 import java.util.Arrays;
 
 /**
- * Where the {@link GuardianRules} are kept: in the guarded settings, so that an old copy put back is
- * noticed. As long as nobody knows what the owner decided there are no rules at all, not even empty ones.
- * Then nothing may be hidden, and no words may be logged.
+ * Where the {@link GuardianRules} and the {@link OwnerLists} are kept: in the guarded settings, so that an old
+ * copy put back is noticed. As long as nobody knows what the owner decided there are no rules at all, not
+ * even empty ones. Then nothing may be hidden, and no words may be logged.
  *
  * <p>Up to 0.3.96 the list of apps to leave out was a record of its own. It is moved here once: written,
  * read back, and only then removed. If that is cut short, the old list still counts, and the next start
@@ -25,6 +25,8 @@ import java.util.Arrays;
 final class RuleBook {
     /** The name of the rules among the guarded settings. */
     static final String RULES = "guardian.rules";
+    /** The name of the owner's two lists among the guarded settings. */
+    static final String LISTS = "guardian.lists";
     /** The record that the list of apps to leave out had up to 0.3.96. */
     static final String OLD_LIST = "log.choices";
 
@@ -40,7 +42,9 @@ final class RuleBook {
         /** What is there may be an old copy. The owner has to settle that on the Storage page first. */
         NOT_TRUSTED,
         /** Nobody has been able to look since something went wrong or changed. */
-        LOOK_AGAIN
+        LOOK_AGAIN,
+        /** Only for {@link #standing}: the rules are known, but the owner's lists cannot be read. */
+        LISTS_LOST
     }
 
     private final Records records;
@@ -49,6 +53,8 @@ final class RuleBook {
     private final boolean storeIsNew;
     private State state = State.LOOK_AGAIN;
     private GuardianRules rules;
+    /** Null if they are not known. */
+    private OwnerLists lists;
     /** False if there are no rules in the store yet, not even empty ones. */
     private boolean kept;
     /** The old list is there and could not be read. That can be damage, or one bad moment. */
@@ -75,10 +81,26 @@ final class RuleBook {
         return rules;
     }
 
+    /** The owner's lists, or null if they are not known. Not known are they also if the rules are not. */
+    OwnerLists lists() {
+        return lists;
+    }
+
+    /** The rules are known, but there are lists that make no sense to this OwnBridge. They may be from a newer one. */
+    boolean listsAreLost() {
+        return state == State.KNOWN && lists == null;
+    }
+
+    /** How the rules and the lists stand together, to tell the owner. */
+    State standing() {
+        return listsAreLost() ? State.LISTS_LOST : state;
+    }
+
     /** Something else changed the guarded settings, so what is known here no longer counts. */
     void lookAgain() {
         state = State.LOOK_AGAIN;
         rules = null;
+        lists = null;
     }
 
     /** Looks how things stand if that is not known. Throws if it still cannot be told. */
@@ -119,6 +141,63 @@ final class RuleBook {
                     : "The Guardian's rules cannot be read");
         }
         save(next);
+    }
+
+    void changeLists(OwnerLists next) throws StoreException {
+        lookIfNeeded();
+        if (state != State.KNOWN || lists == null) {
+            throw new StoreException("Your lists cannot be read");
+        }
+        saveLists(next);
+    }
+
+    /**
+     * Nothing of an app that is left out stays on the lists, as the names of its chats are among them. That is done
+     * when it is left out, but it can be cut short, and an older version does not do it.
+     */
+    void takeLeftOutAppsOffLists() throws StoreException {
+        lookIfNeeded();
+        if (state != State.KNOWN || lists == null) {
+            return;
+        }
+        OwnerLists next = lists;
+        for (String app : rules.leftOutApps()) {
+            next = next.withoutApp(app);
+        }
+        if (next != lists) {
+            saveLists(next);
+        }
+    }
+
+    /** The owner starts again with empty lists, because they cannot be read. The rules stay. */
+    void startListsAgain() throws StoreException {
+        lookAgain();
+        lookIfNeeded();
+        if (listsAreLost()) {
+            saveLists(OwnerLists.NONE);
+        }
+    }
+
+    /** If this throws, the same goes as for {@link #save}. */
+    private void saveLists(OwnerLists next) throws StoreException {
+        // With something else among the guarded settings, rules that are not there yet would look lost.
+        finishTheMove();
+        keep();
+        byte[] bytes = next.bytes();
+        StoreException trouble = null;
+        try {
+            guarded.put(LISTS, bytes);
+        } catch (StoreException failed) {
+            trouble = failed;
+        }
+        try {
+            look();
+        } catch (StoreException noAnswer) {
+            throw trouble != null ? trouble : noAnswer;
+        }
+        if (state != State.KNOWN || lists == null || !Arrays.equals(bytes, lists.bytes())) {
+            throw trouble != null ? trouble : new StoreException("Your lists were not saved");
+        }
     }
 
     /**
@@ -189,9 +268,11 @@ final class RuleBook {
             return;
         }
         byte[] saved = guarded.get(RULES);
+        byte[] savedLists = guarded.get(LISTS);
         if (saved != null) {
             try {
                 know(GuardianRules.read(saved), true);
+                lists = readLists(savedLists);
                 oldListWasGood = false; // It is of no use any more.
                 removeOldList();
             } catch (IOException fromANewerOne) {
@@ -201,6 +282,15 @@ final class RuleBook {
             lookAtOldList();
         } else {
             state = State.LOST; // The owner started the guarded settings again, on the Storage page.
+        }
+    }
+
+    /** Null if they make no sense here. That is no reason to give up the rules, but the owner must know. */
+    private static OwnerLists readLists(byte[] saved) {
+        try {
+            return saved == null ? OwnerLists.NONE : OwnerLists.read(saved);
+        } catch (IOException fromANewerOne) {
+            return null;
         }
     }
 
@@ -233,6 +323,7 @@ final class RuleBook {
 
     private void know(GuardianRules found, boolean inTheStore) {
         rules = found;
+        lists = OwnerLists.NONE; // Until somebody finds others.
         kept = inTheStore;
         state = State.KNOWN;
     }

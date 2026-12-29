@@ -21,8 +21,10 @@
     <!-- The lines of the Guardian's log, and its page with a switch for each app. -->
     <item name="guardian_log_list" type="id" />
     <item name="guardian_apps_content" type="id" />
-    <!-- The list of rows in the page of the Guardian's rules. -->
-    <item name="guardian_rules_content" type="id" />
+    <!-- The page with the owner's lists: all of it, its search field and its rows. -->
+    <item name="guardian_lists_page" type="id" />
+    <item name="guardian_lists_search" type="id" />
+    <item name="guardian_lists_content" type="id" />
     <!-- The rows of the page with the log in numbers, and its text. -->
     <item name="guardian_summary_content" type="id" />
     <item name="guardian_summary_text" type="id" />

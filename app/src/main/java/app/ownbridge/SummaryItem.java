@@ -5,6 +5,7 @@ package app.ownbridge;
 import java.io.DataInputStream;
 import java.io.DataOutputStream;
 import java.io.IOException;
+import java.util.Comparator;
 
 /**
  * One message or other notification in the Summary, with its words in full. Those come from strangers, unless
@@ -15,12 +16,14 @@ import java.io.IOException;
  */
 final class SummaryItem {
     static final int LONGEST_TEXT = 2000;
+    static final Comparator<SummaryItem> NEWEST_FIRST = Comparator.comparingLong((SummaryItem each) -> each.sent)
+            .thenComparingLong(each -> each.number).reversed();
 
     /**
      * Where it came from, as far as plain rules can tell. It is saved as its place in this list, so only add at the
      * end.
      */
-    enum Kind { PERSON, GROUP, APP, PROMO }
+    enum Kind { PERSON, GROUP, APP, PROMO, EMAIL }
 
     final String app;
     /** The chat, the sender or the title. Empty if the words are not kept. */
@@ -48,12 +51,15 @@ final class SummaryItem {
     final long thread;
     /** A number made of Android's name for the notification it was in, to know what went away with it. */
     final long place;
+    /** What its app calls this kind of notification, as a number and by name. See {@link Notice#kindId}. */
+    final long kindId;
+    final String kindName;
     /** The order in which they came. The {@link SummaryBook} gives it. */
     final long number;
 
     private SummaryItem(String app, String who, String sender, String text, Kind kind, LogEntry.Withheld withheld,
             boolean own, boolean cut, boolean late, boolean seen, long at, long sent, long mark,
-            long markWithoutTime, long thread, long place, long number) {
+            long markWithoutTime, long thread, long place, long kindId, String kindName, long number) {
         boolean keep = withheld == LogEntry.Withheld.NOTHING;
         ManyLines clean = new ManyLines(keep ? text : "", LONGEST_TEXT);
         this.app = OneLine.fromFile(app, LogEntry.LONGEST_APP);
@@ -72,6 +78,10 @@ final class SummaryItem {
         this.markWithoutTime = markWithoutTime;
         this.thread = thread;
         this.place = place;
+        this.kindId = kindId;
+        // Not if no words of it may be kept at all. That it was a login code says nothing about its kind.
+        this.kindName = keep || withheld == LogEntry.Withheld.CODE
+                ? OneLine.fromFile(kindName, LogEntry.LONGEST_NAME) : "";
         this.number = number;
     }
 
@@ -91,7 +101,7 @@ final class SummaryItem {
         return new SummaryItem(entry.app, entry.who, entry.sender, message.text,
                 entry.group ? Kind.GROUP : Kind.PERSON, entry.withheld, entry.own, message.cut, entry.late,
                 entry.own, entry.at, entry.sent, mark, withoutTime,
-                entry.chatId != 0 ? entry.chatId : place, place, 0);
+                entry.chatId != 0 ? entry.chatId : place, place, notice.kindId, notice.kindName, 0);
     }
 
     /** A notification that is not a list of messages. */
@@ -99,11 +109,12 @@ final class SummaryItem {
         long place = placeOf(notice.app, notice.key);
         String text = entry.withheld == LogEntry.Withheld.NOTHING ? notice.fullest() : "";
         Kind kind = notice.category.equals("msg") ? notice.group ? Kind.GROUP : Kind.PERSON
-                : notice.category.equals("promo") ? Kind.PROMO : Kind.APP;
+                : notice.category.equals("promo") ? Kind.PROMO
+                : notice.category.equals("email") ? Kind.EMAIL : Kind.APP;
         return new SummaryItem(entry.app, entry.who, "", text, kind, entry.withheld, false, notice.fullIsCut,
                 entry.late, false, entry.at, entry.sent,
                 LogEntry.markOf("whole", "" + entry.mark, "" + place, text), 0,
-                entry.chatId != 0 ? entry.chatId : place, place, 0);
+                entry.chatId != 0 ? entry.chatId : place, place, notice.kindId, notice.kindName, 0);
     }
 
     /** Only a number, because the name of a notification can hold a phone number. */
@@ -132,7 +143,8 @@ final class SummaryItem {
     /** The same words, but sent anew. Only for one without a time to trust, or its mark would tell that by itself. */
     SummaryItem sentAnew() {
         return new SummaryItem(app, who, sender, text, kind, withheld, own, cut, late, seen, at, sent,
-                LogEntry.markOf("anew", "" + mark, "" + sent), markWithoutTime, thread, place, number);
+                LogEntry.markOf("anew", "" + mark, "" + sent), markWithoutTime, thread, place, kindId, kindName,
+                number);
     }
 
     /** A number for exactly these words in this place, whenever they came. */
@@ -142,7 +154,7 @@ final class SummaryItem {
 
     private SummaryItem with(boolean isSeen, long time, long inPlace, long next) {
         return new SummaryItem(app, who, sender, text, kind, withheld, own, cut, late, isSeen, time, sent, mark,
-                markWithoutTime, thread, inPlace, next);
+                markWithoutTime, thread, inPlace, kindId, kindName, next);
     }
 
     /** Whether it says the same as another one that is still waiting in the same place, as far as a first line goes. */
@@ -156,7 +168,7 @@ final class SummaryItem {
 
     /** About how many bytes it takes when saved, and never fewer. */
     int size() {
-        return 80 + 3 * (app.length() + who.length() + sender.length() + text.length());
+        return 80 + 3 * (app.length() + who.length() + sender.length() + text.length() + kindName.length());
     }
 
     void write(DataOutputStream out) throws IOException {
@@ -176,17 +188,23 @@ final class SummaryItem {
         out.writeLong(markWithoutTime);
         out.writeLong(thread);
         out.writeLong(place);
+        out.writeLong(kindId);
+        out.writeUTF(kindName);
         out.writeLong(number);
     }
 
-    /** Cuts and cleans what it reads as if it were new, and refuses what makes no sense. */
-    static SummaryItem read(DataInputStream in) throws IOException {
+    /**
+     * Cuts and cleans what it reads as if it were new, and refuses what makes no sense.
+     *
+     * @param withKind false for one from 0.3.169, which did not know what kind of notification it was
+     */
+    static SummaryItem read(DataInputStream in, boolean withKind) throws IOException {
         SummaryItem item = new SummaryItem(in.readUTF(), in.readUTF(), in.readUTF(), in.readUTF(),
                 LogEntry.oneOf(Kind.values(), in.readUnsignedByte()),
                 LogEntry.oneOf(LogEntry.Withheld.values(), in.readUnsignedByte()),
                 in.readBoolean(), in.readBoolean(), in.readBoolean(), in.readBoolean(),
                 in.readLong(), in.readLong(), in.readLong(), in.readLong(), in.readLong(), in.readLong(),
-                in.readLong());
+                withKind ? in.readLong() : 0, withKind ? in.readUTF() : "", in.readLong());
         if (item.number < 1 || item.number == Long.MAX_VALUE) {
             throw new IOException("A line of the Summary makes no sense");
         }

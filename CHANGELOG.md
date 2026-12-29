@@ -10,6 +10,21 @@ The layout follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
 ### Added
 
 - For the makers, and not part of a release: a test bench, a side app in the repository that tries AIs on made-up lists. For notifications it asks for one of five steps, from junk to act now. It fetches open models in the background, on a page that shows how far each is and why one failed. OwnBridge and Comms do not use it and do not change.
+- Lists, a page of the Guardian's and of the Summary's. Put on the white list what is important to you: an app, one kind of its notifications, or a chat. It then stands at the top of the Summary, under "For you", and the icon above your pinned apps counts it. An app or a kind on the black list stands at the bottom. A chat can only go on the white list. For now that is all the lists do: your phone rings and shows everything as before.
+- "How the lists work", behind the "?" on that page, with the order in plain words.
+- OwnBridge asks for your fingerprint, face or screen lock before the first change of each visit to that page.
+
+### Changed
+
+- The Summary has one line for all of an app, but for chats and emails, so a noisy app no longer fills the page. A chat and an email have a line of their own. Emails that came in before this version stand together until they are a week old or erased.
+- The page Rules is gone, and the lists take its place. What you chose there is offered once as a start, and nothing goes on a list unless you say so. The log still goes by your old choices.
+- If you leave an app out of the log, it goes off your lists too.
+- An older OwnBridge cannot read the new Summary. Before you go back to one, use "Erase the Summary". Your lists stay.
+
+## [0.3.169] - 2026-12-29
+
+### Added
+
 - The Summary page lists what came in, one line for each chat or app, the newest first. Tap a line to read its messages in full. People and apps stand above groups and adverts, and what you have seen goes to a folded part at the bottom. Plain rules decide that, without AI, and a "?" on the page says which. Nothing is cleared or silenced: your phone rings and shows everything as before.
 - **New: OwnBridge now keeps your messages in full, for 7 days, in locked storage on this phone.** Before, it kept only the first line, in the Guardian's log. It keeps no words of what looks like a login code, though it can miss one. Calls, alarms and what is going on, such as music, are not in the Summary. Neither are apps that you switched off under "Apps to log".
 - The Summary's icon above your pinned apps says how many lines have something new, or that it does not know.
@@ -337,7 +352,8 @@ The first public version. It was not put on the Releases page.
 - Locked storage: two encrypted stores on the phone. One opens by itself, the other only with your fingerprint, face or screen lock. Nothing is stored in them yet.
 - No internet permission. The app asks for three permissions, listed in `permissions.txt`.
 
-[Unreleased]: https://github.com/ownbridge/ownbridge/compare/v0.3.161...HEAD
+[Unreleased]: https://github.com/ownbridge/ownbridge/compare/v0.3.169...HEAD
+[0.3.169]: https://github.com/ownbridge/ownbridge/releases/tag/v0.3.169
 [0.3.161]: https://github.com/ownbridge/ownbridge/releases/tag/v0.3.161
 [0.3.156]: https://github.com/ownbridge/ownbridge/releases/tag/v0.3.156
 [0.3.134]: https://github.com/ownbridge/ownbridge/releases/tag/v0.3.134

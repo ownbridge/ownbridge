@@ -140,8 +140,6 @@ public final class GuardianLogActivity extends LookedActivity {
                     only = picked == 0 ? null : LogEntry.Level.values()[picked - 1];
                     render();
                 }), () -> HelpActivity.open(this, HelpActivity.Subject.LEVELS)));
-        top.addView(rows.action(R.string.guardian_rules, getString(R.string.guardian_rules_summary),
-                () -> startActivity(new Intent(this, GuardianRulesActivity.class))));
         top.addView(rows.action(R.string.guardian_log_apps, getString(R.string.guardian_log_apps_summary),
                 () -> startActivity(new Intent(this, GuardianAppsActivity.class))));
         top.addView(rows.action(R.string.log_summary, getString(R.string.log_summary_summary),

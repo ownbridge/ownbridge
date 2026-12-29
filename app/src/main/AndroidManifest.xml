@@ -102,10 +102,11 @@
             android:theme="@style/SettingsTheme" />
 
         <activity
-            android:name=".GuardianRulesActivity"
+            android:name=".GuardianListsActivity"
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden"
             android:exported="false"
-            android:theme="@style/SettingsTheme" />
+            android:theme="@style/SettingsTheme"
+            android:windowSoftInputMode="stateHidden|adjustResize" />
 
         <activity
             android:name=".CommsActivity"

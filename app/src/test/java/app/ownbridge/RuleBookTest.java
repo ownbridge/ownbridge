@@ -204,6 +204,144 @@ public class RuleBookTest {
         assertTrue("" + refused, refused > 5_000);
     }
 
+    // ---- The owner's lists ----------------------------------------------------------------
+
+    private static final OwnerLists.Entry ANNA = OwnerLists.Entry.chat("chat", 7, "Anna", false);
+
+    private static OwnerLists listed() throws StoreException {
+        return OwnerLists.NONE.with(ANNA, true);
+    }
+
+    @Test
+    public void theListsAndTheRulesLeaveEachOtherAlone() throws Exception {
+        RuleBook book = store.open(true);
+        assertEquals(0, book.lists().white().size());
+        book.changeLists(listed());
+        assertEquals("rules came first, or they would look lost", RuleBook.State.KNOWN, store.open(false).state());
+        book.change(some());
+        assertEquals(1, book.lists().white().size());
+        book.changeLists(book.lists().with(OwnerLists.Entry.app("shop"), false));
+        assertArrayEquals(some().bytes(), book.rules().bytes());
+        RuleBook later = store.open(false);
+        assertArrayEquals(some().bytes(), later.rules().bytes());
+        assertEquals(1, later.lists().white().size());
+        assertEquals(1, later.lists().black().size());
+        assertEquals(RuleBook.State.KNOWN, later.standing());
+    }
+
+    /** The first thing on a list while the apps to leave out still have to be moved out of their old record. */
+    @Test
+    public void aListBeforeTheMoveIsDoneLosesNoRules() throws Exception {
+        store.all.put(RuleBook.OLD_LIST, oldList("work", Long.MAX_VALUE));
+        store.stopAfter = 0;
+        RuleBook book = store.open(false);
+        try {
+            book.changeLists(listed());
+            fail("it is full");
+        } catch (StoreException right) {
+            assertTrue(book.rules().leavesOut("work"));
+            assertEquals(0, book.lists().white().size());
+        }
+        store.stopAfter = -1;
+        book.changeLists(listed());
+        RuleBook later = store.open(false);
+        assertTrue(later.rules().leavesOut("work"));
+        assertEquals(1, later.lists().white().size());
+    }
+
+    /** Stopped at each step, before or after it was done: the old lists or the new ones, and the rules always. */
+    @Test
+    public void aChangeOfTheListsThatIsCutShortIsDoneOrNot() throws Exception {
+        for (int way = 0; way < 4; way++) {
+            Store each = new Store();
+            RuleBook book = each.open(true);
+            book.change(some());
+            each.stopAfter = way < 2 ? 0 : -1;
+            each.stopHavingDoneIt = way == 1;
+            each.counter.stopBeforeRaising = way == 2;
+            boolean done = true;
+            try {
+                book.changeLists(listed());
+            } catch (StoreException stopped) {
+                done = false;
+            }
+            each.stopAfter = -1;
+            each.counter.stopBeforeRaising = false;
+            RuleBook later = each.open(false);
+            assertArrayEquals("way " + way, some().bytes(), later.rules().bytes());
+            assertTrue("way " + way, !done || later.lists().white().size() == 1);
+            later.changeLists(listed());
+            assertEquals(1, each.open(false).lists().white().size());
+        }
+    }
+
+    @Test
+    public void listsThatMakeNoSenseDoNotTakeTheRulesWithThem() throws Exception {
+        RuleBook book = store.open(true);
+        book.change(some());
+        store.guarded.put(RuleBook.LISTS, new byte[] {99});
+        book = store.open(false);
+        assertEquals(RuleBook.State.KNOWN, book.state());
+        assertEquals(RuleBook.State.LISTS_LOST, book.standing());
+        assertNull(book.lists());
+        assertTrue(book.rules().mayHide("chat"));
+        book.change(book.rules().withMayHide("chat", false));
+        assertArrayEquals("they may be from a newer OwnBridge", new byte[] {99}, store.guarded.get(RuleBook.LISTS));
+        try {
+            book.changeLists(listed());
+            fail("only the owner may give them up");
+        } catch (StoreException right) {
+            assertTrue(book.listsAreLost());
+        }
+        book.startListsAgain();
+        assertEquals(0, store.open(false).lists().white().size());
+        assertEquals(RuleBook.State.KNOWN, store.open(false).standing());
+    }
+
+    @Test
+    public void startingAgainWipesNoListsThatCanBeReadAfterAll() throws Exception {
+        RuleBook book = store.open(true);
+        book.changeLists(listed());
+        book.startListsAgain();
+        assertEquals(1, book.lists().white().size());
+        store.badReads = 1; // One bad read of the record looks like damage of the whole.
+        try {
+            book.startListsAgain();
+        } catch (StoreException right) {
+            assertNull(book.lists());
+        }
+        assertEquals(1, store.open(false).lists().white().size());
+    }
+
+    /** As when an older version left it out, or when it was cut short after the first of the two. */
+    @Test
+    public void anAppThatIsLeftOutGoesOffTheListsLaterToo() throws Exception {
+        RuleBook book = store.open(true);
+        book.changeLists(listed().with(OwnerLists.Entry.app("shop"), false));
+        book.change(GuardianRules.NONE.withLeftOut("chat", true, NOW));
+        book = store.open(false);
+        assertEquals(1, book.lists().white().size());
+        book.takeLeftOutAppsOffLists();
+        assertEquals(0, store.open(false).lists().white().size());
+        assertEquals(1, store.open(false).lists().black().size());
+        store.stopAfter = 0; // Nothing is written if there is nothing to do.
+        book.takeLeftOutAppsOffLists();
+        assertTrue(book.rules().leavesOut("chat"));
+    }
+
+    @Test
+    public void anOldCopyOfTheListsIsNotUsed() throws Exception {
+        RuleBook book = store.open(true);
+        book.changeLists(listed());
+        byte[] before = store.all.get(GUARDED);
+        book.changeLists(book.lists().without(ANNA));
+        store.all.put(GUARDED, before);
+        book = store.open(false);
+        assertEquals(RuleBook.State.NOT_TRUSTED, book.standing());
+        assertNull(book.lists());
+        assertFalse("that is told as trouble with the rules", book.listsAreLost());
+    }
+
     // ---- The move out of the old list -----------------------------------------------------
 
     @Test

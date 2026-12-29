@@ -26,6 +26,7 @@ import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.function.BiConsumer;
+import java.util.function.Consumer;
 
 /**
  * A switch for each app: whether the Guardian may log it. For Android, a work account inside a
@@ -79,11 +80,27 @@ public final class GuardianAppsActivity extends LookedActivity {
      * They are given by their package, in the order of their names, on a thread of its own.
      */
     static void findApps(Context context, BiConsumer<GuardianLog.Look, Map<String, String>> found) {
-        // Finding the names takes a while, and must hold up neither the log nor the screen.
-        GuardianLog.look(context, look -> NAMES.execute(() -> {
+        GuardianLog.look(context, look -> {
+            Set<String> apps = new HashSet<>();
+            if (look.rules != null) {
+                apps.addAll(look.rules.leftOutApps());
+                apps.addAll(look.rules.appsThatMayHide());
+                look.rules.chats().forEach(each -> apps.add(each.app));
+            }
+            look.entries.forEach(each -> apps.add(each.app));
+            findNames(context, apps, names -> found.accept(look, names));
+        });
+    }
+
+    /**
+     * Finds the names of these apps and of all that have an icon. They are given by their package, in the order of
+     * their names, on a thread of its own: it takes a while, and must hold up neither the log nor the screen.
+     */
+    static void findNames(Context context, Set<String> apps, Consumer<Map<String, String>> found) {
+        NAMES.execute(() -> {
             Map<String, String> names = new HashMap<>();
             try {
-                findNames(context, look, names);
+                findNames(context, apps, names);
             } catch (RuntimeException noAnswer) {
                 // Then only those that were found are shown. A fault here must not take home down.
             }
@@ -92,18 +109,11 @@ public final class GuardianAppsActivity extends LookedActivity {
             sorted.sort((a, b) -> byName.compare(names.get(a), names.get(b)));
             Map<String, String> inOrder = new LinkedHashMap<>();
             sorted.forEach(app -> inOrder.put(app, names.get(app)));
-            found.accept(look, inOrder);
-        }));
+            found.accept(inOrder);
+        });
     }
 
-    private static void findNames(Context context, GuardianLog.Look look, Map<String, String> names) {
-        Set<String> apps = new HashSet<>();
-        if (look.rules != null) {
-            apps.addAll(look.rules.leftOutApps());
-            apps.addAll(look.rules.appsThatMayHide());
-            look.rules.chats().forEach(each -> apps.add(each.app));
-        }
-        look.entries.forEach(each -> apps.add(each.app));
+    private static void findNames(Context context, Set<String> apps, Map<String, String> names) {
         apps.forEach(app -> names.put(app, GuardianLogActivity.nameOf(context.getPackageManager(), app)));
         for (LauncherActivityInfo each : context.getSystemService(LauncherApps.class)
                 .getActivityList(null, Process.myUserHandle())) {

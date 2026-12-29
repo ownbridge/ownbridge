@@ -38,6 +38,8 @@ final class OpenLog {
     /** The last count that was given out, and the {@link SummaryBook#changes} it was made of. */
     private volatile SummaryCount count = SummaryCount.NOT_KNOWN;
     private int countedAt;
+    /** The owner's lists of that moment. They never change, a change makes new ones. */
+    private OwnerLists countedWith;
     /** The store that {@link #shadow} is in. */
     private Records store;
     /** The marks of the messages that the log of an erased store saw. None of their words. */
@@ -107,9 +109,11 @@ final class OpenLog {
     private void countAgain() {
         if (summary == null) {
             count = SummaryCount.NOT_KNOWN;
-        } else if (count == SummaryCount.NOT_KNOWN || countedAt != summary.changes()) {
+        } else if (count == SummaryCount.NOT_KNOWN || countedAt != summary.changes()
+                || countedWith != shadow.book().lists()) {
             countedAt = summary.changes();
-            count = SummaryCount.of(summary.lines(System.currentTimeMillis(), shadow.book().rules()),
+            countedWith = shadow.book().lists();
+            count = SummaryCount.of(summary.lines(System.currentTimeMillis(), shadow.book().rules(), countedWith),
                     summary.mayMissSome());
         }
     }
@@ -240,6 +244,7 @@ final class OpenLog {
                 try {
                     log.tidy(now);
                     log.book().finishTheMove();
+                    log.book().takeLeftOutAppsOffLists();
                 } finally {
                     summary.tidy(now, log.book().rules(), LogNotes.summaryErasedAt(context, now));
                     saveSummary();
@@ -362,7 +367,7 @@ final class OpenLog {
     }
 
     private void sawRules(Context context) {
-        if (rulesSeen.saw(shadow.book().state())) {
+        if (rulesSeen.saw(shadow.book().standing())) {
             lookTwice(context.getApplicationContext());
         }
     }

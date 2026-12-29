@@ -143,9 +143,12 @@ final class NoticeRules {
                         : notice.category.equals("promo") || notice.category.equals("social"));
     }
 
-    /** Not even a number is kept about the chat if its app wants none of it seen. */
+    /**
+     * Not even a number is kept about the chat if its app wants none of it seen. While the owner's rules are not known
+     * it is, or that message could not find its place once they are known again.
+     */
     private static long chatOf(Notice notice, LogEntry.Withheld all) {
-        return all == LogEntry.Withheld.NOTHING ? notice.chatId : 0;
+        return all == LogEntry.Withheld.NOTHING || all == LogEntry.Withheld.CHOICES_UNREADABLE ? notice.chatId : 0;
     }
 
     private static LogEntry entryOf(Notice notice, Notice.Message message, boolean group,

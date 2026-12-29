@@ -28,6 +28,19 @@ public class RulesSeenTest {
         assertEquals(LOST, seen.state());
     }
 
+    /** Trouble with the owner's lists is told in the same way, and gives way to worse. */
+    @Test
+    public void listsThatAreLostNeedASecondLookToo() {
+        assertTrue(seen.saw(RuleBook.State.LISTS_LOST));
+        assertEquals(LOOK_AGAIN, seen.state());
+        seen.lookBegins();
+        seen.saw(RuleBook.State.LISTS_LOST);
+        seen.lookEnds();
+        assertEquals(RuleBook.State.LISTS_LOST, seen.state());
+        assertFalse(seen.saw(LOST));
+        assertEquals(LOST, seen.state());
+    }
+
     @Test
     public void aFirstLookIsNoSecondLook() {
         seen.lookBegins();

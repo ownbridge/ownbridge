@@ -11,7 +11,8 @@ import java.util.Collections;
 public class SummaryCountTest {
     private static SummaryCount of(int waiting, boolean mayBeMore) {
         SummaryLines lines = SummaryLines.none();
-        SummaryLines some = new SummaryLines(Collections.singletonList(SummaryBookTest.item("a", "Hello", 1)));
+        SummaryLines some = new SummaryLines(
+                Collections.singletonList(SummaryBookTest.item("a", "Hello", 1)), OwnerLists.NONE);
         for (int i = 0; i < waiting; i++) {
             lines.peopleAndApps.add(some.peopleAndApps.get(0));
         }
@@ -45,7 +46,8 @@ public class SummaryCountTest {
     public void whatIsForTheOwnerCountsBeforeTheRest() {
         SummaryLines lines = SummaryLines.none();
         lines.forYou.add(new SummaryLines(
-                Collections.singletonList(SummaryBookTest.item("a", "Hello", 1))).peopleAndApps.get(0));
+                Collections.singletonList(SummaryBookTest.item("a", "Hello", 1)), OwnerLists.NONE)
+                .peopleAndApps.get(0));
         SummaryCount count = SummaryCount.of(lines, false);
         assertEquals(SummaryCount.Says.FOR_YOU, count.says(GuardianState.Status.AWAKE, true));
         assertEquals(1, count.forYou);

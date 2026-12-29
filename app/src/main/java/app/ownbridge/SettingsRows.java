@@ -242,7 +242,7 @@ final class SettingsRows {
         return row;
     }
 
-    private int ripple(int attribute) {
+    int ripple(int attribute) {
         TypedValue found = new TypedValue();
         context.getTheme().resolveAttribute(attribute, found, true);
         return found.resourceId;
