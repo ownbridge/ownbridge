@@ -13,6 +13,12 @@ The layout follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
 
 ### Changed
 
+- For the makers: after a merge, the phone tests are not run again if exactly the same code already passed them on its pull request.
+
+## [0.3.183] - 2026-12-29
+
+### Changed
+
 - New drawings with a fold: Summary, Guardian, Assistant, Librarian, Remove, Undo and Redo. One side of each is blue, as if it is bent. That blue is only shade and never says anything about status.
 - The app button is a new drawbridge: a road of three dashes on two pillars. The middle dash goes up with your swipe, halfway for your pinned apps and upright for all apps. The water is gone.
 - A new launcher icon, the bridge with its middle dash raised. Comms has the same one.
@@ -364,7 +370,8 @@ The first public version. It was not put on the Releases page.
 - Locked storage: two encrypted stores on the phone. One opens by itself, the other only with your fingerprint, face or screen lock. Nothing is stored in them yet.
 - No internet permission. The app asks for three permissions, listed in `permissions.txt`.
 
-[Unreleased]: https://github.com/ownbridge/ownbridge/compare/v0.3.176...HEAD
+[Unreleased]: https://github.com/ownbridge/ownbridge/compare/v0.3.183...HEAD
+[0.3.183]: https://github.com/ownbridge/ownbridge/releases/tag/v0.3.183
 [0.3.176]: https://github.com/ownbridge/ownbridge/releases/tag/v0.3.176
 [0.3.169]: https://github.com/ownbridge/ownbridge/releases/tag/v0.3.169
 [0.3.161]: https://github.com/ownbridge/ownbridge/releases/tag/v0.3.161
