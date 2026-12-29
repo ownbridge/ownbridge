@@ -43,6 +43,10 @@ public class AppButtonTest {
             Bitmap upright = pictureOf(home);
             assertFalse("halfway looks like down", down.sameAs(halfway));
             assertFalse("upright looks like halfway", halfway.sameAs(upright));
+            int ink = inkOf(home);
+            assertFalse("something stands on the road while it is closed", hasInkAboveTheRoad(down, ink));
+            assertTrue("halfway it does not go up", hasInkAboveTheRoad(halfway, ink));
+            assertTrue("upright it does not stand on the road", hasInkAboveTheRoad(upright, ink));
             home.onActivity(HomeActivity::onBackPressed);
             waitFor(home, 0);
             assertTrue("it did not come back as it was", down.sameAs(pictureOf(home)));
@@ -55,12 +59,11 @@ public class AppButtonTest {
         try (ActivityScenario<HomeActivity> home = ActivityScenario.launch(HomeActivity.class)) {
             waitFor(home, 0);
             Bitmap down = pictureOf(home);
-            int[] ink = new int[1];
-            home.onActivity(activity -> ink[0] = activity.getColor(R.color.art_ink));
+            int ink = inkOf(home);
             int first = -1;
             int last = -1;
             for (int y = 0; y < down.getHeight(); y++) {
-                if (down.getPixel(down.getWidth() / 2, y) == ink[0]) {
+                if (down.getPixel(down.getWidth() / 2, y) == ink) {
                     first = first < 0 ? y : first;
                     last = y;
                 }
@@ -139,6 +142,24 @@ public class AppButtonTest {
 
     private static AppButton button(HomeActivity activity) {
         return activity.findViewById(R.id.app_button);
+    }
+
+    private static int inkOf(ActivityScenario<HomeActivity> home) {
+        int[] ink = new int[1];
+        home.onActivity(activity -> ink[0] = activity.getColor(R.color.art_ink));
+        return ink[0];
+    }
+
+    /** Whether there is any ink in the top 45 hundredths of the button. The closed road is below that. */
+    private static boolean hasInkAboveTheRoad(Bitmap picture, int ink) {
+        for (int y = 0; y < picture.getHeight() * 45 / 100; y++) {
+            for (int x = 0; x < picture.getWidth(); x++) {
+                if (picture.getPixel(x, y) == ink) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     private static void press(ActivityScenario<HomeActivity> home) {

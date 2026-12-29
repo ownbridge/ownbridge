@@ -18,8 +18,8 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 
 /**
- * Runs on a virtual phone: our own icons keep the two colours of their fold, in dark and in light. A later
- * change that gives a whole icon one colour would lose the fold, and fails here.
+ * Runs on a virtual phone: the files of our own icons have the two colours of their fold, in dark and in light.
+ * That the bar does not draw them in one colour is in {@link FloatingBarTest}.
  */
 @RunWith(AndroidJUnit4.class)
 public class IconColoursTest {
