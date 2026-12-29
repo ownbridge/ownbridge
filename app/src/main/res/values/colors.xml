@@ -6,7 +6,7 @@
     <color name="text">#FF151A21</color>
     <color name="card">#FFF7F4EE</color>
     <color name="hint">#FF5E6167</color>
-    <!-- The drawings (from the maintainer): one half cool dark, the other warm light. -->
+    <!-- The two tones of every drawing, cool dark and warm light. These two never swap. -->
     <color name="art_dark">#FF151A21</color>
     <color name="art_light">#FFEAE5DC</color>
     <!-- What the drawings stand on, and the lines on it. They swap between dark and light. -->

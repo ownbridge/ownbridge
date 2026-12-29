@@ -12,6 +12,7 @@ import android.accessibilityservice.AccessibilityService;
 import android.app.Activity;
 import android.app.Instrumentation;
 import android.content.Context;
+import android.content.Intent;
 import android.os.SystemClock;
 import android.view.InputDevice;
 import android.view.MotionEvent;
@@ -92,6 +93,21 @@ public class DrawerMenuTest {
             SystemClock.sleep(300);
             home.onActivity(activity -> assertTrue("the tap went on to the drawer",
                     activity.tabDrawers().isOpen()));
+        }
+    }
+
+    /** The menu is a window of its own, so it must go with the screen it belongs to. */
+    @Test
+    public void theMenuGoesWhenHomeStartsAnewOrTheHomeButtonIsPressed() {
+        try (ActivityScenario<HomeActivity> home = ActivityScenario.launch(HomeActivity.class)) {
+            openMenu(home, R.id.tab_music);
+            home.recreate();
+            Waits.inFront(home);
+            home.onActivity(activity -> assertNull("a new screen with an old menu", line(activity, R.id.undo_widget)));
+            openMenu(home, R.id.tab_music);
+            home.onActivity(activity -> activity.onNewIntent(new Intent(activity, HomeActivity.class)));
+            waitUntilShut(home);
+            home.onActivity(activity -> assertFalse("the drawer stayed", activity.tabDrawers().isOpen()));
         }
     }
 
