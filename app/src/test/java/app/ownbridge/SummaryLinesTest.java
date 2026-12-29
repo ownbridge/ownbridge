@@ -25,6 +25,7 @@ public class SummaryLinesTest {
     /** @param chat the id of its chat, or empty. The kind is a number, or 0 */
     private SummaryItem add(String app, String key, String category, long kind, String chat, String text) {
         Notice notice = new Notice(app, key, NOW - 1000 + items.size());
+        notice.secret = text.startsWith("secret");
         notice.category = category;
         notice.title = "Title";
         notice.text = text;
@@ -191,6 +192,26 @@ public class SummaryLinesTest {
         }
     }
 
+    /** One notification of a chat without an id: something urgent, and something that its app hides. In any order. */
+    @Test
+    public void whatIsHiddenDoesNotTakeAnUrgentMessageFromTheTop() throws Exception {
+        lists = lists.with(OwnerLists.Entry.kind("chat", 1, "Urgent"), true)
+                .with(OwnerLists.Entry.chat("chat", 77, "Somebody else", false), true);
+        for (boolean hiddenFirst : new boolean[] {true, false}) {
+            items.clear();
+            for (int i = 0; i < 2; i++) {
+                Notice notice = new Notice("chat", "same", NOW + i);
+                notice.category = "msg";
+                notice.text = "Words " + i;
+                notice.secret = hiddenFirst == (i == 0);
+                notice.kindId = notice.secret ? 2 : 1;
+                items.add(NoticeRules.keep(notice, GuardianRules.NONE, NOW).items.get(0).numbered(i + 1));
+            }
+            assertEquals("hidden first: " + hiddenFirst, 1, lines().forYou.size());
+            assertEquals(2, lines().forYou.get(0).fresh);
+        }
+    }
+
     /** Whatever comes in and whatever is on the lists: every message is somewhere, once, and in the right group. */
     @Test
     public void nothingIsLostOrTwiceAndTheTopIsWhatTheListsSay() throws Exception {
@@ -211,7 +232,7 @@ public class SummaryLinesTest {
                 String category = categories[random.nextInt(5)];
                 String chat = category.equals("msg") ? "c" + random.nextInt(2) : "";
                 SummaryItem item = add("app" + random.nextInt(3), chat.isEmpty() ? "k" + i : chat, category,
-                        random.nextInt(4), chat, "words " + i);
+                        random.nextInt(4), chat, (random.nextInt(4) == 0 ? "secret " : "words ") + i);
                 if (random.nextBoolean()) {
                     seen(item);
                 }
@@ -227,6 +248,7 @@ public class SummaryLinesTest {
                     keys.add(line.key);
                     boolean white = false;
                     boolean allBlack = true;
+                    boolean unsure = false;
                     int fresh = 0;
                     for (SummaryItem each : line.messages) {
                         found.add(each.mark);
@@ -236,13 +258,16 @@ public class SummaryLinesTest {
                             OwnerLists.Verdict says = lists.say(each.app, each.kindId, each.thread);
                             white |= says == OwnerLists.Verdict.WHITE;
                             allBlack &= says == OwnerLists.Verdict.BLACK;
+                            unsure |= each.withheld == LogEntry.Withheld.SECRET
+                                    && each.kind != SummaryItem.Kind.PROMO && lists.hasChatOf(each.app);
                         }
                     }
                     assertEquals(fresh, line.fresh);
                     assertEquals(group == lines.seen, fresh == 0);
                     if (fresh > 0) {
                         assertEquals(group == lines.forYou, white);
-                        assertTrue(!allBlack || group == lines.theRest);
+                        assertTrue(!allBlack || unsure || group == lines.theRest);
+                        assertTrue("it could be an important chat", !unsure || group != lines.theRest);
                         assertTrue(line.isChat() || !line.front().seen);
                     }
                 }

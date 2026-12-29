@@ -559,7 +559,7 @@
     <string name="help_lists">How the lists work</string>
     <string name="help_lists_intro">The white list is for what is important to you, the black list for what is not. An app or a kind of notification can be on one of them. A chat can only be on the white list.</string>
     <string name="help_order_title">What goes first</string>
-    <string name="help_order">1. Is this chat on your white list? Then it is important, whatever list its app is on. If its app hides which chat it is, OwnBridge cannot tell. Then it stands in the middle, never lower.\n\n2. Is this kind of notification on a list? Then that counts.\n\n3. Is the app on a list? Then that counts.\n\n4. On neither list, plain rules decide. People, emails and apps stand in the middle. Group chats and adverts stand at the bottom.</string>
+    <string name="help_order">1. Is this chat on your white list? Then it is important, whatever list its app is on. If its app hides which chat it is, OwnBridge cannot tell. Then it stands in the middle or higher, as long as you have a chat of that app on your white list.\n\n2. Is this kind of notification on a list? Then that counts.\n\n3. Is the app on a list? Then that counts.\n\n4. On neither list, plain rules decide. People, emails and apps stand in the middle. Group chats and adverts stand at the bottom.</string>
     <string name="help_lists_whatsapp_title">Example: WhatsApp</string>
     <string name="help_lists_whatsapp">Put WhatsApp on the black list and one chat on the white list. That chat is at the top (step 1), and all the others are at the bottom (step 3).</string>
     <string name="help_lists_uber_title">Example: Uber</string>

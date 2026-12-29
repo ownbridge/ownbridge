@@ -142,6 +142,7 @@ final class GuardianLog {
         WORK.execute(() -> {
             SummaryLook look = new SummaryLook();
             LOG.tidy(app);
+            look.listsKnown = !LogNotes.wasStarted(app) && !LogNotes.rulesWereLost(app); // Then there are none yet.
             if (LogNotes.wasStarted(app)) {
                 LOG.saveWhatWaits(app);
                 LOG.forTheOwner(app, log -> {
@@ -184,8 +185,8 @@ final class GuardianLog {
                         look.offers = ListChoices.offers(look.rules, look.lists);
                     }
                 });
-                look.trouble = LOG.trouble(); // Only of this look. That the log cannot be saved is told elsewhere.
             }
+            look.trouble = LOG.trouble(); // Only of this look. That the log cannot be saved is told elsewhere.
             shown.accept(look);
         });
     }

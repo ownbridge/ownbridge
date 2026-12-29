@@ -125,19 +125,18 @@ final class SummaryLines {
      */
     private static Place placeOf(Line line, OwnerLists lists) {
         boolean allBlack = true;
+        boolean unsure = false;
         for (SummaryItem each : line.messages) {
             if (!each.seen) {
-                if (mayBeAnImportantChat(each, lists)) {
-                    return Place.MIDDLE;
-                }
                 OwnerLists.Verdict verdict = lists.say(each.app, each.kindId, each.thread);
                 if (verdict == OwnerLists.Verdict.WHITE) {
                     return Place.TOP;
                 }
                 allBlack &= verdict == OwnerLists.Verdict.BLACK;
+                unsure |= mayBeAnImportantChat(each, lists);
             }
         }
-        return allBlack ? Place.BOTTOM : usualPlace(line.newest().kind);
+        return unsure ? Place.MIDDLE : allBlack ? Place.BOTTOM : usualPlace(line.newest().kind);
     }
 
     private static Place placeOf(SummaryItem item, OwnerLists lists) {
