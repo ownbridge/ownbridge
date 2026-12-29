@@ -183,7 +183,7 @@ final class NoticeQueue {
             SummaryBook summary = log.summary();
             long summaryErasedAt = LogNotes.summaryErasedAt(listener, now);
             summary.countOver(missed, now);
-            summary.take(kept.items, kept.whole, kept.again, item -> shadow.mayKeep(item, summaryErasedAt, now));
+            summary.take(kept, item -> shadow.mayKeep(item, summaryErasedAt, now));
             shadow.countOver(missed);
             shadow.addAll(kept.entries, LogNotes.erasedAt(listener, now), now);
         });

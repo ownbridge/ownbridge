@@ -9,8 +9,11 @@ import android.graphics.Typeface;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.text.SpannableString;
+import android.text.Spanned;
 import android.text.TextUtils;
 import android.text.format.DateUtils;
+import android.text.style.QuoteSpan;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowInsets;
@@ -150,7 +153,7 @@ public final class SummaryActivity extends LookedActivity {
             top.addView(rows.note(getString(R.string.summary_no_answer)));
         }
         if (look != null) {
-            allKnown &= look.trouble.isEmpty() && look.damagedPages == 0;
+            allKnown &= look.trouble.isEmpty() && !look.mayMissSome;
             if (!look.trouble.isEmpty()) {
                 top.addView(rows.note(getString(R.string.summary_trouble, look.trouble)));
             }
@@ -307,6 +310,13 @@ public final class SummaryActivity extends LookedActivity {
         private void showMessage(LinearLayout view, SummaryLines.Line line, SummaryItem message) {
             fill(view, 48, "", when(message) + special(message, true), from(line, message), quoted(message.text),
                     Integer.MAX_VALUE);
+            // A stripe beside every line, because in a long message both quotes can be off the screen.
+            float dp = getResources().getDisplayMetrics().density;
+            TextView words = (TextView) view.getChildAt(3);
+            SpannableString striped = new SpannableString(words.getText());
+            striped.setSpan(new QuoteSpan(getColor(R.color.hint), Math.round(2 * dp), Math.round(10 * dp)), 0,
+                    striped.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            words.setText(striped);
         }
 
         /** Who wrote it, in a group, or the title that an app gave it. */

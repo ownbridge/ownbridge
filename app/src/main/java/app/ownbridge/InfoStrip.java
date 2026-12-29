@@ -23,8 +23,8 @@ import java.util.function.Consumer;
  * alarm. Below that are the four fixed ways into OwnBridge itself: Summary, Guardian, Assistant and
  * Librarian. They always show, also when a tab or the whole bar is off. A tap on the first two opens
  * their page, and on the other two, which have no page yet, their drawer. Each has its status under it.
- * Only the Guardian's light means something. The Summary's stays grey and says how much waits. Below them is a box for what OwnBridge has to
- * tell, such as that the Guardian is asleep (see {@link News}). When there is
+ * Only the Guardian's light means something. The Summary's stays grey and says how much waits. Below them is a
+ * box for what OwnBridge has to tell, such as that the Guardian is asleep (see {@link News}). When there is
  * nothing it says so in a softer colour, and "All quiet" only if everything is known to be well. Other apps' widgets
  * do not go here. It needs no permission: Android tells any app when the next alarm clock goes off.
  */

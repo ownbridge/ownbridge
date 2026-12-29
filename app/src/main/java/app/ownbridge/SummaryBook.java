@@ -42,6 +42,8 @@ final class SummaryBook {
     private static final int FORMAT = 1;
     private static final int MOST_LINES_A_PAGE = BYTES_A_PAGE / 80 + 1;
     private static final int MOST_KNOWN = 20_000;
+    /** Without words, only the time tells that another one took its place. */
+    private static final long ANOTHER_AFTER_MS = 60_000;
 
     /** What goes first when there is too much: what was seen, and then what came first. */
     private static final Comparator<SummaryItem> FIRST_TO_GO =
@@ -70,6 +72,8 @@ final class SummaryBook {
     private int bytes;
     private long nextNumber = 1;
     private int over;
+    /** Of those, how many nobody has seen, and that left no other sign here. */
+    private int overUnseen;
     private long overAt;
     private boolean overUnsaved;
     private int changes;
@@ -102,10 +106,17 @@ final class SummaryBook {
         Page page = new Page(place);
         pages.put(place, page);
         for (SummaryItem each : found) {
-            if (!where.containsKey(each.mark)) {
+            Page other = where.get(each.mark);
+            if (other == null) {
                 put(page, each);
                 remember(each);
                 nextNumber = Math.max(nextNumber, each.number + 1);
+                continue;
+            }
+            // It came again while its page would not open. This copy goes, or it would be left when it is erased.
+            unsaved.add(place);
+            if (each.seen && !other.items.get(each.mark).seen) {
+                replace(other, other.items.get(each.mark).asSeen());
             }
         }
     }
@@ -139,8 +150,11 @@ final class SummaryBook {
     }
 
     private boolean knows(SummaryItem item) {
-        return where.containsKey(item.mark) || known.get(item.mark) != null // Asking keeps it from being forgotten.
-                || item.markWithoutTime != 0 && known.get(item.markWithoutTime) != null;
+        return knowsMark(item.mark) || item.markWithoutTime != 0 && knowsMark(item.markWithoutTime);
+    }
+
+    private boolean knowsMark(long mark) {
+        return where.containsKey(mark) || known.get(mark) != null; // Asking keeps it from being forgotten.
     }
 
     // ---- Adding ---------------------------------------------------------------------------
@@ -148,29 +162,64 @@ final class SummaryBook {
     /**
      * Takes in what one notification holds.
      *
-     * @param whole they are not messages of a chat, but the notification itself
-     * @param again it says what it said before, and never went away meanwhile
      * @param may whether the owner lets it in. What may not is not taken in later either
      */
-    void take(List<SummaryItem> items, boolean whole, boolean again, Predicate<SummaryItem> may) {
-        for (SummaryItem each : items) {
-            if (knows(each)) {
-                stillThere(each);
-                continue;
+    void take(NoticeRules.Kept kept, Predicate<SummaryItem> may) {
+        for (SummaryItem each : kept.items) {
+            if (kept.whole) {
+                takeWhole(each, kept.again, may);
+            } else {
+                takeMessage(each, kept.appeared && kept.items.size() == 1, may);
             }
-            SummaryItem same = whole ? waitingWithTheSameWords(each) : null;
-            if (whole && again && (same == null || same.text.equals(each.text))) {
-                continue; // An app can post the same every second, and that must cost nothing.
-            }
-            remember(each);
-            if (!may.test(each)) {
-                continue;
-            }
-            if (same != null) {
-                remove(same); // The newest has the same first line, and may have more under it.
-            }
-            add(each);
         }
+    }
+
+    /** @param alone it is the only message in a notification that was not showing a moment ago */
+    private void takeMessage(SummaryItem item, boolean alone, Predicate<SummaryItem> may) {
+        if (!knows(item)) {
+            remember(item);
+            if (may.test(item)) {
+                add(item);
+            }
+        } else if (alone && item.markWithoutTime != 0 && !item.late && !item.own && !waits(item)) {
+            // Its app gives no time, so only that it was away tells that somebody sent the same words again.
+            SummaryItem anew = item.sentAnew();
+            if (!knowsMark(anew.mark)) {
+                remember(anew);
+                if (may.test(anew)) {
+                    add(anew);
+                }
+            }
+        } else {
+            stillThere(item);
+        }
+    }
+
+    private void takeWhole(SummaryItem item, boolean again, Predicate<SummaryItem> may) {
+        if (knows(item)) {
+            stillThere(item);
+            return;
+        }
+        SummaryItem same = waitingWithTheSameWords(item);
+        boolean another = same != null && item.withheld != LogEntry.Withheld.NOTHING
+                && item.sent - same.sent >= ANOTHER_AFTER_MS;
+        if (again && !another && (same != null ? same.text.equals(item.text) : knowsMark(item.markOfWords()))) {
+            return; // An app can post the same every second, and that must cost nothing.
+        }
+        remember(item);
+        known.put(item.markOfWords(), true);
+        if (!may.test(item)) {
+            return;
+        }
+        if (same != null) {
+            remove(same); // The newest has the same first line, and may have more under it.
+        }
+        add(item);
+    }
+
+    /** The same words, without a time to tell them apart, are here and not seen yet. */
+    private boolean waits(SummaryItem item) {
+        return any(each -> !each.seen && each.markWithoutTime == item.markWithoutTime) != null;
     }
 
     /** Its app posted it again, perhaps as another notification. When that one goes away, it was seen. */
@@ -183,12 +232,7 @@ final class SummaryBook {
     }
 
     private SummaryItem waitingWithTheSameWords(SummaryItem item) {
-        for (SummaryItem each : all()) {
-            if (!each.seen && each.saysTheSameAs(item)) {
-                return each;
-            }
-        }
-        return null;
+        return any(each -> !each.seen && each.saysTheSameAs(item));
     }
 
     private void add(SummaryItem item) {
@@ -222,18 +266,19 @@ final class SummaryBook {
     private void makeRoom(SummaryItem newest) {
         List<SummaryItem> chat = those(each -> each.thread == newest.thread);
         for (int i = 0; i < chat.size() - MOST_IN_A_CHAT; i++) {
-            drop(chat.get(i));
+            remove(chat.get(i));
+            countOver(1, 0, newest.at); // Its chat is still here, so nobody can miss that.
         }
         if (bytes > MOST_BYTES_OF_ONE_APP) {
-            shrink(those(each -> each.app.equals(newest.app)), MOST_BYTES_OF_ONE_APP);
+            shrink(those(each -> each.app.equals(newest.app)), MOST_BYTES_OF_ONE_APP, newest.at);
         }
         if (bytes > MOST_BYTES) {
-            shrink(all(), MOST_BYTES);
+            shrink(all(), MOST_BYTES, newest.at);
         }
     }
 
     /** If these take too much, the first to go do, and a little more, so that it need not be done each time. */
-    private void shrink(List<SummaryItem> from, int most) {
+    private void shrink(List<SummaryItem> from, int most, long now) {
         long size = 0;
         for (SummaryItem each : from) {
             size += each.size();
@@ -247,19 +292,21 @@ final class SummaryBook {
                 return;
             }
             size -= each.size();
-            drop(each);
+            remove(each);
+            countOver(1, each.seen ? 0 : 1, now);
         }
     }
 
-    private void drop(SummaryItem item) {
-        remove(item);
-        countOver(1, item.at);
+    /** So many were not even looked at, because too much came at once. */
+    void countOver(int many, long now) {
+        countOver(many, many, now);
     }
 
-    /** So many were not kept, because there was too much. */
-    void countOver(int many, long now) {
+    private void countOver(int many, int unseen, long now) {
         if (many > 0) {
             over = (int) Math.min(Integer.MAX_VALUE, (long) over + many);
+            overUnseen = (int) Math.min(Integer.MAX_VALUE, (long) overUnseen + unseen);
+            changes++;
             overAt = now;
             overUnsaved = true;
         }
@@ -278,14 +325,19 @@ final class SummaryBook {
 
     /**
      * Removes what is older than a week. What is from the future, from when the clock was wrong, counts from today,
-     * or it would stay for years.
+     * or it would stay for years. Also removes what should have been gone already, because an older version or a phone
+     * that was too full did only half of it.
+     *
+     * @param rules what the owner decided, or null if that is not known
+     * @param erasedAt when the log or the Summary was last erased, or 0
      */
-    void tidy(long now) {
+    void tidy(long now, GuardianRules rules, long erasedAt) {
         if (now < ShadowLog.CLOCK_IS_RIGHT) {
             return;
         }
         for (SummaryItem each : all()) {
-            if (each.at < now - NoticeRules.KEEP_MS) {
+            if (each.at < now - NoticeRules.KEEP_MS || each.at < erasedAt
+                    || rules != null && rules.leavesOut(each.app)) {
                 remove(each);
             } else if (each.at > now + NoticeRules.DAY_MS) {
                 replace(where.get(each.mark), each.keptAt(now));
@@ -293,6 +345,8 @@ final class SummaryBook {
         }
         if (over > 0 && (overAt < now - NoticeRules.KEEP_MS || overAt > now + NoticeRules.DAY_MS)) {
             over = 0;
+            overUnseen = 0;
+            changes++;
             overUnsaved = true;
         }
     }
@@ -320,6 +374,7 @@ final class SummaryBook {
         filling = null;
         bytes = 0;
         over = 0;
+        overUnseen = 0;
         overUnsaved = false;
         changes++;
     }
@@ -336,8 +391,25 @@ final class SummaryBook {
         return over;
     }
 
+    /** Something may have come in that is not here, and nobody knows what. */
+    boolean mayMissSome() {
+        return overUnseen > 0 || !damaged.isEmpty();
+    }
+
     int damagedPages() {
         return damaged.size();
+    }
+
+    /** One that passes, or null. */
+    private SummaryItem any(Predicate<SummaryItem> wanted) {
+        for (Page page : pages.values()) {
+            for (SummaryItem each : page.items.values()) {
+                if (wanted.test(each)) {
+                    return each;
+                }
+            }
+        }
+        return null;
     }
 
     /** Those that pass, in the order they came. */
@@ -389,16 +461,21 @@ final class SummaryBook {
         return overUnsaved || !unsaved.isEmpty();
     }
 
-    /** Writes the pages that changed. What could not be written is tried again the next time. */
+    /**
+     * Writes the pages that changed. What could not be written is tried again the next time. Empty pages go first,
+     * because on a full phone that makes the room.
+     */
     void save() throws StoreException {
-        while (!unsaved.isEmpty()) {
-            Page page = pages.get(unsaved.first());
-            if (page.items.isEmpty()) {
-                records.remove(PAGE + page.place);
-            } else {
-                records.put(PAGE + page.place, pageBytes(page));
+        for (int place : new ArrayList<>(unsaved)) {
+            if (pages.get(place).items.isEmpty()) {
+                records.remove(PAGE + place);
+                unsaved.remove(place);
             }
-            unsaved.remove(page.place);
+        }
+        while (!unsaved.isEmpty()) {
+            int place = unsaved.first();
+            records.put(PAGE + place, pageBytes(pages.get(place)));
+            unsaved.remove(place);
         }
         if (overUnsaved) {
             if (over == 0) {
@@ -445,6 +522,7 @@ final class SummaryBook {
         try (DataOutputStream out = new DataOutputStream(bytes)) {
             out.writeByte(FORMAT);
             out.writeInt(over);
+            out.writeInt(overUnseen);
             out.writeLong(overAt);
         } catch (IOException failed) {
             throw new StoreException("Cannot write the count of the Summary", failed);
@@ -462,9 +540,11 @@ final class SummaryBook {
             try (DataInputStream in = new DataInputStream(new ByteArrayInputStream(saved))) {
                 checkFormat(in);
                 int many = in.readInt();
+                int unseen = in.readInt();
                 long when = in.readLong();
                 checkEnd(in);
                 over = Math.max(0, many);
+                overUnseen = Math.max(0, unseen);
                 overAt = when;
             }
         } catch (StoreException | IOException broken) {

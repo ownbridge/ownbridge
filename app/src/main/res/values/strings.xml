@@ -168,7 +168,7 @@
     <!-- The four key pages: what the icon and the tab say, the title inside the drawer, and the line under it. -->
     <string name="summary">Summary</string>
     <string name="summary_job">What came in, the important things first</string>
-    <string name="summary_intro">What came in, one line for each chat. Tap a line to read all of it. Nothing is cleared or silenced: your phone rings and shows everything as before.\n\nThe words between quotes are from other people and apps.</string>
+    <string name="summary_intro">What came in, one line for each chat. Tap a line to read its messages. Nothing is cleared or silenced: your phone rings and shows everything as before.\n\nThe words between quotes are from other people and apps.</string>
     <string name="summary_no_access">The Guardian does not see your notifications</string>
     <string name="summary_no_access_summary">So nothing new comes in here. Tap to give it access.</string>
     <string name="summary_not_all">This may not be everything</string>
@@ -381,7 +381,7 @@
     <!-- The Guardian's page. -->
     <string name="guardian_page">Set up and status</string>
     <string name="guardian_summary">Set it up, and see whether it is awake.</string>
-    <string name="guardian_intro">The Guardian needs to see the notifications on this phone, so that it can later tell you which messages need you. For now it keeps every message in the Summary, in full, and a log of what it would have done with each one. It hides nothing and changes nothing. Both stay on this phone, in locked storage, for 7 days. OwnBridge cannot reach the internet.</string>
+    <string name="guardian_intro">The Guardian needs to see the notifications on this phone, so that it can later tell you which messages need you. For now it keeps your messages in the Summary, for you to read, and a log of what it would have done with each one. It hides nothing and changes nothing. Both stay on this phone, in locked storage, for 7 days. OwnBridge cannot reach the internet.</string>
     <string name="section_guardian_status">Status</string>
     <string name="section_guardian_set_up">Set up</string>
     <string name="section_guardian_off">Access</string>
@@ -401,7 +401,7 @@
     <!-- The Guardian's log. -->
     <string name="guardian_log">Log</string>
     <string name="guardian_log_summary">What came in, and what the Guardian would have done with it.</string>
-    <string name="guardian_log_intro">What the Guardian would have done with each message. It did none of it. The log keeps the name, the time and the first line. The Summary keeps the same messages in full. Both for 7 days, on this phone. Work profile messages are left out. No words are kept of what an app marks as a call, an alarm or secret, or of what looks like a login code. It can miss one, such as a call that its app does not mark.\n\nThe words between quotes are from other people and apps. Tap a line to stop logging its app.</string>
+    <string name="guardian_log_intro">What the Guardian would have done with each message. It did none of it. The log keeps the name, the time and the first line. The Summary keeps the whole message. Both for 7 days, on this phone. Work profile messages are left out. No words are kept of what an app marks as a call, an alarm or secret, or of what looks like a login code. It can miss one, such as a call that its app does not mark.\n\nThe words between quotes are from other people and apps. Tap a line to stop logging its app.</string>
     <string name="guardian_log_trouble">The log could not be read or written: %1$s. Newer messages may be missing.</string>
     <string name="guardian_log_stopped">The log has stopped</string>
     <string name="guardian_log_no_answer">The log does not answer. If it stays like this, restart the phone.</string>
@@ -512,7 +512,7 @@
     <string name="help_summary">How the Summary is sorted</string>
     <string name="help_summary_intro">Plain rules decide where a chat or an app stands. No AI, and nothing leaves your phone. In each part the newest is on top.\n\nFor now the Summary is only a place to read. Your phone rings and shows everything as before.</string>
     <string name="help_summary_for_you">For what you choose yourself. You cannot choose yet, so it is empty.</string>
-    <string name="help_summary_people">A chat with one person, and every app that does not say that it sends an advert. A login code or a secret stands here too, but only with the app and the time.</string>
+    <string name="help_summary_people">A chat with one person, and every app that does not say that it sends an advert. What looks like a login code, or is marked secret by its app, shows only the app and the time.</string>
     <string name="help_summary_groups">A group chat, and what its app itself calls an advert. Many apps do not say so. Then the advert stands with the people and apps.</string>
     <string name="help_summary_seen_title">Seen</string>
     <string name="help_summary_seen">You opened its notification or swiped it away, or its app took it back, for example because you read it somewhere else. If a notification went away for another reason, such as a restart of the phone or an update of its app, it stays new. Better one too many than one missed.</string>

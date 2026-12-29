@@ -86,6 +86,8 @@ Notifications are the first text from strangers that OwnBridge reads. The way it
 5. `GuardianLog` is the only way in, and has all of this done on one thread of its own. `NoticeQueue` holds what waits, and counts what is too much. `OpenLog` opens, saves and tidies the log, and remembers what went wrong. `LogWatch` tells the home screen if the log has stopped and `RulesSeen` how the rules stand, and `LogNotes` has the few things that must be known when the store does not open. `GuardianLogActivity` shows the log.
 6. `LogSummary` counts the lines for each app and level, and `GuardianSummaryActivity` lets the owner share those numbers through Android's share screen. That is the only way anything from the log leaves locked storage. It takes no words, no names of people or chats, and not the kind of notification, because the app chooses that word. The names of the apps are in it, and the page says so.
 
+**The Summary** goes the same way, up to and with `NoticeRules`. That makes a `SummaryItem` beside each line of the log, with the words in full (2,000 signs at most) and under the same rules for what may be kept. `SummaryBook` keeps them in records of its own in the working store: 7 days, the newest 200 messages of a chat, 1 MB for each app and 4 MB in all. `WentAway` reads from Android's reason whether a notification was seen. `SummaryLines` puts the lines in their groups, `SummaryCount` says how much waits, and `SummaryActivity` shows the page. It blocks screenshots.
+
 Each line says whether the owner or a stranger wrote it, so that later parts, such as an AI, never take a stranger's words for the owner's.
 
 ## Two apps: the core and Comms

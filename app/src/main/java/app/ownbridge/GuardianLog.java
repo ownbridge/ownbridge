@@ -49,6 +49,8 @@ final class GuardianLog {
         SummaryLines lines = SummaryLines.none();
         int over;
         int damagedPages;
+        /** Something may have come in that is not here. */
+        boolean mayMissSome;
         String trouble = "";
     }
 
@@ -124,6 +126,7 @@ final class GuardianLog {
                     look.lines = summary.lines(System.currentTimeMillis(), log.book().rules());
                     look.over = summary.over() + QUEUE.turnedAway();
                     look.damagedPages = summary.damagedPages();
+                    look.mayMissSome = summary.mayMissSome() || QUEUE.turnedAway() > 0;
                 });
             }
             look.trouble = LOG.troubleToTell();

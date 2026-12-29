@@ -62,7 +62,7 @@ final class Notice {
 
     String title = "";
     String text = "";
-    /** The longest text in it, which the owner sees when it is unfolded. Can be empty, and then {@link #text} is all. */
+    /** The longest text in it, which the owner sees when it is unfolded. If empty, {@link #text} is all. */
     String full = "";
     boolean fullIsCut;
     /** The name of the chat, if its app gives one. */
@@ -81,7 +81,7 @@ final class Notice {
     }
 
     String fullest() {
-        return full.length() > text.length() ? full : text;
+        return ManyLines.longer(text, full);
     }
 
     Notice(String app, String key, long posted) {

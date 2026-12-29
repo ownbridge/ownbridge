@@ -117,22 +117,24 @@ final class NoticeReader {
      * put the whole of it.
      */
     private static void readFull(Notice notice, Bundle extras) {
-        CharSequence longest = longerOf(extras.getCharSequence(Notification.EXTRA_TEXT),
-                extras.getCharSequence(Notification.EXTRA_BIG_TEXT));
+        takeIfLonger(notice, extras.getCharSequence(Notification.EXTRA_TEXT));
+        takeIfLonger(notice, extras.getCharSequence(Notification.EXTRA_BIG_TEXT));
         CharSequence[] lines = extras.getCharSequenceArray(Notification.EXTRA_TEXT_LINES);
         if (lines != null) {
             StringBuilder all = new StringBuilder();
             for (int i = 0; i < lines.length && all.length() <= LONGEST; i++) {
                 all.append(i == 0 ? "" : "\n").append(cut(lines[i], LONGEST));
             }
-            longest = longerOf(longest, all);
+            takeIfLonger(notice, all);
         }
-        notice.full = cut(longest, LONGEST);
-        notice.fullIsCut = isLonger(longest, LONGEST);
     }
 
-    private static CharSequence longerOf(CharSequence one, CharSequence other) {
-        return one == null || other != null && other.length() > one.length() ? other : one;
+    private static void takeIfLonger(Notice notice, CharSequence words) {
+        String read = cut(words, LONGEST);
+        if (ManyLines.longer(notice.full, read) != notice.full) {
+            notice.full = read;
+            notice.fullIsCut = isLonger(words, LONGEST);
+        }
     }
 
     /** The owner can unfold these on the screen, so a code in them counts too. */

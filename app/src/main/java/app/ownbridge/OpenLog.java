@@ -10,8 +10,9 @@ import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 
 /**
- * The {@link ShadowLog} and the {@link SummaryBook} while the app runs: opens the two when they are needed, saves them,
- * removes what is too old, and remembers what went wrong. Trouble with the one counts as trouble with the other. A store that refuses is no fault of the Guardian's: a full phone must not put it
+ * The {@link ShadowLog} and the {@link SummaryBook} while the app runs: opens the two when they are needed, saves
+ * them, removes what is too old, and remembers what went wrong. Trouble with the one counts as trouble with both.
+ * A store that refuses is no fault of the Guardian's: a full phone must not put it
  * to sleep. All of it is only for the log's own thread, which {@link GuardianLog} has.
  */
 final class OpenLog {
@@ -109,7 +110,7 @@ final class OpenLog {
         } else if (count == SummaryCount.NOT_KNOWN || countedAt != summary.changes()) {
             countedAt = summary.changes();
             count = SummaryCount.of(summary.lines(System.currentTimeMillis(), shadow.book().rules()),
-                    summary.damagedPages() > 0);
+                    summary.mayMissSome());
         }
     }
 
@@ -212,8 +213,11 @@ final class OpenLog {
 
     /** Only for work that {@link #with} does. */
     void saveBoth() throws StoreException {
-        shadow.save();
-        saveSummary();
+        try {
+            shadow.save();
+        } finally { // Trouble with the one must not hold up the other.
+            saveSummary();
+        }
     }
 
     private void saveSummary() throws StoreException {
@@ -233,10 +237,13 @@ final class OpenLog {
         if (LogNotes.wasStarted(context) && Math.abs(now - tidiedAt) >= TIDY_EVERY_MS) {
             tidiedAt = now;
             withCare(context, log -> {
-                log.tidy(now);
-                summary.tidy(now);
-                saveSummary();
-                log.book().finishTheMove();
+                try {
+                    log.tidy(now);
+                    log.book().finishTheMove();
+                } finally {
+                    summary.tidy(now, log.book().rules(), LogNotes.summaryErasedAt(context, now));
+                    saveSummary();
+                }
             });
             tidyTrouble = trouble;
             watch.oldLinesStay(!tidyTrouble.isEmpty());
@@ -253,9 +260,19 @@ final class OpenLog {
         trouble = "";
         if (LogNotes.wasStarted(app)) { // Otherwise there is nothing to erase, and no store need be made.
             withCare(app, log -> {
-                log.erase();
-                summary.erase();
-                LogNotes.rememberErased(app);
+                boolean logIsErased = false;
+                try {
+                    log.erase();
+                    logIsErased = true;
+                } finally {
+                    try {
+                        summary.erase();
+                    } finally {
+                        if (logIsErased) { // Also if the Summary is not, or the log comes back from the screen.
+                            LogNotes.rememberErased(app);
+                        }
+                    }
+                }
             });
         }
         if (trouble.isEmpty()) {

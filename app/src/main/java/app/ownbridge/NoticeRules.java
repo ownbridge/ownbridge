@@ -33,6 +33,8 @@ final class NoticeRules {
         boolean whole;
         /** It says what it said before, and never went away meanwhile. Only the {@link NoticeSorter} can tell. */
         boolean again;
+        /** It was not showing a moment ago. Only the {@link NoticeSorter} can tell. */
+        boolean appeared;
     }
 
     private NoticeRules() {

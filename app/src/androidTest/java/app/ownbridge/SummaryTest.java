@@ -229,22 +229,33 @@ public class SummaryTest {
         StatusBarNotification anna = chat("anna", false, message("Anna", "One"), message("Anna", "Two"));
         post(anna);
         post(as(MAIL, "m", builder().setContentTitle("Bob").setContentText("Three")));
-        int before = look().lines.waiting();
-        assertTrue(before >= 2);
+        assertEquals(2, only(CHAT).fresh);
         try (ActivityScenario<HomeActivity> home = ActivityScenario.launch(HomeActivity.class)) {
             home.onActivity(activity -> activity.findViewById(R.id.app_button).performClick());
-            says(home, context.getString(R.string.summary_count_new, before));
+            int before = saysHowMuchWaits(home);
             goes(anna, NotificationListenerService.REASON_CANCEL);
-            says(home, context.getString(R.string.summary_count_new, before - 1));
+            assertEquals(0, only(CHAT).fresh); // Looking also saves it.
+            int after = saysHowMuchWaits(home);
+            assertTrue(after + " after " + before, after >= 1);
             LockedStorage.restart(); // As when the app starts again: what is saved is counted.
-            GuardianLog.askSoon();
-            says(home, context.getString(R.string.summary_count_new, before - 1));
+            assertEquals(0, only(CHAT).fresh);
+            assertEquals(1, only(MAIL).fresh);
+            saysHowMuchWaits(home);
         }
     }
 
-    private void says(ActivityScenario<HomeActivity> home, String words) {
-        Waits.until(home, "it does not say " + words, activity -> GuardianLogTest.saying(
-                activity.findViewById(R.id.place_summary), words) != null);
+    /** Asks anew each time, because the virtual phone's own apps can post something in between. */
+    private int saysHowMuchWaits(ActivityScenario<HomeActivity> home) throws Exception {
+        int[] waiting = new int[1];
+        GuardianLogTest.until("the icon says something else", () -> {
+            waiting[0] = look().lines.waiting();
+            String words = context.getString(R.string.summary_count_new, waiting[0]);
+            boolean[] there = new boolean[1];
+            home.onActivity(activity -> there[0] = GuardianLogTest.saying(
+                    activity.findViewById(R.id.place_summary), words) != null);
+            return there[0];
+        });
+        return waiting[0];
     }
 
     // ---- Helpers --------------------------------------------------------------------------

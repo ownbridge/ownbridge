@@ -17,6 +17,7 @@ import android.view.InputDevice;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.ListView;
 import android.widget.TextView;
 
 import androidx.test.core.app.ActivityScenario;
@@ -73,8 +74,7 @@ public class KeyPagesTest {
                 home.onActivity(activity -> assertTrue(activity.findViewById(place).performClick()));
                 Activity page = phone.waitForMonitorWithTimeout(opened, Waits.LONG_MS);
                 assertNotNull(drawers[i] + " has no page", page);
-                int list = lists[i];
-                phone.runOnMainSync(() -> press(saying(page.findViewById(list), "Your widgets")));
+                pressAtTheEnd(page, lists[i], "Your widgets");
                 String name = context.getString(drawers[i].label);
                 Waits.until(home, "its drawer did not open", activity -> activity.hasWindowFocus()
                         && isOpen(activity) && name.contentEquals(title(activity)));
@@ -82,6 +82,26 @@ public class KeyPagesTest {
             } finally {
                 phone.removeMonitor(opened);
             }
+        }
+    }
+
+    /** The Summary's page is a list, which makes its last lines only when they come on the screen. */
+    private void pressAtTheEnd(Activity page, int content, String words) {
+        long end = SystemClock.uptimeMillis() + Waits.LONG_MS;
+        boolean[] pressed = new boolean[1];
+        while (!pressed[0]) {
+            assertTrue("not on the page: " + words, SystemClock.uptimeMillis() < end);
+            phone.runOnMainSync(() -> {
+                View all = page.findViewById(content);
+                View found = saying(all, words);
+                if (found != null) {
+                    press(found);
+                    pressed[0] = true;
+                } else if (all instanceof ListView) {
+                    ((ListView) all).setSelection(((ListView) all).getCount() - 1);
+                }
+            });
+            SystemClock.sleep(50);
         }
     }
 

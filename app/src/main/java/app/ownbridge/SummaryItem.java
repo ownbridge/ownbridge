@@ -129,6 +129,17 @@ final class SummaryItem {
         return with(seen, at, place, next);
     }
 
+    /** The same words, but sent anew. Only for one without a time to trust, or its mark would tell that by itself. */
+    SummaryItem sentAnew() {
+        return new SummaryItem(app, who, sender, text, kind, withheld, own, cut, late, seen, at, sent,
+                LogEntry.markOf("anew", "" + mark, "" + sent), markWithoutTime, thread, place, number);
+    }
+
+    /** A number for exactly these words in this place, whenever they came. */
+    long markOfWords() {
+        return LogEntry.markOf("words", "" + place, who, text, "" + withheld);
+    }
+
     private SummaryItem with(boolean isSeen, long time, long inPlace, long next) {
         return new SummaryItem(app, who, sender, text, kind, withheld, own, cut, late, isSeen, time, sent, mark,
                 markWithoutTime, thread, inPlace, next);

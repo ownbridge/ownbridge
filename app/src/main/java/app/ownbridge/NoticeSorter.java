@@ -55,6 +55,7 @@ final class NoticeSorter {
         Showing before = showing.remove(notice.key);
         showing.put(notice.key, new Showing(notice.pack, notice.summary, said));
         boolean known = before != null && (notice.lasting || before.said == said);
+        kept.appeared = before == null;
         if (known && notice.messages.isEmpty()) {
             kept.entries.clear();
             kept.again = true;

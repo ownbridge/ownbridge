@@ -109,7 +109,7 @@ public class SummaryBookTest {
 
     private void take(Notice notice, java.util.function.Predicate<SummaryItem> may) {
         NoticeRules.Kept kept = sorter.sort(notice, GuardianRules.NONE, NOW);
-        book.take(kept.items, kept.whole, kept.again, may);
+        book.take(kept, may);
     }
 
     private void seen(Notice notice) {
@@ -323,6 +323,62 @@ public class SummaryBookTest {
         assertEquals(2, line("bell").messages.size());
     }
 
+    /** Its app gives no time, so the words are all there is to tell one message from another. */
+    @Test
+    public void theSameWordsWithoutATimeAreNewOnceTheOldOnesWereSeen() throws Exception {
+        for (String sender : new String[] {"Anna", ""}) { // Without a name it is how Android hides words from us.
+            setUp();
+            Notice first = chat("chat", "a", false, from(sender, "Call me", 0));
+            take(first);
+            take(first);
+            assertEquals(1, line("chat").messages.size());
+            seen(first);
+            book.save();
+            restart();
+            Notice next = chat("chat", "a", false, from(sender, "Call me", 0));
+            Notice later = new Notice(next.app, next.key, NOW + DAY);
+            later.category = "msg";
+            later.title = "Anna";
+            later.chatId = next.chatId;
+            later.messages.addAll(next.messages);
+            take(later);
+            take(later);
+            assertEquals("sender " + sender, 1, line("chat").fresh);
+            assertEquals(2, line("chat").messages.size());
+        }
+    }
+
+    @Test
+    public void oldMessagesWithoutATimeInAChatThatComesBackStaySeen() {
+        Notice first = chat("chat", "a", false, from("Anna", "One", 0));
+        take(first);
+        seen(first);
+        take(chat("chat", "a", false, from("Anna", "One", 0), from("Anna", "Two", 0)));
+        assertEquals(1, line("chat").fresh);
+        Notice late = chat("chat", "b", false, from("Bob", "Hi", 0));
+        take(late);
+        seen(late);
+        late.late = true;
+        take(late);
+        assertEquals("found on waking, it can be the old one", 1, lines().seen.size());
+    }
+
+    @Test
+    public void aSecondLoginCodeInTheSamePlaceHasItsOwnTime() {
+        take(whole("bank", "k", "", "Bank", "Your code is 482913", NOW - 3_600_000));
+        take(whole("bank", "k", "", "Bank", "Your code is 771204", NOW));
+        assertEquals(NOW, line("bank").newest().sent);
+        assertEquals(1, line("bank").messages.size());
+    }
+
+    @Test
+    public void aBlankLongTextDoesNotHideTheRealOne() {
+        Notice notice = whole("app", "k", "", "Title", "Hi", NOW);
+        notice.full = "\n\n\n \u200B\u200B\u200B\n\n";
+        take(notice);
+        assertEquals("Hi", line("app").newest().text);
+    }
+
     // ---- Erasing and leaving out ------------------------------------------------------------
 
     @Test
@@ -378,6 +434,64 @@ public class SummaryBookTest {
         }
     }
 
+    @Test
+    public void newWordsUnderTheSameFirstLineComeInAlsoAfterErasing() throws Exception {
+        Notice mail = whole("mail", "k", "email", "Inbox", "New mail", NOW);
+        mail.full = "New mail\nFrom Bob";
+        take(mail);
+        book.erase();
+        take(mail);
+        assertEquals(0, lines().waiting());
+        mail.full = "New mail\nFrom Bob\nFrom Eve";
+        take(mail);
+        assertEquals("New mail\nFrom Bob\nFrom Eve", line("mail").newest().text);
+    }
+
+    /** A page that would not open for a moment, while the same message came again. */
+    @Test
+    public void aSecondCopyGoesWithTheFirst() throws Exception {
+        Notice anna = chat("chat", "a", false, from("Anna", "One", NOW - 5));
+        take(anna);
+        seen(anna);
+        book.save();
+        byte[] page = memory.all.remove("summary.page.0");
+        memory.all.put("summary.page.0", new byte[] {9});
+        restart();
+        take(anna);
+        book.save();
+        memory.all.put("summary.page.0", page);
+        restart();
+        assertEquals(0, lines().waiting());
+        assertEquals(1, line(lines().seen, "chat").messages.size());
+        book.eraseApp("chat");
+        assertTrue(memory.all.keySet().toString(), memory.all.isEmpty());
+    }
+
+    private static SummaryLines.Line line(List<SummaryLines.Line> lines, String app) {
+        return lines.stream().filter(each -> each.app.equals(app)).findFirst().get();
+    }
+
+    @Test
+    public void tidyingRemovesWhatShouldHaveBeenGone() {
+        take(whole("work", "k1", "", "Title", "Left out", NOW));
+        take(whole("app", "k2", "", "Title", "Stays", NOW));
+        book.tidy(NOW, GuardianRules.NONE, NOW);
+        assertEquals(2, lines().waiting());
+        book.tidy(NOW, leftOut("work"), 0);
+        assertEquals("Stays", line("app").newest().text);
+        assertEquals(1, lines().waiting());
+        book.tidy(NOW + 1, null, NOW + 1);
+        assertEquals("an older version erased the log", 0, lines().waiting());
+    }
+
+    private static GuardianRules leftOut(String app) {
+        try {
+            return GuardianRules.NONE.withLeftOut(app, true, NOW);
+        } catch (Exception impossible) {
+            throw new AssertionError(impossible);
+        }
+    }
+
     // ---- Limits ---------------------------------------------------------------------------
 
     private static String long1(int signs) {
@@ -393,6 +507,7 @@ public class SummaryBookTest {
         assertEquals(SummaryBook.MOST_IN_A_CHAT, dads.messages.size());
         assertEquals("Message " + (SummaryBook.MOST_IN_A_CHAT + 29), dads.newest().text);
         assertEquals(30, book.over());
+        assertFalse("the chat is still there", book.mayMissSome());
         take(chat("chat", "a", true, from("Bob", "Message 0", NOW - 1000)));
         assertEquals("one that was given up does not come back", 30, book.over());
     }
@@ -410,6 +525,7 @@ public class SummaryBookTest {
         restart();
         assertEquals("Important", line("chat").newest().text);
         assertTrue(book.over() > 0);
+        assertTrue("nobody has seen those", book.mayMissSome());
         assertTrue(size() <= SummaryBook.MOST_BYTES_OF_ONE_APP + 1000);
     }
 
@@ -426,6 +542,7 @@ public class SummaryBookTest {
         }
         assertTrue(size() <= SummaryBook.MOST_BYTES);
         assertEquals("the oldest of all, but not seen", "Not seen", line("first").newest().text);
+        assertFalse("only what was seen had to go", book.mayMissSome());
         restart();
         assertEquals(1, lines().waiting());
         assertEquals(0, book.damagedPages());
@@ -458,11 +575,11 @@ public class SummaryBookTest {
         book.save();
         long later = NOW + 7 * DAY + 1;
         assertEquals("not shown, also before it is removed", 0, book.lines(later, GuardianRules.NONE).waiting());
-        book.tidy(NOW + 6 * DAY);
+        book.tidy(NOW + 6 * DAY, null, 0);
         assertEquals(1, lines().waiting());
-        book.tidy(1000);
+        book.tidy(1000, null, 0);
         assertEquals("a clock that is wrong decides nothing", 1, lines().waiting());
-        book.tidy(later);
+        book.tidy(later, null, 0);
         book.save();
         assertTrue(memory.all.isEmpty());
         assertEquals(0, book.over());
@@ -472,10 +589,10 @@ public class SummaryBookTest {
     public void whatCameFromTheFutureDoesNotStayForYears() {
         NoticeRules.Kept kept = NoticeRules.keep(whole("app", "k", "", "T", "Words", NOW + 900 * DAY),
                 GuardianRules.NONE, NOW + 900 * DAY);
-        book.take(kept.items, true, false, item -> true);
-        book.tidy(NOW);
+        book.take(kept, item -> true);
+        book.tidy(NOW, null, 0);
         assertEquals(1, lines().waiting());
-        book.tidy(NOW + 8 * DAY);
+        book.tidy(NOW + 8 * DAY, null, 0);
         assertEquals(0, lines().waiting());
     }
 
@@ -488,11 +605,13 @@ public class SummaryBookTest {
         dads.late = true;
         take(dads);
         book.countOver(7, NOW);
+        assertTrue(book.mayMissSome());
         book.save();
         SummaryLines.Line before = lines().groupsAndPromos.get(0);
         restart();
         SummaryLines.Line after = lines().groupsAndPromos.get(0);
         assertEquals(7, book.over());
+        assertTrue(book.mayMissSome());
         assertEquals(2, after.messages.size());
         for (int i = 0; i < 2; i++) {
             SummaryItem one = before.messages.get(i);
@@ -590,7 +709,7 @@ public class SummaryBookTest {
             restart();
             lines();
             take(whole("new", "k", "", "Title", "Words", NOW));
-            book.tidy(NOW);
+            book.tidy(NOW, null, 0);
             book.save();
         }
     }
@@ -604,7 +723,7 @@ public class SummaryBookTest {
         ShadowLog log = new ShadowLog(memory, guarded, false);
         Notice anna = chat("chat", "a", false, from("Anna", "One\nmore", NOW - 5));
         NoticeRules.Kept kept = sorter.sort(anna, GuardianRules.NONE, NOW);
-        book.take(kept.items, kept.whole, kept.again, item -> log.mayKeep(item, 0, NOW));
+        book.take(kept, item -> log.mayKeep(item, 0, NOW));
         log.addAll(kept.entries, 0, NOW);
         log.save();
         book.save();
