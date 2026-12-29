@@ -6,14 +6,14 @@ import android.animation.ValueAnimator;
 import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Paint;
-import android.graphics.drawable.Drawable;
+import android.graphics.Path;
 import android.util.AttributeSet;
 import android.view.View;
 
 /**
- * The app button: a hexagon in two halves that works as a drawbridge, and shows how far the apps
- * are open. Closed is the bridge up, with water under it. Pinned is the bridge up and the water
- * gone. All apps is the bridge down. The lower half never moves.
+ * The app button: a drawbridge that goes up with the swipe, and shows how far the apps are open.
+ * Closed is the bridge down, with the road flat. Pinned is the bridge up. All apps is the bridge up
+ * with water under it. The two halves only turn, each on its own corner, which never moves.
  *
  * While an app is carried, a ring says the button can take it, and the ring brightens while the
  * app is held over the button, as the pinned panel is about to open.
@@ -25,17 +25,27 @@ public class AppButton extends View {
 
     /** The button's round face, across, in the layout's 74 dp height. */
     static final int FACE_DP = 70;
-    /** The drawing's side, as a share of the face, so that its corners stay inside the round. */
+    /** The drawing is made on a grid of 24 by 24, like the other icons. Its side, as a share of the face. */
     private static final float DRAWING = 0.78f;
-    /** How far the bridge comes down, as a share of the drawing's side. */
-    private static final float DROP = 0.15f;
+    private static final float GRID = 24;
+    private static final float LINE = 2.4f;
+    private static final float MITRE_LIMIT = 6;
+    /** Moves the drawing down on the face, in the grid, because most of it is above the grid's middle. */
+    private static final float LOWER = 1;
+    /** The corners the two halves turn on, in the grid. */
+    private static final float LEFT_X = 3.4f;
+    private static final float RIGHT_X = GRID - LEFT_X;
+    private static final float TURN_Y = 14.3f;
+    /** How far each half turns from down to up. */
+    private static final float TURN_DEGREES = 30;
     private static final float ARMED_LEVEL = 0.75f;
 
     private final Paint face = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint hint = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final Drawable lowerHalf;
-    private final Drawable bridge;
-    private final Drawable water;
+    private final Paint ink = new Paint(Paint.ANTI_ALIAS_FLAG);
+    /** The left half of the bridge when it is down: its piece of road, the corner, and the arm above it. */
+    private final Path leftHalf = new Path();
+    private final Path rightHalf = new Path();
     /** Where the drawing is now, between {@link #CLOSED} and {@link #ALL_APPS}. */
     private float open;
     private int wanted = CLOSED;
@@ -50,9 +60,16 @@ public class AppButton extends View {
         hint.setColor(context.getColor(R.color.art_line));
         hint.setStyle(Paint.Style.STROKE);
         hint.setStrokeWidth(3 * context.getResources().getDisplayMetrics().density);
-        lowerHalf = context.getDrawable(R.drawable.ic_button_lower);
-        bridge = context.getDrawable(R.drawable.ic_button_bridge);
-        water = context.getDrawable(R.drawable.ic_button_water);
+        ink.setColor(context.getColor(R.color.art_line));
+        ink.setStyle(Paint.Style.STROKE);
+        ink.setStrokeWidth(LINE);
+        ink.setStrokeMiter(MITRE_LIMIT);
+        leftHalf.moveTo(11.4f, TURN_Y);
+        leftHalf.lineTo(LEFT_X, TURN_Y);
+        leftHalf.lineTo(7.4f, 7.37f);
+        rightHalf.moveTo(12.6f, TURN_Y);
+        rightHalf.lineTo(RIGHT_X, TURN_Y);
+        rightHalf.lineTo(16.6f, 7.37f);
     }
 
     /** Moves the drawing to {@link #CLOSED}, {@link #PINNED} or {@link #ALL_APPS}. */
@@ -107,14 +124,16 @@ public class AppButton extends View {
         float radius = Math.min(FACE_DP * density, Math.min(getWidth(), getHeight())) / 2f;
         canvas.drawCircle(x, y, radius, face);
 
-        int half = Math.round(radius * DRAWING);
-        // The water goes in the first step, and the bridge comes down in the second.
-        water.setAlpha(Math.round(255 * Math.max(0f, 1 - open)));
-        drawAt(canvas, water, x, y, half);
-        drawAt(canvas, lowerHalf, x, y, half);
+        float scale = 2 * radius * DRAWING / GRID;
         canvas.save();
-        canvas.translate(0, 2 * half * DROP * Math.max(0f, open - PINNED));
-        drawAt(canvas, bridge, x, y, half);
+        canvas.translate(x, y);
+        canvas.scale(scale, scale);
+        canvas.translate(-GRID / 2, LOWER - GRID / 2);
+        ink.setAlpha(255);
+        drawTurned(canvas, leftHalf, -TURN_DEGREES * raised(), LEFT_X);
+        drawTurned(canvas, rightHalf, TURN_DEGREES * raised(), RIGHT_X);
+        ink.setAlpha(Math.round(255 * water()));
+        canvas.drawLine(8, 16.5f, 16, 16.5f, ink);
         canvas.restore();
 
         if (hintLevel > 0) {
@@ -123,9 +142,20 @@ public class AppButton extends View {
         }
     }
 
-    private static void drawAt(Canvas canvas, Drawable drawing, float x, float y, int half) {
-        drawing.setBounds(Math.round(x) - half, Math.round(y) - half,
-                Math.round(x) + half, Math.round(y) + half);
-        drawing.draw(canvas);
+    /** How far the bridge is up, from 0 to 1. It goes up in the first step. */
+    float raised() {
+        return Math.min(1, open);
+    }
+
+    /** How much of the water is there, from 0 to 1. It comes in the second step. */
+    float water() {
+        return Math.max(0, open - PINNED);
+    }
+
+    private void drawTurned(Canvas canvas, Path half, float degrees, float cornerX) {
+        canvas.save();
+        canvas.rotate(degrees, cornerX, TURN_Y);
+        canvas.drawPath(half, ink);
+        canvas.restore();
     }
 }

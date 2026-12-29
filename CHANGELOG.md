@@ -9,11 +9,24 @@ The layout follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
 
 ### Added
 
+- For the makers, and not part of a release: a test bench, a side app in the repository that tries AIs on made-up lists. For notifications it asks for one of five steps, from junk to act now. It fetches open models in the background, on a page that shows how far each is and why one failed. OwnBridge and Comms do not use it and do not change.
+
+### Changed
+
+- New drawings, all made of one chevron and one line: Summary, Guardian, Assistant, Librarian, Remove, undo and redo.
+- The app button is still a drawbridge, but now it goes up with your swipe. Down is home, up is your pinned apps, and up with water under it is all apps.
+- A new launcher icon, the bridge when it is down. Comms has the same one.
+- In a tab's drawer, Add widget, Undo, Redo and Edit tab are now in a menu under three dots at the top right, so your widgets get the room at the bottom. Undo and Redo say what they will change and leave the menu open. An empty drawer still has its own Add widget button.
+- In the Guardian's drawer, "Set up and status" and "Log" are in that menu too.
+
+## [0.3.156] - 2026-12-29
+
+### Added
+
 - Four icons above your pinned and most used apps: Summary, Guardian, Assistant and Librarian. They stay there when a tab or the whole bar is off. Summary and Guardian open their page, Assistant and Librarian their drawer.
 - A Summary tab and a Summary page. The page is empty for now. The tab has room for widgets, like the others.
 - In settings, under Tab bar, a switch for each tab and one for the whole bar. A tab that is off keeps its widgets, name, icon and place. At least three tabs stay on, unless you switch the whole bar off.
 - You can have up to twelve tabs of your own. Eight tabs fit on the bar at a time, OwnBridge's own among them.
-- For the makers, and not part of a release: a test bench, a side app in the repository that tries AIs on made-up lists. For notifications it asks for one of five steps, from junk to act now. It fetches open models in the background, on a page that shows how far each is and why one failed. OwnBridge and Comms do not use it and do not change.
 - For the makers: a phone test that once failed without a known cause now says what the home screen was doing.
 
 ### Changed
@@ -313,7 +326,8 @@ The first public version. It was not put on the Releases page.
 - Locked storage: two encrypted stores on the phone. One opens by itself, the other only with your fingerprint, face or screen lock. Nothing is stored in them yet.
 - No internet permission. The app asks for three permissions, listed in `permissions.txt`.
 
-[Unreleased]: https://github.com/ownbridge/ownbridge/compare/v0.3.134...HEAD
+[Unreleased]: https://github.com/ownbridge/ownbridge/compare/v0.3.156...HEAD
+[0.3.156]: https://github.com/ownbridge/ownbridge/releases/tag/v0.3.156
 [0.3.134]: https://github.com/ownbridge/ownbridge/releases/tag/v0.3.134
 [0.3.122]: https://github.com/ownbridge/ownbridge/releases/tag/v0.3.122
 [0.3.118]: https://github.com/ownbridge/ownbridge/releases/tag/v0.3.118

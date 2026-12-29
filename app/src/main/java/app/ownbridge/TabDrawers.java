@@ -3,14 +3,12 @@
 package app.ownbridge;
 
 import android.app.Activity;
-import android.content.Intent;
 import android.content.res.Configuration;
 import android.graphics.Insets;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewConfiguration;
 import android.view.WindowInsetsController;
-import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
@@ -19,8 +17,9 @@ import java.util.List;
 
 /**
  * The floating bar, and the full-screen drawer each of its tabs opens. One drawer view does for all
- * of them: opening a tab fills it. It closes by back or by its cross. OwnBridge's own drawers also open
- * from above the pinned apps, so they do not need their tab, or the bar.
+ * of them: opening a tab fills it. It closes by back or by its cross. What can be done with the tab is
+ * behind three dots (see {@link DrawerMenu}). OwnBridge's own drawers also open from above the pinned
+ * apps, so they do not need their tab, or the bar.
  */
 final class TabDrawers {
     private static final int RISES_DP = 40;
@@ -28,7 +27,6 @@ final class TabDrawers {
     private static final int SIDE_DP = 16;
     private static final int TOP_DP = 8;
     private static final int BOTTOM_DP = 16;
-    private static final float OFF_ALPHA = 0.4f;
     private static final int DARK_ICONS = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
             | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
 
@@ -41,15 +39,11 @@ final class TabDrawers {
     private final View drawer;
     private final TextView title;
     private final TextView job;
-    /** Changes or removes the open tab. Only the owner's own tabs have it. */
-    private final View edit;
     private final TextView body;
     private final LinearLayout widgets;
-    /** Open the Guardian's own page and its log. Only its drawer has them. */
-    private final View guardianPage;
-    private final View guardianLog;
-    private final Button undo;
-    private final Button redo;
+    /** Adds a widget. It shows only while the drawer is empty. After that the menu does it. */
+    private final View addFirst;
+    private final DrawerMenu menu;
     private final float dp;
     /** The drawer that is out, or null when all are shut. */
     private BarTab open;
@@ -65,46 +59,28 @@ final class TabDrawers {
         this.tabs = tabs;
         this.desk = desk;
         editor = new TabEditor(home, tabs, desk, this::tabsChanged);
+        menu = new DrawerMenu(home, desk, editor);
         bar = home.findViewById(R.id.floating_bar);
         drawer = home.findViewById(R.id.drawer);
         title = home.findViewById(R.id.drawer_title);
         job = home.findViewById(R.id.drawer_job);
-        edit = home.findViewById(R.id.edit_tab);
-        edit.setOnClickListener(view -> {
-            if (open != null) {
-                desk.stopEditing();
-                editor.askChange(open.id);
-            }
-        });
         body = home.findViewById(R.id.drawer_body);
         widgets = home.findViewById(R.id.drawer_widgets);
-        guardianPage = home.findViewById(R.id.guardian_page);
-        guardianPage.setOnClickListener(view ->
-                home.startActivity(new Intent(home, GuardianActivity.class)));
-        guardianLog = home.findViewById(R.id.guardian_log);
-        guardianLog.setOnClickListener(view ->
-                home.startActivity(new Intent(home, GuardianLogActivity.class)));
-        undo = home.findViewById(R.id.undo_widget);
-        redo = home.findViewById(R.id.redo_widget);
+        addFirst = home.findViewById(R.id.add_first_widget);
         dp = home.getResources().getDisplayMetrics().density;
 
         endEditingOnTapBeside((View) widgets.getParent());
         // No touch may reach the home screen behind, not even one that nothing in the drawer wants.
         drawer.setOnTouchListener((view, event) -> true);
         home.findViewById(R.id.drawer_close).setOnClickListener(view -> close());
-        home.findViewById(R.id.add_widget).setOnClickListener(view -> {
+        home.findViewById(R.id.drawer_more).setOnClickListener(view -> {
+            if (open != null) {
+                menu.show(view, open);
+            }
+        });
+        addFirst.setOnClickListener(view -> {
             if (open != null) {
                 desk.pick(open.id);
-            }
-        });
-        undo.setOnClickListener(view -> {
-            if (open != null) {
-                desk.undo(open.id);
-            }
-        });
-        redo.setOnClickListener(view -> {
-            if (open != null) {
-                desk.redo(open.id);
             }
         });
         bar.setListener(new FloatingBar.Listener() {
@@ -239,10 +215,6 @@ final class TabDrawers {
         close();
         open = which;
         showHead();
-        guardianPage.setVisibility(
-                which.id.equals(Drawer.GUARDIAN.name()) ? View.VISIBLE : View.GONE);
-        guardianLog.setVisibility(
-                which.id.equals(Drawer.GUARDIAN.name()) ? View.VISIBLE : View.GONE);
         showWidgets();
         // A copy of the drawable, so nothing else drawn in this colour changes with it.
         drawer.getBackground().mutate().setAlpha(SeeThrough.alpha(look.tabDrawerSeeThrough()));
@@ -254,13 +226,12 @@ final class TabDrawers {
         onChange.run();
     }
 
-    /** The top of the open drawer: its name, what it is for, and a way to change it. */
+    /** The top of the open drawer: its name, and what it is for. */
     private void showHead() {
         title.setText(open.name);
         drawer.setAccessibilityPaneTitle(home.getString(R.string.drawer_of, open.name));
         job.setText(open.job);
         job.setVisibility(open.job.isEmpty() ? View.GONE : View.VISIBLE);
-        edit.setVisibility(open.isOwners ? View.VISIBLE : View.GONE);
     }
 
     /** On a light drawer Android's clock and icons must be dark, whatever the wallpaper asked for. */
@@ -307,15 +278,16 @@ final class TabDrawers {
 
     private void showWidgets() {
         desk.fill(widgets, open.id);
+        boolean empty = !desk.hasWidgets(open.id);
         if (isUsualNotepad(open)) {
             body.setText(R.string.notepad_later);
             body.setVisibility(View.VISIBLE);
         } else {
             body.setText(R.string.drawer_empty);
-            body.setVisibility(desk.hasWidgets(open.id) ? View.GONE : View.VISIBLE);
+            body.setVisibility(empty ? View.VISIBLE : View.GONE);
         }
-        switchOn(undo, desk.canUndo(open.id));
-        switchOn(redo, desk.canRedo(open.id));
+        addFirst.setVisibility(empty ? View.VISIBLE : View.GONE);
+        menu.refresh();
     }
 
     /** The Notepad says what it will be, but not when the owner made another tab of it. */
@@ -324,12 +296,18 @@ final class TabDrawers {
                 && tab.name.equals(home.getString(Drawer.NOTEPAD.label));
     }
 
-    private static void switchOn(Button button, boolean on) {
-        button.setEnabled(on);
-        button.setAlpha(on ? 1 : OFF_ALPHA);
+    /** Shuts the menu of the open drawer, if it is out. */
+    void closeMenu() {
+        menu.close();
+    }
+
+    /** For the tests. */
+    DrawerMenu menu() {
+        return menu;
     }
 
     void close() {
+        closeMenu();
         desk.stopEditing(); // A widget left in edit mode must not still be so when the tab opens again.
         if (open == null) {
             return;

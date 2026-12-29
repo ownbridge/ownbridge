@@ -33,7 +33,7 @@ import java.io.InputStream;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 
-/** Runs on a virtual phone: the widget buttons in a drawer, and adding, undoing and redoing. */
+/** Runs on a virtual phone: the widget lines in a drawer's menu, and adding, undoing and redoing. */
 @RunWith(AndroidJUnit4.class)
 public class WidgetsTest {
     private final Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
@@ -47,11 +47,13 @@ public class WidgetsTest {
     @Test
     public void drawerOffersToAddAWidgetAndNothingIsToUndoAtFirst() {
         try (ActivityScenario<HomeActivity> home = ActivityScenario.launch(HomeActivity.class)) {
+            Waits.inFront(home);
             home.onActivity(activity -> {
                 activity.findViewById(R.id.tab_guardian).performClick();
-                assertEquals(View.VISIBLE, activity.findViewById(R.id.add_widget).getVisibility());
-                assertFalse(activity.findViewById(R.id.undo_widget).isEnabled());
-                assertFalse(activity.findViewById(R.id.redo_widget).isEnabled());
+                assertEquals(View.VISIBLE, activity.findViewById(R.id.add_first_widget).getVisibility());
+                assertEquals(View.VISIBLE, Waits.menuLine(activity, R.id.add_widget).getVisibility());
+                assertFalse(Waits.menuLine(activity, R.id.undo_widget).isEnabled());
+                assertFalse(Waits.menuLine(activity, R.id.redo_widget).isEnabled());
                 assertEquals(View.VISIBLE, activity.findViewById(R.id.drawer_body).getVisibility());
             });
         }
@@ -69,6 +71,7 @@ public class WidgetsTest {
                 run(grantOrRevoke("grantbind")));
 
         try (ActivityScenario<HomeActivity> home = ActivityScenario.launch(HomeActivity.class)) {
+            Waits.inFront(home);
             AtomicBoolean added = new AtomicBoolean();
             home.onActivity(activity -> {
                 activity.widgetDesk().add(simple, "GUARDIAN");
@@ -87,17 +90,18 @@ public class WidgetsTest {
             home.onActivity(activity -> {
                 activity.findViewById(R.id.tab_guardian).performClick();
                 shown.set(((LinearLayout) activity.findViewById(R.id.drawer_widgets)).getChildCount());
-                assertTrue(activity.findViewById(R.id.undo_widget).isEnabled());
+                assertTrue(Waits.menuLine(activity, R.id.undo_widget).isEnabled());
                 assertEquals(View.GONE, activity.findViewById(R.id.drawer_body).getVisibility());
+                assertEquals(View.GONE, activity.findViewById(R.id.add_first_widget).getVisibility());
             });
             assertEquals(1, shown.get());
 
             home.onActivity(activity -> {
-                activity.findViewById(R.id.undo_widget).performClick();
+                Waits.menuLine(activity, R.id.undo_widget).performClick();
                 ViewGroup widgets = activity.findViewById(R.id.drawer_widgets);
                 assertEquals("undo takes it off the screen", 0, widgets.getChildCount());
-                assertTrue(activity.findViewById(R.id.redo_widget).isEnabled());
-                activity.findViewById(R.id.redo_widget).performClick();
+                assertTrue(Waits.menuLine(activity, R.id.redo_widget).isEnabled());
+                Waits.menuLine(activity, R.id.redo_widget).performClick();
                 assertEquals("redo brings it back", 1, widgets.getChildCount());
             });
         } finally {

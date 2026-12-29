@@ -34,7 +34,7 @@ Android 12 or later. Official builds are on the Releases page, and every signed 
 **Install and update with [Obtainium](https://github.com/ImranR98/Obtainium).** Add `https://github.com/ownbridge/ownbridge` in it, switch on "Include prereleases", and put `ownbridge-[0-9]` in "Filter links by regex", under its additional options. A release holds two apps, and that picks OwnBridge. Comms is the other one. You need it only to try the test with the AI.
 
 - **Why not just open the `.apk`?** Google Play Protect blocks apps that can read notifications when their file is opened from a browser, a messaging app or a file manager. That is about the kind of access, not about a fault it found in OwnBridge. We say so instead of hiding the access from that check. Through Obtainium it installed on the one phone we tried.
-- **To let the Guardian listen,** open its page from its drawer and follow the steps. If Android says "Controlled by restricted setting" or "App was denied access", open App info, tap the three dots at the top right, tap "Allow restricted settings", and try again.
+- **To let the Guardian listen,** tap its icon above your pinned apps and follow the steps. If Android says "Controlled by restricted setting" or "App was denied access", open App info, tap the three dots at the top right, tap "Allow restricted settings", and try again.
 
 To build it yourself: Android SDK 35 and Gradle with Java 17, then `gradle :app:assembleDebug :comms:assembleDebug`. The bench (below) also needs Java 21. A build on your own computer is signed with Android's debug key.
 

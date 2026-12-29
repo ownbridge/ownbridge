@@ -287,6 +287,7 @@ public class HomeActivity extends LookedActivity {
         }
         apps.stop();
         carry.cancel();
+        drawers.closeMenu(); // A window of its own, which must not outlive this screen.
         desk.stopEditing();
         desk.stop();
         super.onStop();
@@ -331,6 +332,11 @@ public class HomeActivity extends LookedActivity {
     /** For the tests on the virtual phone, which add widgets without a person to tap. */
     WidgetDesk widgetDesk() {
         return desk;
+    }
+
+    /** For the tests on the virtual phone, which look at the menu of the open drawer. */
+    TabDrawers tabDrawers() {
+        return drawers;
     }
 
     /** For the tests on the virtual phone, which wait until the apps are read again. */

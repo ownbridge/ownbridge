@@ -825,12 +825,13 @@ public class GuardianLogTest {
     @Test
     public void onlyTheGuardiansDrawerLeadsToTheLog() {
         try (ActivityScenario<HomeActivity> home = ActivityScenario.launch(HomeActivity.class)) {
+            Waits.inFront(home);
             home.onActivity(activity -> {
                 activity.findViewById(R.id.tab_guardian).performClick();
-                assertTrue(activity.findViewById(R.id.guardian_log).isShown());
+                assertEquals(View.VISIBLE, Waits.menuLine(activity, R.id.guardian_log).getVisibility());
                 activity.findViewById(R.id.drawer_close).performClick();
                 activity.findViewById(R.id.tab_assistant).performClick();
-                assertEquals(View.GONE, activity.findViewById(R.id.guardian_log).getVisibility());
+                assertEquals(View.GONE, Waits.menuLine(activity, R.id.guardian_log).getVisibility());
             });
         }
     }

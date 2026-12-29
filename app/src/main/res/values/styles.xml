@@ -93,6 +93,27 @@
         <item name="android:textColor">@color/text</item>
     </style>
 
+    <!-- A line of a drawer's menu. Two lines of words fit without it growing, so nothing moves under the finger. -->
+    <style name="MenuLine">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:background">@drawable/place_press</item>
+        <item name="android:ellipsize">end</item>
+        <item name="android:gravity">center_vertical</item>
+        <item name="android:maxLines">2</item>
+        <item name="android:minHeight">56dp</item>
+        <item name="android:paddingStart">52dp</item>
+        <item name="android:paddingEnd">16dp</item>
+        <item name="android:textColor">@color/text</item>
+        <item name="android:textSize">16sp</item>
+    </style>
+
+    <!-- With an icon in front. The words of all lines start at the same place. -->
+    <style name="MenuLine.WithIcon">
+        <item name="android:drawablePadding">12dp</item>
+        <item name="android:paddingStart">16dp</item>
+    </style>
+
     <!-- The button that matters most on its screen. -->
     <style name="RoundButton.Main">
         <item name="android:background">@drawable/round_button_main</item>

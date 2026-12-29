@@ -21,8 +21,8 @@ enum Drawer {
     BUDGET(R.id.tab_budget, R.string.budget, true, TabIcon.MONEY),
     NOTEPAD(R.id.tab_notepad, R.string.notepad, true, TabIcon.NOTES);
 
-    /** Our own drawings have empty space round them, so 39 dp of file shows as 28 dp of symbol. */
-    static final int OWN_DP = 39;
+    /** Our own drawings have some empty space round them, so 30 dp of file shows as about 24 dp of symbol. */
+    static final int OWN_DP = 30;
     static final int LINE_DP = 24;
 
     final int tab;

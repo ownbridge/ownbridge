@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The menu of a drawer stands on the page like a card, a step lighter than the page. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android">
+    <solid android:color="@color/card" />
+    <corners android:radius="20dp" />
+</shape>

@@ -132,13 +132,13 @@ final class DropBins {
             top.setText(words); // Nothing is removed, so it has no drawing.
             return;
         }
-        Drawable arrow = look.getDrawable(R.drawable.ic_remove);
+        Drawable cross = look.getDrawable(R.drawable.ic_remove);
         int size = Math.round(ICON_DP * dp);
-        arrow.setBounds(0, 0, size, size);
-        SpannableString withArrow = new SpannableString("  " + words);
-        withArrow.setSpan(new ImageSpan(arrow, ImageSpan.ALIGN_CENTER), 0, 1,
+        cross.setBounds(0, 0, size, size);
+        SpannableString withCross = new SpannableString("  " + words);
+        withCross.setSpan(new ImageSpan(cross, ImageSpan.ALIGN_CENTER), 0, 1,
                 Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-        top.setText(withArrow);
+        top.setText(withCross);
         top.setContentDescription(words);
     }
 
