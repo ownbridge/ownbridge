@@ -46,6 +46,8 @@ public class AppButton extends View {
     private final Paint hint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint ink = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint blue = new Paint(Paint.ANTI_ALIAS_FLAG);
+    /** Drawn apart from the fill. With both in one paint, one pillar came out with a ragged edge. */
+    private final Paint blueEdge = new Paint(Paint.ANTI_ALIAS_FLAG);
     /** The outer side of both pillars, and the two ends of the road. */
     private final Path fixedInk = new Path();
     /** The inner side of both pillars, which is in the shade. */
@@ -66,8 +68,9 @@ public class AppButton extends View {
         hint.setStrokeWidth(3 * context.getResources().getDisplayMetrics().density);
         ink.setColor(context.getColor(R.color.art_ink));
         blue.setColor(context.getColor(R.color.art_blue));
-        blue.setStyle(Paint.Style.FILL_AND_STROKE);
-        blue.setStrokeWidth(OVERLAP);
+        blueEdge.setColor(blue.getColor());
+        blueEdge.setStyle(Paint.Style.STROKE);
+        blueEdge.setStrokeWidth(OVERLAP);
         addShape(fixedInk, 6.5f, 13.75f, 2.62f, 19.28f, 4.18f, 20.37f, 6.5f, 17.06f);
         addShape(fixedInk, 17.5f, 13.75f, 21.38f, 19.28f, 19.82f, 20.37f, 17.5f, 17.06f);
         fixedInk.addRect(1, ROAD_Y - HALF_ROAD, 6.1f, ROAD_Y + HALF_ROAD, Path.Direction.CW);
@@ -143,6 +146,7 @@ public class AppButton extends View {
         canvas.scale(scale, scale);
         canvas.translate(-GRID / 2, -ROAD_Y);
         canvas.drawPath(fixedBlue, blue);
+        canvas.drawPath(fixedBlue, blueEdge);
         canvas.drawPath(fixedInk, ink);
         drawMiddleDash(canvas);
         canvas.restore();
