@@ -69,9 +69,11 @@ public class SummaryTest {
 
     @Test
     public void aRealNotificationComesIn() throws Exception {
-        GuardianLogTest.shell("cmd notification post -t A_title sum-real Some_words");
+        // Other words each time: one of an earlier run can still show, and what was erased may not come back.
+        String words = "Some_words_" + System.currentTimeMillis();
+        GuardianLogTest.shell("cmd notification post -t A_title sum-real " + words);
         GuardianLogTest.until("it is not there", () -> of("com.android.shell").stream()
-                .anyMatch(each -> each.newest().text.equals("Some_words")));
+                .anyMatch(each -> each.newest().text.equals(words)));
     }
 
     @Test
