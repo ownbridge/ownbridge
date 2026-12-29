@@ -62,17 +62,21 @@ final class NoticeReader {
 
     /**
      * What its app calls this kind of notification. Android can keep a kind of its own for one chat, and that bears
-     * the name of a person, so then there is none.
+     * the name of a person, so then there is none. That a name cannot be read must not cost the message its words.
      */
     private static String nameOfKind(StatusBarNotification posted, NotificationListenerService.RankingMap ranking) {
-        NotificationListenerService.Ranking found = new NotificationListenerService.Ranking();
-        if (ranking == null || !ranking.getRanking(posted.getKey(), found)) {
+        try {
+            NotificationListenerService.Ranking found = new NotificationListenerService.Ranking();
+            if (ranking == null || !ranking.getRanking(posted.getKey(), found)) {
+                return "";
+            }
+            NotificationChannel kind = found.getChannel();
+            return kind == null || kind.getConversationId() != null
+                    || !kind.getId().equals(posted.getNotification().getChannelId())
+                    ? "" : cut(kind.getName(), LONGEST_NAME);
+        } catch (RuntimeException noAnswer) {
             return "";
         }
-        NotificationChannel kind = found.getChannel();
-        return kind == null || kind.getConversationId() != null
-                || !kind.getId().equals(posted.getNotification().getChannelId())
-                ? "" : cut(kind.getName(), LONGEST_NAME);
     }
 
     private static void readKind(Notice notice, Notification inside) {

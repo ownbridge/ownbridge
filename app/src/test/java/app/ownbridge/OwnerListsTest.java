@@ -110,6 +110,9 @@ public class OwnerListsTest {
         OwnerLists lists = other.with(CHAT, true).with(KIND, false).with(APP, true);
         assertArrayEquals(other.bytes(), lists.withoutApp("app").bytes());
         assertSame("nothing to save then", other, other.withoutApp("app"));
+        assertTrue(lists.withoutApp("app").chosen());
+        assertFalse("not emptied on purpose", other.withoutApp("app2").chosen());
+        assertTrue(lists.hasChatOf("app") && !lists.hasChatOf("app2"));
     }
 
     @Test

@@ -163,6 +163,34 @@ public class SummaryLinesTest {
         assertEquals("not all of it is dull", 1, lines().peopleAndApps.size());
     }
 
+    /** Its app hides which chat it is. Anna is on the white list and her app on the black one, so it can be hers. */
+    @Test
+    public void aChatThatIsNotKnownDoesNotSinkIfItCouldBeAnImportantOne() throws Exception {
+        for (LogEntry.Withheld why : new LogEntry.Withheld[] {LogEntry.Withheld.SECRET,
+                LogEntry.Withheld.NOT_UNDERSTOOD, LogEntry.Withheld.CHOICES_UNREADABLE}) {
+            for (boolean group : new boolean[] {false, true}) {
+                Notice notice = new Notice("chat", "k", NOW);
+                notice.category = "msg";
+                notice.text = "Hello";
+                notice.group = group;
+                notice.chatId = Notice.chatIdOf("chat", "anna");
+                notice.secret = why == LogEntry.Withheld.SECRET;
+                notice.notUnderstood = why == LogEntry.Withheld.NOT_UNDERSTOOD;
+                items.clear();
+                items.add(NoticeRules.keep(notice, why == LogEntry.Withheld.CHOICES_UNREADABLE ? null
+                        : GuardianRules.NONE, NOW).items.get(0).numbered(1));
+                assertEquals(why, items.get(0).withheld);
+                lists = OwnerLists.NONE.with(OwnerLists.Entry.app("chat"), false);
+                assertEquals("no chat is important", 1, lines().theRest.size());
+                lists = lists.with(OwnerLists.Entry.chat("chat", notice.chatId, "Anna", group), true);
+                boolean known = why == LogEntry.Withheld.CHOICES_UNREADABLE;
+                assertEquals(why + " " + group, 1, (known ? lines().forYou : lines().peopleAndApps).size());
+                lists = lists.with(OwnerLists.Entry.app("chat"), true);
+                assertEquals("its app is important", 1, lines().forYou.size());
+            }
+        }
+    }
+
     /** Whatever comes in and whatever is on the lists: every message is somewhere, once, and in the right group. */
     @Test
     public void nothingIsLostOrTwiceAndTheTopIsWhatTheListsSay() throws Exception {

@@ -127,6 +127,9 @@ final class SummaryLines {
         boolean allBlack = true;
         for (SummaryItem each : line.messages) {
             if (!each.seen) {
+                if (mayBeAnImportantChat(each, lists)) {
+                    return Place.MIDDLE;
+                }
                 OwnerLists.Verdict verdict = lists.say(each.app, each.kindId, each.thread);
                 if (verdict == OwnerLists.Verdict.WHITE) {
                     return Place.TOP;
@@ -138,6 +141,9 @@ final class SummaryLines {
     }
 
     private static Place placeOf(SummaryItem item, OwnerLists lists) {
+        if (mayBeAnImportantChat(item, lists)) {
+            return Place.MIDDLE;
+        }
         switch (lists.say(item.app, item.kindId, item.thread)) {
             case WHITE:
                 return Place.TOP;
@@ -147,6 +153,17 @@ final class SummaryLines {
             default:
                 return usualPlace(item.kind);
         }
+    }
+
+    /**
+     * Its app hides which chat it is, or made it in a way that could not be read, and another chat of that app is on
+     * the white list. Then nobody can tell whether it is that one, so it must not sink to the bottom.
+     */
+    private static boolean mayBeAnImportantChat(SummaryItem item, OwnerLists lists) {
+        boolean chatIsNotKnown = item.withheld == LogEntry.Withheld.NOT_UNDERSTOOD
+                || item.withheld == LogEntry.Withheld.SECRET && item.kind != SummaryItem.Kind.PROMO;
+        return chatIsNotKnown && lists.hasChatOf(item.app)
+                && lists.say(item.app, item.kindId, item.thread) != OwnerLists.Verdict.WHITE;
     }
 
     /** By plain rules, for what is on neither list. */

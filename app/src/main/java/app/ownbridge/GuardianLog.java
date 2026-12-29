@@ -52,6 +52,8 @@ final class GuardianLog {
         /** Something may have come in that is not here. */
         boolean mayMissSome;
         String trouble = "";
+        /** False if nobody can tell now what is on the owner's lists. */
+        boolean listsKnown;
         /** The owner put something on a list once. */
         boolean listsChosen;
     }
@@ -146,7 +148,8 @@ final class GuardianLog {
                     SummaryBook summary = LOG.summary();
                     look.lines = summary.lines(System.currentTimeMillis(), log.book().rules(),
                             log.book().lists());
-                    look.listsChosen = log.book().lists() != null && log.book().lists().chosen();
+                    look.listsKnown = log.book().lists() != null;
+                    look.listsChosen = look.listsKnown && log.book().lists().chosen();
                     look.over = summary.over() + QUEUE.turnedAway();
                     look.damagedPages = summary.damagedPages();
                     look.mayMissSome = summary.mayMissSome() || QUEUE.turnedAway() > 0;
@@ -181,8 +184,8 @@ final class GuardianLog {
                         look.offers = ListChoices.offers(look.rules, look.lists);
                     }
                 });
+                look.trouble = LOG.trouble(); // Only of this look. That the log cannot be saved is told elsewhere.
             }
-            look.trouble = LOG.troubleToTell();
             shown.accept(look);
         });
     }
@@ -204,18 +207,18 @@ final class GuardianLog {
                 if (out) {
                     try {
                         LOG.summary().eraseApp(app);
-                    } finally { // The names of its chats are on the lists.
-                        OwnerLists lists = book.lists();
-                        if (lists != null && lists.withoutApp(app) != lists) {
-                            book.changeLists(lists.withoutApp(app));
-                        }
+                    } finally {
+                        book.takeLeftOutAppsOffLists();
                     }
                 }
             }
         }, done);
     }
 
-    /** Changes the owner's rules. The caller must have checked that it is the owner who asks. */
+    /**
+     * Changes the owner's rules. The caller must have checked that it is the owner who asks. Only tests use it since
+     * the page for it is gone, but the log still goes by what was chosen there.
+     */
     static void changeRules(Context context, RuleChange change, Consumer<String> done) {
         change(context, log -> {
             RuleBook book = log.book();

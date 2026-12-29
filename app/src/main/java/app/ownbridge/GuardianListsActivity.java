@@ -114,6 +114,7 @@ public final class GuardianListsActivity extends LookedActivity {
             @Override
             public void afterTextChanged(Editable text) {
                 list.show();
+                ((ListView) findViewById(R.id.guardian_lists_content)).setSelection(0);
             }
         });
         return search;

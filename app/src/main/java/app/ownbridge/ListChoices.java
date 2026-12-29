@@ -101,6 +101,7 @@ final class ListChoices {
         }
         offers.removeIf(each -> rules.leavesOut(each.entry.app)
                 || lists.of(each.entry) != OwnerLists.Verdict.NEITHER);
-        return offers;
+        int room = Math.max(0, OwnerLists.MOST - lists.white().size() - lists.black().size());
+        return offers.size() <= room ? offers : new ArrayList<>(offers.subList(0, room));
     }
 }

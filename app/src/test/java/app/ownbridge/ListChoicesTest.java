@@ -89,5 +89,12 @@ public class ListChoicesTest {
         assertEquals("they are there now", Collections.emptyList(), ListChoices.offers(rules, lists));
         assertEquals(Collections.emptyList(), ListChoices.offers(rules, OwnerLists.NONE.withOfferAnswered()));
         assertEquals(Collections.emptyList(), ListChoices.offers(GuardianRules.NONE, OwnerLists.NONE));
+        GuardianRules many = GuardianRules.NONE;
+        for (int i = 1; i <= OwnerLists.MOST + 50; i++) {
+            many = many.withChat(new GuardianRules.Chat("a", i, "", true, LogEntry.Level.BUZZ));
+        }
+        assertEquals("only what fits", OwnerLists.MOST - 4, ListChoices.offers(many, OwnerLists.NONE
+                .with(OwnerLists.Entry.app("b"), true).with(OwnerLists.Entry.app("c"), true)
+                .with(OwnerLists.Entry.app("d"), false).with(OwnerLists.Entry.app("e"), false)).size());
     }
 }

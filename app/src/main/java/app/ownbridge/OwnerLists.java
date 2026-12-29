@@ -141,6 +141,16 @@ final class OwnerLists {
         return found == null ? Verdict.NEITHER : found.white ? Verdict.WHITE : Verdict.BLACK;
     }
 
+    /** A chat of this app is on the white list. */
+    boolean hasChatOf(String app) {
+        for (Listed each : listed.values()) {
+            if (each.entry.what == What.CHAT && each.entry.app.equals(app)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     List<Entry> white() {
         return those(true);
     }
@@ -186,14 +196,17 @@ final class OwnerLists {
         return new OwnerLists(all, chosen, offerAnswered);
     }
 
-    /** Nothing of this app is on a list any more, because the owner left it out. The same lists if nothing was. */
+    /**
+     * Nothing of this app is on a list any more, because the owner left it out. The same lists if nothing was. If
+     * nothing is left, the owner did not empty them on purpose.
+     */
     OwnerLists withoutApp(String app) {
         String cut = Entry.app(app).app;
         TreeMap<String, Listed> all = new TreeMap<>(listed);
         if (!all.values().removeIf(each -> each.entry.app.equals(cut))) {
             return this;
         }
-        return new OwnerLists(all, chosen, offerAnswered);
+        return new OwnerLists(all, chosen && !all.isEmpty(), offerAnswered);
     }
 
     OwnerLists withOfferAnswered() {

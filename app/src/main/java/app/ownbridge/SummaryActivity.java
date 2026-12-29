@@ -221,7 +221,8 @@ public final class SummaryActivity extends LookedActivity {
         void show(SummaryLines lines) {
             shown = new ArrayList<>();
             if (look != null) {
-                shown.add(Row.heading(getString(R.string.summary_for_you), !lines.forYou.isEmpty() ? ""
+                boolean nothingToSay = !lines.forYou.isEmpty() || !look.listsKnown;
+                shown.add(Row.heading(getString(R.string.summary_for_you), nothingToSay ? ""
                         : getString(look.listsChosen ? R.string.summary_for_you_none
                                 : R.string.summary_for_you_not_chosen)));
                 lines.forYou.forEach(this::add);

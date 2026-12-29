@@ -7,8 +7,8 @@ import java.util.Arrays;
 
 /**
  * Where the {@link GuardianRules} and the {@link OwnerLists} are kept: in the guarded settings, so that an old
- * copy put back is noticed. As long as nobody knows what the owner decided there are no rules at all, not even empty ones.
- * Then nothing may be hidden, and no words may be logged.
+ * copy put back is noticed. As long as nobody knows what the owner decided there are no rules at all, not
+ * even empty ones. Then nothing may be hidden, and no words may be logged.
  *
  * <p>Up to 0.3.96 the list of apps to leave out was a record of its own. It is moved here once: written,
  * read back, and only then removed. If that is cut short, the old list still counts, and the next start
@@ -149,6 +149,24 @@ final class RuleBook {
             throw new StoreException("Your lists cannot be read");
         }
         saveLists(next);
+    }
+
+    /**
+     * Nothing of an app that is left out stays on the lists, as the names of its chats are among them. That is done
+     * when it is left out, but it can be cut short, and an older version does not do it.
+     */
+    void takeLeftOutAppsOffLists() throws StoreException {
+        lookIfNeeded();
+        if (state != State.KNOWN || lists == null) {
+            return;
+        }
+        OwnerLists next = lists;
+        for (String app : rules.leftOutApps()) {
+            next = next.withoutApp(app);
+        }
+        if (next != lists) {
+            saveLists(next);
+        }
     }
 
     /** The owner starts again with empty lists, because they cannot be read. The rules stay. */

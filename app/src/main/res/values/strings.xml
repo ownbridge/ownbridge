@@ -450,8 +450,8 @@
     <string name="lists_chat_of">Chat in %1$s</string>
     <string name="lists_group_of">Group in %1$s</string>
     <string name="lists_kind_of">Kind of notification of %1$s</string>
-    <!-- The name of a chat, a kind or an app, and what it is. -->
-    <string name="lists_ask">%1$s\n%2$s</string>
+    <!-- What it is, and then its name, because a stranger can make that so long that the end is cut off. -->
+    <string name="lists_ask">%2$s\n%1$s</string>
     <string name="lists_offer_title">Start with your old choices?</string>
     <string name="lists_offer_summary">You chose some things on the page Rules, which the lists replace. Tap to see them. Nothing goes on a list unless you say so.</string>
     <string name="lists_offer_white">White list: %1$s\n%2$s</string>
@@ -559,11 +559,11 @@
     <string name="help_lists">How the lists work</string>
     <string name="help_lists_intro">The white list is for what is important to you, the black list for what is not. An app or a kind of notification can be on one of them. A chat can only be on the white list.</string>
     <string name="help_order_title">What goes first</string>
-    <string name="help_order">1. Is this chat on your white list? Then it is important, whatever list its app is on.\n\n2. Is this kind of notification on a list? Then that counts.\n\n3. Is the app on a list? Then that counts.\n\n4. On neither list, plain rules decide. People, emails and apps stand in the middle. Group chats and adverts stand at the bottom.</string>
+    <string name="help_order">1. Is this chat on your white list? Then it is important, whatever list its app is on. If its app hides which chat it is, OwnBridge cannot tell. Then it stands in the middle, never lower.\n\n2. Is this kind of notification on a list? Then that counts.\n\n3. Is the app on a list? Then that counts.\n\n4. On neither list, plain rules decide. People, emails and apps stand in the middle. Group chats and adverts stand at the bottom.</string>
     <string name="help_lists_whatsapp_title">Example: WhatsApp</string>
     <string name="help_lists_whatsapp">Put WhatsApp on the black list and one chat on the white list. That chat is at the top (step 1), and all the others are at the bottom (step 3).</string>
     <string name="help_lists_uber_title">Example: Uber</string>
-    <string name="help_lists_uber">Put the kind that Uber uses for adverts on the black list, and leave the app on no list. The adverts are at the bottom (step 2), and the news about your ride stays in the middle (step 4). This works only if the app keeps the two apart.</string>
+    <string name="help_lists_uber">Put the kind that Uber uses for adverts on the black list, and leave the app on no list. The adverts are at the bottom (step 2), and the news about your ride stays in the middle (step 4). This works only if the app keeps the two apart. If an app replaces its kinds by new ones, you have to choose again.</string>
     <string name="help_lists_chats_title">A chat is not a person</string>
     <string name="help_lists_chats">OwnBridge knows a chat by the mark that its app gives it, never by its name, because anyone can take a name. So what a friend writes in a group counts for the group, not for that friend.</string>
     <string name="help_lists_noisy_title">One noisy group</string>

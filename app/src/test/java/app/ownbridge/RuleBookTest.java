@@ -313,6 +313,22 @@ public class RuleBookTest {
         assertEquals(1, store.open(false).lists().white().size());
     }
 
+    /** As when an older version left it out, or when it was cut short after the first of the two. */
+    @Test
+    public void anAppThatIsLeftOutGoesOffTheListsLaterToo() throws Exception {
+        RuleBook book = store.open(true);
+        book.changeLists(listed().with(OwnerLists.Entry.app("shop"), false));
+        book.change(GuardianRules.NONE.withLeftOut("chat", true, NOW));
+        book = store.open(false);
+        assertEquals(1, book.lists().white().size());
+        book.takeLeftOutAppsOffLists();
+        assertEquals(0, store.open(false).lists().white().size());
+        assertEquals(1, store.open(false).lists().black().size());
+        store.stopAfter = 0; // Nothing is written if there is nothing to do.
+        book.takeLeftOutAppsOffLists();
+        assertTrue(book.rules().leavesOut("chat"));
+    }
+
     @Test
     public void anOldCopyOfTheListsIsNotUsed() throws Exception {
         RuleBook book = store.open(true);

@@ -244,6 +244,7 @@ final class OpenLog {
                 try {
                     log.tidy(now);
                     log.book().finishTheMove();
+                    log.book().takeLeftOutAppsOffLists();
                 } finally {
                     summary.tidy(now, log.book().rules(), LogNotes.summaryErasedAt(context, now));
                     saveSummary();
