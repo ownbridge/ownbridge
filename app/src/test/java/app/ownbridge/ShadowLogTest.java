@@ -796,7 +796,7 @@ public class ShadowLogTest {
             }
             boolean secret = notice.secret || notice.notUnderstood
                     || notice.kind != Notice.Kind.OTHER;
-            for (LogEntry each : sorter.sort(notice, rules, NOW)) {
+            for (LogEntry each : sorter.sort(notice, rules, NOW).entries) {
                 assertFalse(secret && (each.hasWords() || each.chatId != 0));
                 if (each.hiding != LogEntry.Hiding.NO) {
                     assertTrue(rules.mayHide(each.app) && each.level == LogEntry.Level.DIGEST && !each.own

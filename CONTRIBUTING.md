@@ -56,7 +56,7 @@ There is nothing else to sign. Contributions are licensed under Apache 2.0, the 
 - **The notification listener runs inside the home screen.** Every call from Android goes through
   `GuardianListener.carefully`, so a fault in it cannot take home down. What another app put in a notification must
   not cause a fault at all, or that app could put the Guardian to sleep.
-- **Words from notifications** go only into the Guardian's log, through `GuardianLog`. A page that shows them blocks
+- **Words from notifications** go only into the Guardian's log and the Summary, both through `GuardianLog`. A page that shows them blocks
   screenshots (`FLAG_SECURE`).
 - **A question that cannot be undone** goes through `CoveredTaps.guard`, so it ignores a touch while another app covers it.
 - **Text from an AI or from another person** is shown as plain text. It is never drawn as a button, a link or a

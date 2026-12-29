@@ -23,24 +23,43 @@ final class NoticeRules {
             "recommendation", "reminder", "service", "social", "status", "stopwatch", "sys", "transport",
             "workout"));
 
+    /** What is kept of one notification: by the log, and by the Summary. */
+    static final class Kept {
+        /** For the log: one line for each message in it, or one for the whole. */
+        List<LogEntry> entries = new ArrayList<>();
+        /** The same for the Summary, with the words in full. None if it is not something to read later. */
+        final List<SummaryItem> items = new ArrayList<>();
+        /** They are the notification itself, and not messages in it. */
+        boolean whole;
+        /** It says what it said before, and never went away meanwhile. Only the {@link NoticeSorter} can tell. */
+        boolean again;
+    }
+
     private NoticeRules() {
     }
 
+    /** Only the lines for the log. */
+    static List<LogEntry> entries(Notice notice, GuardianRules rules, long now) {
+        return keep(notice, rules, now).entries;
+    }
+
     /**
-     * The lines for the log: one for each message in it, or one for the whole. None if there is
-     * nothing in it to see.
+     * What is kept of it. Nothing if there is nothing in it to see.
      *
      * @param rules what the owner decided, or null if that is not known. Then no words are kept, because
      *     nobody can tell which apps the owner wants left out, and nothing may be hidden
      */
-    static List<LogEntry> entries(Notice notice, GuardianRules rules, long now) {
-        List<LogEntry> entries = new ArrayList<>();
+    static Kept keep(Notice notice, GuardianRules rules, long now) {
+        Kept kept = new Kept();
+        List<LogEntry> entries = kept.entries;
+        boolean toReadLater = isToReadLater(notice);
         LogEntry.Withheld all = withheld(notice, rules != null);
         if (notice.messages.isEmpty() || all == LogEntry.Withheld.CALL
                 || all == LogEntry.Withheld.ALARM) {
             LogEntry.Withheld why = all != LogEntry.Withheld.NOTHING ? all
                     : LoginCodes.mayHold(notice.text, notice.title)
                             || LoginCodes.mayHold(notice.behind, notice.title)
+                            || LoginCodes.mayHold(notice.full, notice.title)
                             || LoginCodes.mayHold(notice.title) // Here the title may be the code.
                             ? LogEntry.Withheld.CODE : LogEntry.Withheld.NOTHING;
             String line = why == LogEntry.Withheld.NOTHING ? firstLine(notice.text) : "";
@@ -50,8 +69,13 @@ final class NoticeRules {
                     .inChat(chatOf(notice, all), notice.group);
             if (why != LogEntry.Withheld.NOTHING || entry.hasWords()) {
                 entries.add(entry);
+                if (toReadLater) {
+                    kept.items.add(SummaryItem.ofWhole(notice, entry));
+                }
             }
-            return marked(notice, entries, rules, entries.isEmpty());
+            kept.whole = true;
+            kept.entries = marked(notice, entries, rules, entries.isEmpty());
+            return kept;
         }
         boolean somethingIsMissing = LoginCodes.mayHold(notice.behind, notice.title);
         boolean group = isGroup(notice);
@@ -63,11 +87,23 @@ final class NoticeRules {
             LogEntry entry = entryOf(notice, each, group, all, rules, now);
             if (entry.withheld != LogEntry.Withheld.NOTHING || entry.hasWords()) {
                 entries.add(entry);
+                if (toReadLater) {
+                    kept.items.add(SummaryItem.ofMessage(notice, each, entry));
+                }
             } else {
                 somethingIsMissing = true;
             }
         }
-        return marked(notice, entries, rules, somethingIsMissing);
+        kept.entries = marked(notice, entries, rules, somethingIsMissing);
+        return kept;
+    }
+
+    /**
+     * Whether it goes in the Summary. Not a call or an alarm, and not what is going on, such as music or a download:
+     * those stay on the screen. Messages always do, whatever else their app says about them.
+     */
+    private static boolean isToReadLater(Notice notice) {
+        return notice.kind == Notice.Kind.OTHER && (!notice.lasting || !notice.messages.isEmpty());
     }
 
     /**

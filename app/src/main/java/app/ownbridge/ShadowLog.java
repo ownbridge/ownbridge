@@ -44,7 +44,7 @@ final class ShadowLog {
     private static final int FORMAT_WITHOUT_CHATS = 1;
     private static final int MOST_KNOWN = 20_000;
     /** A clock that says it is before this is wrong, and must not decide what is old: 1 December 2026. */
-    private static final long CLOCK_IS_RIGHT = 1_796_083_200_000L;
+    static final long CLOCK_IS_RIGHT = 1_796_083_200_000L;
 
     /** What is known of a page without reading it again. */
     private static final class Page {
@@ -148,21 +148,34 @@ final class ShadowLog {
      * @param erasedAt when the log was last erased, or 0
      */
     boolean mayLog(LogEntry entry, long erasedAt, long now) {
+        return mayKeep(entry.app, entry.sent, entry.hasTime(), entry.late, erasedAt, now);
+    }
+
+    /**
+     * The same for a line of the Summary.
+     *
+     * @param erasedAt when the log or the Summary was last erased, or 0
+     */
+    boolean mayKeep(SummaryItem item, long erasedAt, long now) {
+        return mayKeep(item.app, item.sent, item.markWithoutTime == 0, item.late, erasedAt, now);
+    }
+
+    private boolean mayKeep(String app, long sent, boolean hasTime, boolean late, long erasedAt, long now) {
         long after = erasedAt;
         GuardianRules rules = book.rules();
         if (rules != null) {
-            if (rules.leavesOut(entry.app)) {
+            if (rules.leavesOut(app)) {
                 return false;
             }
-            long since = rules.loggedSince(entry.app);
+            long since = rules.loggedSince(app);
             after = Math.max(after, since <= now ? since : 0); // From a clock that was ahead.
         }
-        if (entry.hasTime()) {
-            return entry.sent > after;
+        if (hasTime) {
+            return sent > after;
         }
         // Without a true time nobody can tell whether one that was already showing is from before. It
         // stays out, but not for ever.
-        return after < now - NoticeRules.KEEP_MS || !entry.late && entry.sent > after;
+        return after < now - NoticeRules.KEEP_MS || !late && sent > after;
     }
 
     /** It is not logged, and not later either when its app posts it again. */

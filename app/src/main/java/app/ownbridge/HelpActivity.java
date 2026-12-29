@@ -37,7 +37,15 @@ public final class HelpActivity extends LookedActivity {
                 R.string.working_store, R.string.help_working_store,
                 R.string.guarded, R.string.help_safety_settings,
                 R.string.private_store, R.string.help_private_store,
-                R.string.help_key_title, R.string.help_key);
+                R.string.help_key_title, R.string.help_key),
+        SUMMARY(R.string.help_summary, R.string.help_summary_intro,
+                R.string.summary_for_you, R.string.help_summary_for_you,
+                R.string.summary_people, R.string.help_summary_people,
+                R.string.summary_groups, R.string.help_summary_groups,
+                R.string.help_summary_seen_title, R.string.help_summary_seen,
+                R.string.help_summary_count_title, R.string.help_summary_count,
+                R.string.help_summary_not_title, R.string.help_summary_not,
+                R.string.help_summary_kept_title, R.string.help_summary_kept);
 
         final int name;
         final int intro;

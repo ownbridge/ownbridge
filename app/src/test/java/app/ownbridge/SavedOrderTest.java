@@ -29,4 +29,9 @@ public class SavedOrderTest {
     public void whetherItWasHiddenKeepsItsPlaces() {
         assertEquals("[NO, WOULD_BE, HIDDEN]", Arrays.toString(LogEntry.Hiding.values()));
     }
+
+    @Test
+    public void whereALineOfTheSummaryCameFromKeepsItsPlaces() {
+        assertEquals("[PERSON, GROUP, APP, PROMO]", Arrays.toString(SummaryItem.Kind.values()));
+    }
 }

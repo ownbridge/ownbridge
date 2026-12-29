@@ -16,11 +16,12 @@ We intend the core of official OwnBridge to stay open source. If that ever chang
 
 - A launcher: desktop grid with widgets and app icons, drag and drop, pinned and most used apps, a bottom bar, search.
 - One floating bar of tabs, on the left, right or bottom edge. Each tab opens a full-screen drawer of widgets with its own undo history. You can add, rename and remove tabs of your own, switch any tab off without losing what is in it, or switch off the whole bar.
-- Four icons above your pinned apps, for Summary, Guardian, Assistant and Librarian. They stay when you switch their tab or the bar off. The Summary page is empty for now, and the Assistant and Librarian open their drawer of widgets.
+- Four icons above your pinned apps, for Summary, Guardian, Assistant and Librarian. They stay when you switch their tab or the bar off. The Assistant and Librarian open their drawer of widgets for now.
 - Settings for look, sizes, and dark, light, follow the phone or by time of day. A Send feedback row opens a ready-filled GitHub issue in your browser (it holds the app and Android version, nothing else, and nothing is sent until you submit it there).
 - Save the layout and settings to a readable file, on the phone or in cloud storage. Load one back after a look at what is in it, and undo that.
-- The Guardian can listen to your notifications, if you allow it in Android's settings. For now it hides nothing and changes nothing. It keeps a log of what it would have done with each one, with the name, the time and the first line, for 7 days, in locked storage on the phone. You can switch off any app and erase the log. You can also give it rules: in which apps it may hide something later, and another level for a chat. The log then shows what would have been hidden.
-- Locked storage (below). The Guardian's log is in it.
+- The Guardian can listen to your notifications, if you allow it in Android's settings. For now it hides nothing and changes nothing. It keeps a log of what it would have done with each one, with the name, the time and the first line. You can switch off any app and erase the log. The log and the Summary are kept for 7 days, in locked storage on the phone. You can also give it rules: in which apps it may hide something later, and another level for a chat. The log then shows what would have been hidden.
+- The Summary lists what came in, one line for each chat, with the messages in full. Plain rules sort it, without AI: people and apps first, then groups and adverts, and what you have seen at the bottom. It leaves out calls, alarms, the words of what looks like a login code (it can miss one), and the apps you switch off. Nothing is cleared from your screen.
+- Locked storage (below). The Guardian's log and the Summary are in it.
 - Comms, a second small app that goes online for OwnBridge (below). For now it is only a test with a made-up message.
 
 ## Coming next

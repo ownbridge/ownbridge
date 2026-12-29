@@ -25,6 +25,8 @@ final class NoticeQueue {
     private static final int MOST_WAITING_OF_ONE = 50;
     /** A summary can come before what it sums up. */
     private static final long SUMMARY_WAITS_MS = 3_000;
+    /** Some apps take a notification back and post it again, only to change it. */
+    private static final long BACK_WITHIN_MS = 3_000;
 
     private final ScheduledExecutorService thread;
     private final OpenLog log;
@@ -36,9 +38,12 @@ final class NoticeQueue {
 
     // Only for the log's own thread.
     private final NoticeSorter sorter = new NoticeSorter();
-    /** The keys of summaries that wait, with how often, and those that went away meanwhile. */
+    /** The keys of summaries that wait, with how often, and those that went away meanwhile, with by whom. */
     private final Map<String, Integer> summaries = new HashMap<>();
-    private final Set<String> gone = new HashSet<>();
+    private final Map<String, WentAway.By> gone = new HashMap<>();
+    private final WentAway wentAway = new WentAway();
+    /** The keys of those that their app took back a moment ago. If it posts one again, that was no sign of reading. */
+    private final Map<String, Object> takenBack = new HashMap<>();
 
     NoticeQueue(ScheduledExecutorService thread, OpenLog log) {
         this.thread = thread;
@@ -66,12 +71,21 @@ final class NoticeQueue {
         });
     }
 
-    void removed(GuardianListener listener, String key) {
-        String brief = NoticeReader.brief(key);
+    /** @param reason Android's own number for why */
+    void removed(GuardianListener listener, StatusBarNotification removed, int reason) {
+        String app = removed.getPackageName();
+        String key = NoticeReader.brief(removed.getKey());
+        String pack = NoticeReader.brief(removed.getGroupKey());
+        boolean summary = NoticeReader.isSummary(removed);
         thread.execute(() -> listener.carefully(() -> {
-            sorter.gone(brief);
-            if (summaries.containsKey(brief)) {
-                gone.add(brief);
+            sorter.gone(key);
+            WentAway.By by = wentAway.of(reason, pack, summary);
+            if (summaries.containsKey(key)) {
+                gone.put(key, by);
+            } else if (by == WentAway.By.OWNER) {
+                markSeen(listener, app, key);
+            } else if (by == WentAway.By.APP) {
+                markSeenUnlessItComesBack(listener, app, key);
             }
         }));
     }
@@ -128,6 +142,7 @@ final class NoticeQueue {
     // ---- On the log's own thread ----------------------------------------------------------
 
     private void handle(GuardianListener listener, Notice notice) {
+        takenBack.remove(notice.key);
         if (!notice.summary) {
             putInLog(listener, notice);
             return;
@@ -144,11 +159,14 @@ final class NoticeQueue {
             if (last) {
                 summaries.remove(notice.key);
             }
-            boolean wentAway = last && gone.remove(notice.key);
+            WentAway.By goneBy = last ? gone.remove(notice.key) : null;
             listener.carefully(() -> {
                 putInLog(listener, notice);
-                if (wentAway) {
+                if (goneBy != null) {
                     sorter.gone(notice.key);
+                    if (goneBy != WentAway.By.SOMETHING_ELSE) {
+                        markSeen(listener, notice.app, notice.key);
+                    }
                 }
             });
         }, SUMMARY_WAITS_MS, TimeUnit.MILLISECONDS);
@@ -159,14 +177,38 @@ final class NoticeQueue {
         boolean[] opened = new boolean[1];
         log.with(listener, shadow -> {
             opened[0] = true;
-            shadow.countOver(turnedAway.getAndSet(0));
-            long erasedAt = LogNotes.erasedAt(listener, now);
-            shadow.addAll(sorter.sort(notice, shadow.book().rules(), now), erasedAt, now);
+            int missed = turnedAway.getAndSet(0);
+            NoticeRules.Kept kept = sorter.sort(notice, shadow.book().rules(), now);
+            // The Summary first. That is only in memory until it is saved, so a full phone cannot stop it here.
+            SummaryBook summary = log.summary();
+            long summaryErasedAt = LogNotes.summaryErasedAt(listener, now);
+            summary.countOver(missed, now);
+            summary.take(kept.items, kept.whole, kept.again, item -> shadow.mayKeep(item, summaryErasedAt, now));
+            shadow.countOver(missed);
+            shadow.addAll(kept.entries, LogNotes.erasedAt(listener, now), now);
         });
         if (!opened[0]) {
             turnedAway.incrementAndGet(); // It is lost, and counted once the store opens again.
         }
         log.saveSoon(listener);
         log.tidy(listener);
+    }
+
+    private void markSeenUnlessItComesBack(GuardianListener listener, String app, String key) {
+        Object thisTime = new Object();
+        takenBack.put(key, thisTime);
+        thread.schedule(() -> listener.carefully(() -> {
+            if (takenBack.remove(key, thisTime)) {
+                markSeen(listener, app, key);
+            }
+        }), BACK_WITHIN_MS, TimeUnit.MILLISECONDS);
+    }
+
+    /** If the store does not open now it stays new. One too many is better than one missed. */
+    private void markSeen(GuardianListener listener, String app, String key) {
+        if (LogNotes.wasStarted(listener)) { // Otherwise nothing was kept, and no store need be made for it.
+            log.with(listener, shadow -> log.summary().seen(SummaryItem.placeOf(app, key)));
+            log.saveSoon(listener);
+        }
     }
 }

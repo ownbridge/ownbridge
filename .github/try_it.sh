@@ -210,7 +210,7 @@ pages() {
     # Back shuts the menu first, and then the drawer.
     tap_id drawer_more; shot "8-$theme-drawer-menu" 2; back; back
     tap_id app_button; shot "8-$theme-pinned" 2
-    tap_id place_summary; shot "8-$theme-summary-page" 2; back
+    tap_id place_summary; shot "8-$theme-summary-page-must-be-black" 2; back
     tap_id app_button; shot "8-$theme-all" 2; back
     look "<int name='theme' value='$theme' /><string name='bar.edge'>LEFT</string><boolean name='bar.wide' value='true' />"
     shot "8-$theme-left-wide" 1
@@ -245,7 +245,13 @@ guardian() {
   adb shell cmd notification allow_listener "$listener"; sleep 5
   adb shell cmd notification post -t "A title" tag "Some words" >/dev/null; shot 8-guardian-awake 3
   adb shell input keyevent KEYCODE_HOME; sleep 2; back
-  tap_id app_button; shot 8-guardian-place 3; back
+  tap_id app_button; shot 8-guardian-place 3
+  # The Summary's page has strangers' words too, so it must come out black. What it says is printed.
+  tap_id place_summary; shot 8-summary-must-be-black 3
+  adb shell uiautomator dump /sdcard/ui.xml >/dev/null
+  adb shell cat /sdcard/ui.xml | grep -oE 'text="[^"]+"' | head -40
+  tap_what "What does this mean?"; shot 8-help-summary 2; back
+  adb shell input keyevent KEYCODE_HOME; sleep 2; back
   # The log blocks pictures, so this one must come out black. What it says is printed instead.
   tap_id tab_guardian; sleep 2; tap_id drawer_more; sleep 2; tap_id guardian_log; shot 8-guardian-log-must-be-black 3
   adb shell uiautomator dump /sdcard/ui.xml >/dev/null
@@ -256,7 +262,7 @@ guardian() {
   if adb shell cat /sdcard/ui.xml | grep -q "Paste a key here"; then opened=yes; fi
   back
   # The numbers and the help hold nobody's words, so these are real pictures.
-  tap_text "Summary"; shot 8-guardian-summary 3; back; sleep 1
+  tap_text "In numbers"; shot 8-guardian-summary 3; back; sleep 1
   # The page of rules blocks pictures too, for the names of chats. What it says is printed as well.
   tap_text "Rules"; shot 8-guardian-rules-must-be-black 3
   adb shell uiautomator dump /sdcard/ui.xml >/dev/null

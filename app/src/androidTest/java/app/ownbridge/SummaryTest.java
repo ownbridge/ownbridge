@@ -1,0 +1,359 @@
+// Copyright 2026 Benjamin Sanchez and the OwnBridge contributors.
+// SPDX-License-Identifier: Apache-2.0
+package app.ownbridge;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
+
+import android.app.Notification;
+import android.app.Person;
+import android.content.Context;
+import android.os.Process;
+import android.os.SystemClock;
+import android.service.notification.NotificationListenerService;
+import android.service.notification.StatusBarNotification;
+import android.view.View;
+import android.view.WindowManager;
+import android.widget.ListView;
+import android.widget.TextView;
+
+import androidx.test.core.app.ActivityScenario;
+import androidx.test.ext.junit.runners.AndroidJUnit4;
+import androidx.test.platform.app.InstrumentationRegistry;
+
+import org.junit.After;
+import org.junit.Before;
+import org.junit.Test;
+import org.junit.runner.RunWith;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+
+/**
+ * The Summary on a virtual phone, with Android's real key store. Most notifications are handed to the listener as
+ * Android would, because a test cannot swipe away or open those of another app.
+ */
+@RunWith(AndroidJUnit4.class)
+public class SummaryTest {
+    private static final String CHAT = "com.somebody.chat";
+    private static final String MAIL = "com.somebody.mail";
+    /** Android's number for an app that was updated. It is not among those that apps can use by name. */
+    private static final int BY_AN_UPDATE = 5;
+
+    private final Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
+
+    @Before
+    public void startEmptyAndAwake() throws Exception {
+        endEmpty();
+        access(true);
+        Guardian.check(context);
+        GuardianLogTest.until("it did not wake", () -> Guardian.status(context) == GuardianState.Status.AWAKE);
+    }
+
+    @After
+    public void endEmpty() throws Exception {
+        access(false);
+        GuardianLogTest.until("still connected", () -> Guardian.connectedNow() == null);
+        GuardianLog.whileStill(context, LockedStorage.working(context)::erase);
+        StoreWatch.look(context);
+        GuardianLogTest.until("the store is still in trouble", () -> StoreWatch.last() == StoreTrouble.NONE);
+        Guardian.startOver(context);
+    }
+
+    // ---- What goes in it ------------------------------------------------------------------
+
+    @Test
+    public void aRealNotificationComesIn() throws Exception {
+        GuardianLogTest.shell("cmd notification post -t A_title sum-real Some_words");
+        GuardianLogTest.until("it is not there", () -> of("com.android.shell").stream()
+                .anyMatch(each -> each.newest().text.equals("Some_words")));
+    }
+
+    @Test
+    public void aChatIsOneLineWithItsMessagesInFull() throws Exception {
+        post(chat("anna", false, message("Anna", "One\nand more"), message("Anna", "Two")));
+        SummaryLines.Line anna = only(CHAT);
+        assertEquals(2, anna.fresh);
+        assertEquals("Two", anna.messages.get(0).text);
+        assertEquals("One\nand more", anna.messages.get(1).text);
+        assertTrue("the log has the first line", GuardianLog.settled(context).stream()
+                .anyMatch(each -> each.line.equals("One")));
+    }
+
+    @Test
+    public void theFullestTextIsTaken() throws Exception {
+        post(as(MAIL, "big", builder().setContentTitle("Bob").setContentText("Lunch")
+                .setStyle(new Notification.BigTextStyle().bigText("Lunch\nAt one?"))));
+        post(as(MAIL, "lines", builder().setContentTitle("Two").setContentText("2 new")
+                .setStyle(new Notification.InboxStyle().addLine("First line").addLine("Second line"))));
+        List<String> texts = new ArrayList<>();
+        of(MAIL).forEach(each -> texts.add(each.newest().text));
+        assertTrue(texts.toString(), texts.contains("Lunch\nAt one?"));
+        assertTrue(texts.toString(), texts.contains("First line\nSecond line"));
+    }
+
+    @Test
+    public void aCodeKeepsNoWordsAndACallAndMusicAreNotThere() throws Exception {
+        post(as(MAIL, "code", builder().setContentTitle("Bank").setContentText("Hello")
+                .setStyle(new Notification.BigTextStyle().bigText("Hello\nYour login code is 482913"))));
+        post(as(CHAT, "call", builder().setContentTitle("Anna").setCategory(Notification.CATEGORY_CALL)));
+        post(as(CHAT, "music", builder().setContentTitle("Song").setCategory(Notification.CATEGORY_TRANSPORT)));
+        SummaryItem code = only(MAIL).newest();
+        assertEquals(LogEntry.Withheld.CODE, code.withheld);
+        assertEquals("", code.text + code.who + code.sender);
+        assertEquals(0, of(CHAT).size());
+    }
+
+    // ---- Seen -----------------------------------------------------------------------------
+
+    @Test
+    public void openedOrSwipedAwayIsSeenAndAnythingElseIsNot() throws Exception {
+        StatusBarNotification opened = chat("opened", false, message("Anna", "One"));
+        StatusBarNotification updated = as(MAIL, "updated", builder().setContentTitle("Bob").setContentText("Two"));
+        post(opened);
+        post(updated);
+        goes(updated, BY_AN_UPDATE);
+        goes(opened, NotificationListenerService.REASON_CLICK);
+        assertEquals("seen", 0, only(CHAT).fresh);
+        assertEquals("nobody saw it", 1, only(MAIL).fresh);
+
+        LockedStorage.restart();
+        assertEquals("also after a restart", 0, only(CHAT).fresh);
+        assertEquals(1, only(MAIL).fresh);
+        assertEquals(1, look().lines.seen.stream().filter(each -> each.app.equals(CHAT)).count());
+    }
+
+    @Test
+    public void takenBackByItsAppIsSeenUnlessItComesAgainAtOnce() throws Exception {
+        StatusBarNotification anna = chat("anna", false, message("Anna", "One"));
+        post(anna);
+        goes(anna, NotificationListenerService.REASON_APP_CANCEL);
+        post(anna);
+        SystemClock.sleep(4_000);
+        assertEquals("it only changed", 1, only(CHAT).fresh);
+        goes(anna, NotificationListenerService.REASON_APP_CANCEL);
+        GuardianLogTest.until("it was not seen", () -> only(CHAT).fresh == 0);
+    }
+
+    // ---- Erasing --------------------------------------------------------------------------
+
+    @Test
+    public void erasingTheLogErasesTheSummaryToo() throws Exception {
+        StatusBarNotification anna = chat("anna", false, message("Anna", "One"));
+        post(anna);
+        assertEquals(1, of(CHAT).size());
+        assertEquals("", GuardianLogTest.change(done -> GuardianLog.erase(context, done)));
+        assertEquals(0, of(CHAT).size());
+        post(anna);
+        assertEquals("it came back", 0, of(CHAT).size());
+        LockedStorage.restart();
+        post(anna);
+        assertEquals("it came back after a restart", 0, of(CHAT).size());
+    }
+
+    @Test
+    public void erasingOnlyTheSummaryKeepsTheLog() throws Exception {
+        StatusBarNotification anna = chat("anna", false, message("Anna", "One"));
+        post(anna);
+        assertEquals("", GuardianLogTest.change(done -> GuardianLog.eraseSummary(context, done)));
+        LockedStorage.restart();
+        post(anna);
+        assertEquals(0, of(CHAT).size());
+        assertTrue(GuardianLog.settled(context).stream().anyMatch(each -> each.line.equals("One")));
+        SystemClock.sleep(5);
+        post(chat("anna", false, message("Anna", "Two")));
+        assertEquals("a new one comes in", "Two", only(CHAT).newest().text);
+    }
+
+    @Test
+    public void anAppThatIsLeftOutGoesFromItAtOnce() throws Exception {
+        post(chat("anna", false, message("Anna", "One")));
+        post(as(MAIL, "m", builder().setContentTitle("Bob").setContentText("Stays")));
+        assertEquals("", GuardianLogTest.change(done -> GuardianLog.leaveOut(context, CHAT, true, false, done)));
+        assertEquals(0, of(CHAT).size());
+        post(chat("anna", false, message("Anna", "Two")));
+        assertEquals(0, of(CHAT).size());
+        assertEquals(1, of(MAIL).size());
+    }
+
+    // ---- The page and the icon ------------------------------------------------------------
+
+    @Test
+    public void thePageOpensAChatOutAndCannotBePictured() throws Exception {
+        post(chat("dads", true, message("Bob", "First\nwww.example.com/now"), message("Eve", "Second")));
+        StatusBarNotification mail = as(MAIL, "m", builder().setContentTitle("Bob").setContentText("Was seen"));
+        post(mail);
+        goes(mail, NotificationListenerService.REASON_CANCEL);
+        look();
+        try (ActivityScenario<SummaryActivity> page = ActivityScenario.launch(SummaryActivity.class)) {
+            HelpTest.opens(page, R.id.summary_content, HelpActivity.Subject.SUMMARY, 1);
+            page.onActivity(activity -> assertTrue((activity.getWindow().getAttributes().flags
+                    & WindowManager.LayoutParams.FLAG_SECURE) != 0));
+            String longOne = "“First\nwww.example.com/now”";
+            assertNotNull(shows(page, "“Second”"));
+            assertNull(find(page, longOne, false));
+            tap(page, "“Second”");
+            TextView words = shows(page, longOne);
+            assertEquals("no links", 0, words.getUrls().length);
+            assertNull(words.getMovementMethod());
+            assertFalse(words.isTextSelectable());
+            assertNotNull(shows(page, "“Bob”"));
+
+            assertNull("what was seen is folded away", find(page, "“Was seen”", false));
+            tap(page, context.getString(R.string.summary_seen_open));
+            assertNotNull(shows(page, "“Was seen”"));
+        }
+    }
+
+    @Test
+    public void aPageThatCannotTellDoesNotSayThatAllIsWell() throws Exception {
+        access(false);
+        GuardianLogTest.until("still connected", () -> Guardian.connectedNow() == null);
+        // The virtual phone's own apps may have put something in it.
+        assertEquals("", GuardianLogTest.change(done -> GuardianLog.eraseSummary(context, done)));
+        try (ActivityScenario<SummaryActivity> page = ActivityScenario.launch(SummaryActivity.class)) {
+            assertNotNull(shows(page, context.getString(R.string.summary_no_access)));
+            assertNotNull(shows(page, context.getString(R.string.summary_nothing_known)));
+            assertNull(find(page, context.getString(R.string.summary_nothing_new), false));
+        }
+    }
+
+    /** The virtual phone's own apps can have something waiting too, so this counts from what there is. */
+    @Test
+    public void theIconSaysHowMuchWaitsAndGoesDown() throws Exception {
+        StatusBarNotification anna = chat("anna", false, message("Anna", "One"), message("Anna", "Two"));
+        post(anna);
+        post(as(MAIL, "m", builder().setContentTitle("Bob").setContentText("Three")));
+        int before = look().lines.waiting();
+        assertTrue(before >= 2);
+        try (ActivityScenario<HomeActivity> home = ActivityScenario.launch(HomeActivity.class)) {
+            home.onActivity(activity -> activity.findViewById(R.id.app_button).performClick());
+            says(home, context.getString(R.string.summary_count_new, before));
+            goes(anna, NotificationListenerService.REASON_CANCEL);
+            says(home, context.getString(R.string.summary_count_new, before - 1));
+            LockedStorage.restart(); // As when the app starts again: what is saved is counted.
+            GuardianLog.askSoon();
+            says(home, context.getString(R.string.summary_count_new, before - 1));
+        }
+    }
+
+    private void says(ActivityScenario<HomeActivity> home, String words) {
+        Waits.until(home, "it does not say " + words, activity -> GuardianLogTest.saying(
+                activity.findViewById(R.id.place_summary), words) != null);
+    }
+
+    // ---- Helpers --------------------------------------------------------------------------
+
+    private GuardianLog.SummaryLook look() throws InterruptedException {
+        CountDownLatch finished = new CountDownLatch(1);
+        GuardianLog.SummaryLook[] seen = new GuardianLog.SummaryLook[1];
+        GuardianLog.lookAtSummary(context, found -> {
+            seen[0] = found;
+            finished.countDown();
+        });
+        assertTrue(finished.await(10, TimeUnit.SECONDS));
+        assertEquals("", seen[0].trouble);
+        return seen[0];
+    }
+
+    private List<SummaryLines.Line> of(String app) throws InterruptedException {
+        SummaryLines lines = look().lines;
+        List<SummaryLines.Line> found = new ArrayList<>();
+        for (List<SummaryLines.Line> each : java.util.Arrays.asList(lines.forYou, lines.peopleAndApps,
+                lines.groupsAndPromos, lines.seen)) {
+            each.stream().filter(line -> line.app.equals(app)).forEach(found::add);
+        }
+        return found;
+    }
+
+    private SummaryLines.Line only(String app) throws InterruptedException {
+        List<SummaryLines.Line> found = of(app);
+        assertEquals(1, found.size());
+        return found.get(0);
+    }
+
+    private Notification.Builder builder() {
+        return new Notification.Builder(context, "test").setSmallIcon(R.drawable.ic_guardian);
+    }
+
+    private long lastSent;
+
+    private Notification.MessagingStyle.Message message(String sender, String words) {
+        lastSent = Math.max(lastSent + 1, System.currentTimeMillis());
+        return new Notification.MessagingStyle.Message(words, lastSent,
+                new Person.Builder().setName(sender).setKey(sender).build());
+    }
+
+    private StatusBarNotification chat(String id, boolean group, Notification.MessagingStyle.Message... messages) {
+        Notification.MessagingStyle style = new Notification.MessagingStyle(
+                new Person.Builder().setName("Me").setKey("me").build()).setGroupConversation(group);
+        if (group) {
+            style.setConversationTitle("Dads");
+        }
+        for (Notification.MessagingStyle.Message each : messages) {
+            style.addMessage(each);
+        }
+        return as(CHAT, id, builder().setCategory(Notification.CATEGORY_MESSAGE).setShortcutId(id).setStyle(style));
+    }
+
+    private static StatusBarNotification as(String app, String tag, Notification.Builder made) {
+        return new StatusBarNotification(app, app, 1, tag, 10_123, 1, 0, made.build(), Process.myUserHandle(),
+                System.currentTimeMillis());
+    }
+
+    private static void post(StatusBarNotification notification) {
+        Guardian.connectedNow().onNotificationPosted(notification);
+    }
+
+    private static void goes(StatusBarNotification notification, int reason) {
+        Guardian.connectedNow().onNotificationRemoved(notification, null, reason);
+    }
+
+    /** What the page shows once it does, wherever it is on the page. */
+    private static TextView shows(ActivityScenario<SummaryActivity> page, String words) throws Exception {
+        TextView[] found = new TextView[1];
+        GuardianLogTest.until("the page does not show " + words, () -> {
+            found[0] = find(page, words, false);
+            return found[0] != null;
+        });
+        return found[0];
+    }
+
+    /** Looks through the whole list, screen by screen, and taps what it finds if asked to. */
+    private static TextView find(ActivityScenario<SummaryActivity> page, String words, boolean tap) {
+        TextView[] found = new TextView[1];
+        int[] rows = new int[1];
+        page.onActivity(activity -> rows[0] = ((ListView) activity.findViewById(R.id.summary_content)).getCount());
+        for (int i = 0; i < rows[0] && found[0] == null; i++) {
+            int row = i;
+            page.onActivity(activity ->
+                    ((ListView) activity.findViewById(R.id.summary_content)).setSelection(row));
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+            page.onActivity(activity -> {
+                ListView list = activity.findViewById(R.id.summary_content);
+                found[0] = GuardianLogTest.saying(list, words);
+                if (found[0] != null && tap) {
+                    int at = list.getPositionForView(found[0]);
+                    View whole = list.getChildAt(at - list.getFirstVisiblePosition());
+                    assertTrue(list.performItemClick(whole, at, list.getItemIdAtPosition(at)));
+                }
+            });
+        }
+        return found[0];
+    }
+
+    private static void tap(ActivityScenario<SummaryActivity> page, String words) {
+        assertNotNull(find(page, words, true));
+    }
+
+    private void access(boolean on) throws Exception {
+        GuardianLogTest.shell("cmd notification " + (on ? "allow_listener " : "disallow_listener ")
+                + Guardian.listenerName(context).flattenToString());
+        GuardianLogTest.until("the access did not change", () -> Guardian.hasAccess(context) == on);
+    }
+}

@@ -1,0 +1,666 @@
+// Copyright 2026 Benjamin Sanchez and the OwnBridge contributors.
+// SPDX-License-Identifier: Apache-2.0
+package app.ownbridge;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotEquals;
+import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.fail;
+
+import org.junit.Before;
+import org.junit.Test;
+
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Random;
+import java.util.Set;
+import java.util.TreeMap;
+
+/** What the Summary keeps, from a made-up notification to the lines on the page, also after a restart. */
+public class SummaryBookTest {
+    private static final long NOW = NoticeRulesTest.NOW;
+    private static final long DAY = NoticeRules.DAY_MS;
+
+    /** Records in memory, which can be damaged, and which can be full. */
+    private static final class Memory implements Records {
+        final Map<String, byte[]> all = new TreeMap<>();
+        final List<String> written = new ArrayList<>();
+        boolean full;
+
+        @Override
+        public void put(String name, byte[] value) throws StoreException {
+            if (full) {
+                throw new StoreException("full");
+            }
+            assertTrue(value.length <= RecordFiles.MAX_VALUE_BYTES);
+            all.put(name, value.clone());
+            written.add(name);
+        }
+
+        @Override
+        public byte[] get(String name) {
+            byte[] value = all.get(name);
+            return value == null ? null : value.clone();
+        }
+
+        @Override
+        public void remove(String name) {
+            all.remove(name);
+        }
+
+        @Override
+        public RecordFiles.Listing list() {
+            return new RecordFiles.Listing(new ArrayList<>(all.keySet()), 0);
+        }
+    }
+
+    private Memory memory;
+    private SummaryBook book;
+    private NoticeSorter sorter;
+
+    @Before
+    public void setUp() {
+        memory = new Memory();
+        restart();
+    }
+
+    private void restart() {
+        book = new SummaryBook(memory);
+        sorter = new NoticeSorter();
+    }
+
+    // ---- Made-up notifications ------------------------------------------------------------
+
+    private static Notice whole(String app, String key, String category, String title, String text, long posted) {
+        Notice notice = new Notice(app, key, posted);
+        notice.category = category;
+        notice.title = title;
+        notice.text = text;
+        return notice;
+    }
+
+    private static Notice chat(String app, String key, boolean group, Notice.Message... messages) {
+        Notice notice = whole(app, key, "msg", "Anna", "newest", NOW);
+        notice.group = group;
+        notice.chat = group ? "Dads" : "";
+        notice.chatId = Notice.chatIdOf(app, key + "@id");
+        notice.messages.addAll(Arrays.asList(messages));
+        return notice;
+    }
+
+    private static Notice.Message from(String sender, String text, long sent) {
+        return new Notice.Message(sender, text, sent, false);
+    }
+
+    /** One line, for the tests of what is made of it. */
+    static SummaryItem item(String app, String text, long number) {
+        return NoticeRules.keep(whole(app, "key", "", "Title", text, NOW), GuardianRules.NONE, NOW)
+                .items.get(0).numbered(number);
+    }
+
+    private void take(Notice notice) {
+        take(notice, item -> true);
+    }
+
+    private void take(Notice notice, java.util.function.Predicate<SummaryItem> may) {
+        NoticeRules.Kept kept = sorter.sort(notice, GuardianRules.NONE, NOW);
+        book.take(kept.items, kept.whole, kept.again, may);
+    }
+
+    private void seen(Notice notice) {
+        sorter.gone(notice.key);
+        book.seen(SummaryItem.placeOf(notice.app, notice.key));
+    }
+
+    private SummaryLines lines() {
+        return book.lines(NOW, GuardianRules.NONE);
+    }
+
+    private static List<String> texts(SummaryLines.Line line) {
+        List<String> texts = new ArrayList<>();
+        line.messages.forEach(each -> texts.add(each.text));
+        return texts;
+    }
+
+    // ---- Groups and lines -----------------------------------------------------------------
+
+    @Test
+    public void plainRulesPlaceEachOfThem() {
+        take(chat("chat", "anna", false, from("Anna", "Hi", NOW - 5)));
+        take(chat("chat", "dads", true, from("Bob", "Pub?", NOW - 4)));
+        take(whole("mail", "m1", "email", "Bank", "Statement", NOW - 3));
+        take(whole("shop", "s1", "promo", "Shop", "Half price", NOW - 2));
+        SummaryLines lines = lines();
+        assertEquals("nothing chosen yet", 0, lines.forYou.size());
+        assertEquals("the newest first", Arrays.asList("mail", "chat"),
+                Arrays.asList(lines.peopleAndApps.get(0).app, lines.peopleAndApps.get(1).app));
+        assertEquals(2, lines.peopleAndApps.size());
+        assertEquals(Arrays.asList("shop", "chat"),
+                Arrays.asList(lines.groupsAndPromos.get(0).app, lines.groupsAndPromos.get(1).app));
+        assertEquals("Dads", lines.groupsAndPromos.get(1).who);
+        assertEquals("Bob", lines.groupsAndPromos.get(1).newest().sender);
+        assertEquals(4, lines.waiting());
+        assertEquals(0, lines.seen.size());
+    }
+
+    @Test
+    public void aChatIsOneLineWithAllOfItsMessagesInFull() {
+        take(chat("chat", "anna", false, from("Anna", "One\nwith a second line", NOW - 9)));
+        take(chat("chat", "anna", false, from("Anna", "One\nwith a second line", NOW - 9),
+                from("Anna", "Two", NOW - 8)));
+        assertEquals("its app posts the old ones again", 1, lines().peopleAndApps.size());
+        SummaryLines.Line anna = lines().peopleAndApps.get(0);
+        assertEquals(Arrays.asList("Two", "One\nwith a second line"), texts(anna));
+        assertEquals(2, anna.fresh);
+        assertEquals(1, lines().waiting());
+    }
+
+    @Test
+    public void theFullestTextIsKept() {
+        Notice mail = whole("mail", "m", "email", "Bob", "Lunch", NOW);
+        mail.full = "Lunch\nShall we meet at one?";
+        take(mail);
+        assertEquals("Lunch\nShall we meet at one?", lines().peopleAndApps.get(0).newest().text);
+
+        mail.full = "Lunch\nShall we meet at one? Or later?";
+        take(mail); // The log's line stays the same, and there is more under it.
+        assertEquals(Collections.singletonList("Lunch\nShall we meet at one? Or later?"),
+                texts(lines().peopleAndApps.get(0)));
+    }
+
+    @Test
+    public void whatIsGoingOnAndCallsAndAlarmsAreNotInIt() {
+        Notice music = whole("music", "m", "transport", "Song", "Band", NOW);
+        music.lasting = true;
+        take(music);
+        for (Notice.Kind kind : new Notice.Kind[] {Notice.Kind.CALL, Notice.Kind.MISSED_CALL, Notice.Kind.ALARM}) {
+            Notice call = whole("phone", "" + kind, "call", "Anna", "Calling", NOW);
+            call.kind = kind;
+            take(call);
+        }
+        assertEquals(0, lines().waiting());
+        Notice odd = chat("chat", "anna", false, from("Anna", "Hi", NOW));
+        odd.lasting = true;
+        take(odd);
+        assertEquals("a message always is", 1, lines().waiting());
+    }
+
+    // ---- Login codes and secrets ----------------------------------------------------------
+
+    @Test
+    public void aLoginCodeKeepsNoWordsWhereverItStands() {
+        take(whole("bank", "b1", "", "Bank", "Your code is 482913", NOW));
+        Notice deep = whole("bank", "b2", "", "Bank", "Hello", NOW);
+        deep.full = "Hello\nDear customer\nYour login code is 482913";
+        take(deep);
+        take(chat("chat", "x", false, from("Anna", "Look\nthe password is\nab12cd", NOW)));
+        assertEquals(3, lines().waiting());
+        for (SummaryLines.Line line : lines().peopleAndApps) {
+            assertEquals(LogEntry.Withheld.CODE, line.newest().withheld);
+            assertEquals("", line.newest().text + line.newest().who + line.newest().sender);
+        }
+        assertFalse(line("chat").app.isEmpty());
+    }
+
+    private SummaryLines.Line line(String app) {
+        for (SummaryLines.Line each : lines().peopleAndApps) {
+            if (each.app.equals(app)) {
+                return each;
+            }
+        }
+        throw new AssertionError("no line of " + app);
+    }
+
+    @Test
+    public void withoutRulesAndForASecretNoWordsAreKept() {
+        Notice secret = whole("app", "s", "", "Title", "Words", NOW);
+        secret.secret = true;
+        take(secret);
+        assertEquals("", line("app").newest().text);
+        NoticeRules.Kept kept = NoticeRules.keep(chat("chat", "x", false, from("Anna", "Hi", NOW)), null, NOW);
+        assertEquals("", kept.items.get(0).text + kept.items.get(0).who);
+        assertEquals(LogEntry.Withheld.CHOICES_UNREADABLE, kept.items.get(0).withheld);
+    }
+
+    // ---- Repeats and changes --------------------------------------------------------------
+
+    @Test
+    public void aRepeatCostsNothing() throws Exception {
+        Notice notice = whole("app", "k", "", "Title", "Words", NOW);
+        take(notice);
+        book.save();
+        int changes = book.changes();
+        for (int i = 1; i < 100; i++) {
+            take(whole("app", "k", "", "Title", "Words", NOW + i));
+        }
+        assertEquals(changes, book.changes());
+        assertFalse(book.hasUnsaved());
+        assertEquals(1, lines().peopleAndApps.get(0).messages.size());
+    }
+
+    @Test
+    public void nothingIsLostWhenAnAppChangesItsWords() {
+        take(whole("app", "k", "", "Title", "First", NOW));
+        take(whole("app", "k", "", "Title", "Second", NOW + 1));
+        assertEquals(Arrays.asList("Second", "First"), texts(line("app")));
+    }
+
+    @Test
+    public void anEditedMessageStandsBesideTheOldOne() {
+        take(chat("chat", "a", false, from("Anna", "At one", NOW - 5)));
+        take(chat("chat", "a", false, from("Anna", "At two", NOW - 5)));
+        take(chat("chat", "a", false, from("Anna", "At two\nand bring Bob", NOW - 5)));
+        assertEquals(new HashSet<>(Arrays.asList("At one", "At two", "At two\nand bring Bob")),
+                new HashSet<>(texts(line("chat"))));
+    }
+
+    @Test
+    public void whatTheOwnerWroteIsKeptAndNotNew() {
+        take(chat("chat", "a", false, from("Anna", "Hi", NOW - 5),
+                new Notice.Message("", "On my way", NOW - 4, true)));
+        assertEquals(1, line("chat").fresh);
+        assertEquals(2, line("chat").messages.size());
+        assertTrue(line("chat").newest().own);
+    }
+
+    // ---- Seen -----------------------------------------------------------------------------
+
+    @Test
+    public void whatIsSeenMovesAndANewMessageBringsTheChatBack() {
+        Notice anna = chat("chat", "a", false, from("Anna", "One", NOW - 5));
+        take(anna);
+        take(chat("chat", "b", false, from("Bob", "Hi", NOW - 5)));
+        seen(anna);
+        assertEquals(1, lines().waiting());
+        assertEquals(1, lines().seen.size());
+        take(chat("chat", "a", false, from("Anna", "One", NOW - 5), from("Anna", "Two", NOW - 1)));
+        assertEquals("the old one stays seen", 1, lines().peopleAndApps.get(0).fresh);
+        assertEquals(Arrays.asList("Two", "One"), texts(lines().peopleAndApps.get(0)));
+        assertEquals(0, lines().seen.size());
+    }
+
+    @Test
+    public void seenOrNotIsStillKnownAfterARestart() throws Exception {
+        Notice anna = chat("chat", "a", false, from("Anna", "One", NOW - 5));
+        take(anna);
+        take(chat("chat", "b", false, from("Bob", "Hi", NOW - 5)));
+        seen(anna);
+        book.save();
+        restart();
+        assertEquals("what is not showing any more is not seen by that", 1, lines().waiting());
+        assertEquals(1, lines().seen.size());
+        take(anna);
+        assertEquals("an old message that comes again", 1, lines().seen.size());
+    }
+
+    @Test
+    public void aMessagePostedAgainInAnotherPlaceGoesWithThatOne() {
+        Notice first = chat("chat", "a", false, from("Anna", "One", NOW - 5));
+        take(first);
+        Notice second = new Notice("chat", "a2", NOW);
+        second.category = "msg";
+        second.title = "Anna";
+        second.chatId = first.chatId;
+        second.messages.addAll(first.messages);
+        take(second);
+        seen(first); // The app took the old one back after it posted the new one.
+        assertEquals(1, lines().waiting());
+        seen(second);
+        assertEquals(0, lines().waiting());
+    }
+
+    @Test
+    public void theSameWordsAfterItWasSeenAreNew() {
+        take(whole("bell", "k", "", "Door", "Somebody rang", NOW - 100));
+        seen(whole("bell", "k", "", "", "", 0));
+        take(whole("bell", "k", "", "Door", "Somebody rang", NOW));
+        assertEquals(1, line("bell").fresh);
+        assertEquals(2, line("bell").messages.size());
+    }
+
+    // ---- Erasing and leaving out ------------------------------------------------------------
+
+    @Test
+    public void whatWasErasedDoesNotComeBackFromTheScreen() throws Exception {
+        Notice anna = chat("chat", "a", false, from("Anna", "One", NOW - 5));
+        Notice app = whole("app", "k", "", "Title", "Words", NOW - 5);
+        take(anna);
+        take(app);
+        book.save();
+        book.erase();
+        assertTrue(memory.all.isEmpty());
+        assertEquals(0, lines().waiting());
+        take(anna);
+        take(app);
+        take(whole("app", "k", "", "Title", "Words", NOW));
+        assertEquals(0, lines().waiting());
+        assertFalse(book.hasUnsaved());
+
+        List<Long> marks = book.marks();
+        restart();
+        book.rememberMarks(marks);
+        take(anna);
+        assertEquals("nor in the store that takes its place", 0, lines().waiting());
+    }
+
+    @Test
+    public void whatMayNotComeInStaysOutLaterToo() {
+        Notice anna = chat("chat", "a", false, from("Anna", "One", NOW - 5));
+        take(anna, item -> false);
+        take(anna);
+        assertEquals(0, lines().waiting());
+    }
+
+    @Test
+    public void anAppThatIsLeftOutLeavesNothing() throws Exception {
+        take(whole("app", "k", "", "Title", "Secret words", NOW));
+        take(whole("other", "k", "", "Title", "Words", NOW));
+        book.save();
+        GuardianRules rules = GuardianRules.NONE.withLeftOut("app", true, NOW);
+        assertEquals("not shown, also before it is erased", 1, book.lines(NOW, rules).waiting());
+        book.eraseApp("app");
+        restart();
+        assertEquals("other", lines().peopleAndApps.get(0).app);
+        assertEquals(1, lines().waiting());
+
+        memory.all.put("summary.page.7", new byte[] {9});
+        restart();
+        try {
+            book.eraseApp("other");
+            fail("a part that does not open may hold it");
+        } catch (StoreException expected) {
+            assertEquals(0, lines().waiting());
+        }
+    }
+
+    // ---- Limits ---------------------------------------------------------------------------
+
+    private static String long1(int signs) {
+        return String.join("", Collections.nCopies(signs / 8, "\u6F22word 1 "));
+    }
+
+    @Test
+    public void ofAChatTheNewestAreKeptAndTheRestCounted() {
+        for (int i = 0; i < SummaryBook.MOST_IN_A_CHAT + 30; i++) {
+            take(chat("chat", "a", true, from("Bob", "Message " + i, NOW - 1000 + i)));
+        }
+        SummaryLines.Line dads = lines().groupsAndPromos.get(0);
+        assertEquals(SummaryBook.MOST_IN_A_CHAT, dads.messages.size());
+        assertEquals("Message " + (SummaryBook.MOST_IN_A_CHAT + 29), dads.newest().text);
+        assertEquals(30, book.over());
+        take(chat("chat", "a", true, from("Bob", "Message 0", NOW - 1000)));
+        assertEquals("one that was given up does not come back", 30, book.over());
+    }
+
+    @Test
+    public void oneAppCannotPushOutTheOthers() throws Exception {
+        take(chat("chat", "a", false, from("Anna", "Important", NOW - 5)));
+        for (int i = 0; i < 1500; i++) {
+            take(whole("noise", "k" + i, "", "Title " + i, long1(1900) + i, NOW + i));
+            if (i % 50 == 0) {
+                book.save();
+            }
+        }
+        book.save();
+        restart();
+        assertEquals("Important", line("chat").newest().text);
+        assertTrue(book.over() > 0);
+        assertTrue(size() <= SummaryBook.MOST_BYTES_OF_ONE_APP + 1000);
+    }
+
+    @Test
+    public void theWholeStaysWithinItsSizeAndWhatWasSeenGoesFirst() throws Exception {
+        take(whole("first", "k", "", "Title", "Not seen", NOW - 5));
+        for (int app = 0; app < 12; app++) {
+            for (int i = 0; i < 200; i++) {
+                Notice each = whole("app" + app, "k" + i, "", "Title", long1(1900) + i, NOW + i);
+                take(each);
+                seen(each);
+            }
+            book.save();
+        }
+        assertTrue(size() <= SummaryBook.MOST_BYTES);
+        assertEquals("the oldest of all, but not seen", "Not seen", line("first").newest().text);
+        restart();
+        assertEquals(1, lines().waiting());
+        assertEquals(0, book.damagedPages());
+        for (byte[] page : memory.all.values()) {
+            assertTrue("a page is " + page.length, page.length < SummaryBook.BYTES_A_PAGE + 16 * 1024);
+        }
+    }
+
+    private long size() {
+        return memory.all.values().stream().mapToLong(each -> each.length).sum();
+    }
+
+    @Test
+    public void aVeryLongMessageSaysThatItIsCut() {
+        take(whole("app", "k", "", "Title", long1(4000), NOW));
+        assertTrue(line("app").newest().cut);
+        assertTrue(line("app").newest().text.codePointCount(0, line("app").newest().text.length())
+                <= SummaryItem.LONGEST_TEXT);
+        Notice.Message cut = new Notice.Message("Anna", "Start", NOW, false, true);
+        take(chat("chat", "a", false, cut));
+        assertTrue(line("chat").newest().cut);
+    }
+
+    // ---- Time -----------------------------------------------------------------------------
+
+    @Test
+    public void afterAWeekItIsGone() throws Exception {
+        take(whole("app", "k", "", "Title", "Words", NOW));
+        book.countOver(3, NOW);
+        book.save();
+        long later = NOW + 7 * DAY + 1;
+        assertEquals("not shown, also before it is removed", 0, book.lines(later, GuardianRules.NONE).waiting());
+        book.tidy(NOW + 6 * DAY);
+        assertEquals(1, lines().waiting());
+        book.tidy(1000);
+        assertEquals("a clock that is wrong decides nothing", 1, lines().waiting());
+        book.tidy(later);
+        book.save();
+        assertTrue(memory.all.isEmpty());
+        assertEquals(0, book.over());
+    }
+
+    @Test
+    public void whatCameFromTheFutureDoesNotStayForYears() {
+        NoticeRules.Kept kept = NoticeRules.keep(whole("app", "k", "", "T", "Words", NOW + 900 * DAY),
+                GuardianRules.NONE, NOW + 900 * DAY);
+        book.take(kept.items, true, false, item -> true);
+        book.tidy(NOW);
+        assertEquals(1, lines().waiting());
+        book.tidy(NOW + 8 * DAY);
+        assertEquals(0, lines().waiting());
+    }
+
+    // ---- Saving ---------------------------------------------------------------------------
+
+    @Test
+    public void everythingAboutALineIsSaved() throws Exception {
+        Notice dads = chat("chat", "d", true, from("Bob", "One\n\ntwo", NOW - 7),
+                new Notice.Message("", "Mine", 5, true, true));
+        dads.late = true;
+        take(dads);
+        book.countOver(7, NOW);
+        book.save();
+        SummaryLines.Line before = lines().groupsAndPromos.get(0);
+        restart();
+        SummaryLines.Line after = lines().groupsAndPromos.get(0);
+        assertEquals(7, book.over());
+        assertEquals(2, after.messages.size());
+        for (int i = 0; i < 2; i++) {
+            SummaryItem one = before.messages.get(i);
+            SummaryItem other = after.messages.get(i);
+            assertEquals(Arrays.asList(one.app, one.who, one.sender, one.text, one.kind, one.withheld, one.own,
+                    one.cut, one.late, one.seen, one.at, one.sent, one.mark, one.markWithoutTime, one.thread,
+                    one.place, one.number),
+                    Arrays.asList(other.app, other.who, other.sender, other.text, other.kind, other.withheld,
+                    other.own, other.cut, other.late, other.seen, other.at, other.sent, other.mark,
+                    other.markWithoutTime, other.thread, other.place, other.number));
+        }
+    }
+
+    @Test
+    public void onAFullPhoneItWaitsInMemoryAndIsSavedLater() throws Exception {
+        memory.full = true;
+        take(whole("app", "k", "", "Title", "Words", NOW));
+        try {
+            book.save();
+            fail("it is full");
+        } catch (StoreException expected) {
+            assertTrue(book.hasUnsaved());
+        }
+        assertEquals(1, lines().waiting());
+        memory.full = false;
+        book.save();
+        restart();
+        assertEquals(1, lines().waiting());
+    }
+
+    @Test
+    public void onlyWhatChangedIsWrittenAgain() throws Exception {
+        for (int i = 0; i < 100; i++) {
+            take(whole("app" + i, "k" + i, "", "Title", long1(1900) + i, NOW));
+        }
+        book.save();
+        assertTrue(memory.all.size() > 3);
+        memory.written.clear();
+        seen(whole("app0", "k0", "", "", "", 0));
+        book.save();
+        assertEquals(1, memory.written.size());
+    }
+
+    @Test
+    public void damagedPagesAreCountedAndTheRestStillOpens() throws Exception {
+        for (int i = 0; i < 100; i++) {
+            take(whole("app" + i, "k" + i, "", "Title", long1(1900) + i, NOW));
+        }
+        book.save();
+        List<String> names = new ArrayList<>(memory.all.keySet());
+        byte[] page = memory.all.get(names.get(0));
+        memory.all.put(names.get(0), Arrays.copyOf(page, page.length - 1));
+        restart();
+        assertEquals(1, book.damagedPages());
+        assertTrue(lines().waiting() > 0 && lines().waiting() < 100);
+        take(whole("new", "k", "", "Title", "After the damage", NOW));
+        book.save();
+        restart();
+        assertEquals("After the damage", line("new").newest().text);
+        assertEquals("it is still told", 1, book.damagedPages());
+        book.erase();
+        assertEquals(0, book.damagedPages());
+        assertTrue(memory.all.isEmpty());
+    }
+
+    @Test
+    public void ifEveryPageIsDamagedItStillGoesOn() throws Exception {
+        for (int i = 0; i < SummaryBook.PAGES; i++) {
+            memory.all.put("summary.page." + i, new byte[] {1, 2, 3});
+        }
+        memory.all.put("summary.over", new byte[] {1});
+        restart();
+        assertFalse("there was something", book.isEmpty());
+        take(whole("new", "k", "", "Title", "Words", NOW));
+        book.save();
+        restart();
+        assertEquals(1, lines().waiting());
+        assertEquals(SummaryBook.PAGES - 1, book.damagedPages());
+    }
+
+    /** Whatever is changed in a page, it opens or it is counted, and never causes a fault. */
+    @Test
+    public void damageOfAnyKindCausesNoFault() throws Exception {
+        take(chat("chat", "a", true, from("Bob", "One", NOW - 5), from("Eve", "Two", NOW - 4)));
+        book.save();
+        String name = memory.all.keySet().iterator().next();
+        byte[] good = memory.all.get(name);
+        Random random = new Random(68);
+        for (int i = 0; i < 5000; i++) {
+            byte[] bad = Arrays.copyOf(good, random.nextInt(good.length + 1));
+            for (int j = random.nextInt(4); j > 0 && bad.length > 0; j--) {
+                bad[random.nextInt(bad.length)] = (byte) random.nextInt();
+            }
+            memory.all.put(name, bad);
+            restart();
+            lines();
+            take(whole("new", "k", "", "Title", "Words", NOW));
+            book.tidy(NOW);
+            book.save();
+        }
+    }
+
+    // ---- With the log ---------------------------------------------------------------------
+
+    /** They share a store, and neither may touch the records of the other. An older version knows only the log. */
+    @Test
+    public void theLogAndTheSummaryLeaveEachOtherAlone() throws Exception {
+        GuardedRecords guarded = new GuardedRecords(memory, new TestCounter(), "guarded-settings");
+        ShadowLog log = new ShadowLog(memory, guarded, false);
+        Notice anna = chat("chat", "a", false, from("Anna", "One\nmore", NOW - 5));
+        NoticeRules.Kept kept = sorter.sort(anna, GuardianRules.NONE, NOW);
+        book.take(kept.items, kept.whole, kept.again, item -> log.mayKeep(item, 0, NOW));
+        log.addAll(kept.entries, 0, NOW);
+        log.save();
+        book.save();
+        ShadowLog older = new ShadowLog(memory, guarded, false);
+        assertEquals(1, older.newestFirst(NOW).size());
+        assertEquals("One", older.newestFirst(NOW).get(0).line);
+        assertEquals(RuleBook.State.KNOWN, older.book().state());
+        older.erase();
+        restart();
+        assertEquals("One\nmore", line("chat").newest().text);
+        book.erase();
+        Set<String> left = new HashSet<>(memory.all.keySet());
+        assertNotEquals("the rules stay", Collections.emptySet(), left);
+        assertTrue(left.stream().noneMatch(each -> each.startsWith("summary.")));
+    }
+
+    @Test
+    public void whatTheLogKeepsOutStaysOutOfTheSummary() throws Exception {
+        GuardedRecords guarded = new GuardedRecords(memory, new TestCounter(), "guarded-settings");
+        ShadowLog log = new ShadowLog(memory, guarded, false);
+        log.book().change(GuardianRules.NONE.withLeftOut("work", true, NOW));
+        take(whole("work", "k", "", "Title", "Words", NOW), item -> log.mayKeep(item, 0, NOW));
+        take(whole("app", "k", "", "Title", "Before erasing", NOW - 50), item -> log.mayKeep(item, NOW - 20, NOW));
+        take(whole("app", "k2", "", "Title", "After erasing", NOW), item -> log.mayKeep(item, NOW - 20, NOW));
+        assertEquals(1, lines().waiting());
+        assertEquals("After erasing", line("app").newest().text);
+    }
+
+    /** Anything at all in a notification, many times over. The words of a page must open again. */
+    @Test
+    public void hostileWordsDoNoHarm() throws Exception {
+        Random random = new Random(1968);
+        for (int i = 0; i < 3000; i++) {
+            Notice notice = random.nextBoolean() ? chat("a" + random.nextInt(3), "k" + random.nextInt(9),
+                    random.nextBoolean(), from(words(random), words(random), NOW - random.nextInt(99)),
+                    new Notice.Message(words(random), words(random), random.nextLong(), random.nextBoolean()))
+                    : whole("a", "k" + random.nextInt(9), "", words(random), words(random), NOW + i);
+            notice.full = words(random);
+            take(notice);
+            if (random.nextInt(9) == 0) {
+                seen(notice);
+            }
+        }
+        int waiting = lines().waiting();
+        book.save();
+        restart();
+        assertEquals(0, book.damagedPages());
+        assertEquals(waiting, lines().waiting());
+    }
+
+    private static String words(Random random) {
+        StringBuilder words = new StringBuilder();
+        String signs = "ab 1\n\r\t\u0000\u202E\u200B\u3164\u2028\uD83D\uDE00\uD800\uFFFF\u201C\u201D\u6F22";
+        for (int i = random.nextInt(60); i > 0; i--) {
+            words.append(signs.charAt(random.nextInt(signs.length())));
+        }
+        return words.toString();
+    }
+}
