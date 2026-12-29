@@ -16,7 +16,7 @@ final class ManyLines {
     /** There was more than what is kept. */
     final boolean cut;
 
-    /** The one with the most in it to see, or the first if they are alike. Empty lines and hidden signs do not count. */
+    /** The one with the most in it to see, or the first if they are alike. Hidden signs do not count. */
     static String longer(String one, String other) {
         return seen(other) > seen(one) ? other : one;
     }

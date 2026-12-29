@@ -42,8 +42,9 @@ final class SummaryBook {
     private static final int FORMAT = 1;
     private static final int MOST_LINES_A_PAGE = BYTES_A_PAGE / 80 + 1;
     private static final int MOST_KNOWN = 20_000;
-    /** Without words, only the time tells that another one took its place. */
+    /** A login code has no words here, so only the time tells that another one took its place. */
     private static final long ANOTHER_AFTER_MS = 60_000;
+    private static final int MOST_CODES = 1_000;
 
     /** What goes first when there is too much: what was seen, and then what came first. */
     private static final Comparator<SummaryItem> FIRST_TO_GO =
@@ -74,6 +75,7 @@ final class SummaryBook {
     private int over;
     /** Of those, how many nobody has seen, and that left no other sign here. */
     private int overUnseen;
+    private long unseenAt;
     private long overAt;
     private boolean overUnsaved;
     private int changes;
@@ -82,6 +84,14 @@ final class SummaryBook {
         @Override
         protected boolean removeEldestEntry(Map.Entry<Long, Boolean> eldest) {
             return size() > MOST_KNOWN;
+        }
+    };
+
+    /** When the last login code came in each place. */
+    private final Map<Long, Long> codes = new LinkedHashMap<Long, Long>() {
+        @Override
+        protected boolean removeEldestEntry(Map.Entry<Long, Long> eldest) {
+            return size() > MOST_CODES;
         }
     };
 
@@ -181,7 +191,7 @@ final class SummaryBook {
             if (may.test(item)) {
                 add(item);
             }
-        } else if (alone && item.markWithoutTime != 0 && !item.late && !item.own && !waits(item)) {
+        } else if (alone && item.markWithoutTime != 0 && !item.own && isSentAgain(item)) {
             // Its app gives no time, so only that it was away tells that somebody sent the same words again.
             SummaryItem anew = item.sentAnew();
             if (!knowsMark(anew.mark)) {
@@ -201,12 +211,14 @@ final class SummaryBook {
             return;
         }
         SummaryItem same = waitingWithTheSameWords(item);
-        boolean another = same != null && item.withheld != LogEntry.Withheld.NOTHING
-                && item.sent - same.sent >= ANOTHER_AFTER_MS;
-        if (again && !another && (same != null ? same.text.equals(item.text) : knowsMark(item.markOfWords()))) {
+        if (again && !isAnotherCode(item)
+                && (same != null ? same.text.equals(item.text) : knowsMark(item.markOfWords()))) {
             return; // An app can post the same every second, and that must cost nothing.
         }
         remember(item);
+        if (item.withheld == LogEntry.Withheld.CODE) {
+            codes.put(item.place, item.sent);
+        }
         known.put(item.markOfWords(), true);
         if (!may.test(item)) {
             return;
@@ -217,9 +229,25 @@ final class SummaryBook {
         add(item);
     }
 
-    /** The same words, without a time to tell them apart, are here and not seen yet. */
-    private boolean waits(SummaryItem item) {
-        return any(each -> !each.seen && each.markWithoutTime == item.markWithoutTime) != null;
+    private boolean isAnotherCode(SummaryItem item) {
+        Long last = item.withheld == LogEntry.Withheld.CODE ? codes.get(item.place) : null;
+        return last != null && item.sent - last >= ANOTHER_AFTER_MS;
+    }
+
+    /**
+     * For words without a time to tell them apart: not if they are here and not seen yet. What was found on waking can
+     * be the old one, unless it was posted later than any that was seen.
+     */
+    private boolean isSentAgain(SummaryItem item) {
+        List<SummaryItem> before = those(each -> each.markWithoutTime == item.markWithoutTime);
+        boolean later = !before.isEmpty();
+        for (SummaryItem each : before) {
+            if (!each.seen) {
+                return false;
+            }
+            later &= item.sent > each.sent;
+        }
+        return later || !item.late;
     }
 
     /** Its app posted it again, perhaps as another notification. When that one goes away, it was seen. */
@@ -305,7 +333,10 @@ final class SummaryBook {
     private void countOver(int many, int unseen, long now) {
         if (many > 0) {
             over = (int) Math.min(Integer.MAX_VALUE, (long) over + many);
-            overUnseen = (int) Math.min(Integer.MAX_VALUE, (long) overUnseen + unseen);
+            if (unseen > 0) {
+                overUnseen = (int) Math.min(Integer.MAX_VALUE, (long) overUnseen + unseen);
+                unseenAt = now;
+            }
             changes++;
             overAt = now;
             overUnsaved = true;
@@ -343,12 +374,19 @@ final class SummaryBook {
                 replace(where.get(each.mark), each.keptAt(now));
             }
         }
-        if (over > 0 && (overAt < now - NoticeRules.KEEP_MS || overAt > now + NoticeRules.DAY_MS)) {
-            over = 0;
+        if (overUnseen > 0 && isOver(unseenAt, now)) {
             overUnseen = 0;
             changes++;
             overUnsaved = true;
         }
+        if (over > 0 && isOver(overAt, now)) {
+            over = 0;
+            overUnsaved = true;
+        }
+    }
+
+    private static boolean isOver(long at, long now) {
+        return at < now - NoticeRules.KEEP_MS || at > now + NoticeRules.DAY_MS;
     }
 
     /** Throws if a part would not open, because nobody can tell whether the app is in that. */
@@ -524,6 +562,7 @@ final class SummaryBook {
             out.writeInt(over);
             out.writeInt(overUnseen);
             out.writeLong(overAt);
+            out.writeLong(unseenAt);
         } catch (IOException failed) {
             throw new StoreException("Cannot write the count of the Summary", failed);
         }
@@ -542,10 +581,12 @@ final class SummaryBook {
                 int many = in.readInt();
                 int unseen = in.readInt();
                 long when = in.readLong();
+                long unseenWhen = in.readLong();
                 checkEnd(in);
                 over = Math.max(0, many);
                 overUnseen = Math.max(0, unseen);
                 overAt = when;
+                unseenAt = unseenWhen;
             }
         } catch (StoreException | IOException broken) {
             over = 0;

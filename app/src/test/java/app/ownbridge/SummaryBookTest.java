@@ -361,6 +361,42 @@ public class SummaryBookTest {
         late.late = true;
         take(late);
         assertEquals("found on waking, it can be the old one", 1, lines().seen.size());
+        Notice later = new Notice(late.app, late.key, NOW + DAY);
+        later.category = "msg";
+        later.chatId = late.chatId;
+        later.late = true;
+        later.messages.addAll(late.messages);
+        sorter.gone(late.key);
+        take(later);
+        assertEquals("but not if it was posted later", 0, lines().seen.size());
+    }
+
+    /** One that was missed gives a doubt for a week, however much a busy group still pushes out. */
+    @Test
+    public void theDoubtEndsAlsoWithABusyGroup() throws Exception {
+        book.countOver(1, NOW);
+        for (int day = 0; day < 9; day++) {
+            long now = NOW + day * DAY;
+            for (int i = 0; i < 250; i++) {
+                Notice dads = chat("chat", "a", true, from("Bob", "Day " + day + " number " + i, now - 1000 + i));
+                book.take(NoticeRules.keep(dads, GuardianRules.NONE, now), item -> true);
+            }
+            book.tidy(now, null, 0);
+            book.save();
+            restart();
+            assertEquals("day " + day, day <= 7, book.mayMissSome());
+            assertTrue(book.over() > 0);
+        }
+    }
+
+    @Test
+    public void aSecondLoginCodeIsShownAlsoAfterErasing() throws Exception {
+        take(whole("bank", "k", "", "Bank", "Your code is 482913", NOW - 600_000));
+        book.erase();
+        take(whole("bank", "k", "", "Bank", "Your code is 482913", NOW - 599_000));
+        assertEquals("the same one", 0, lines().waiting());
+        take(whole("bank", "k", "", "Bank", "Your code is 771204", NOW));
+        assertEquals(1, lines().waiting());
     }
 
     @Test

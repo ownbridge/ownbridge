@@ -260,18 +260,13 @@ final class OpenLog {
         trouble = "";
         if (LogNotes.wasStarted(app)) { // Otherwise there is nothing to erase, and no store need be made.
             withCare(app, log -> {
-                boolean logIsErased = false;
+                // Each is written down by itself, or what still shows on the phone would come back into it.
                 try {
-                    log.erase();
-                    logIsErased = true;
+                    summary.erase();
+                    LogNotes.rememberSummaryErased(app);
                 } finally {
-                    try {
-                        summary.erase();
-                    } finally {
-                        if (logIsErased) { // Also if the Summary is not, or the log comes back from the screen.
-                            LogNotes.rememberErased(app);
-                        }
-                    }
+                    log.erase();
+                    LogNotes.rememberErased(app);
                 }
             });
         }

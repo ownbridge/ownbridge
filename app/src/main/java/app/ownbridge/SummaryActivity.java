@@ -278,6 +278,7 @@ public final class SummaryActivity extends LookedActivity {
             view.setStateDescription(null);
             if (row.heading != null) {
                 fill(view, 32, row.heading, row.note, "", "", Integer.MAX_VALUE);
+                ((TextView) view.getChildAt(0)).setTextSize(18); // Or it looks like one more chat.
             } else if (row.message == null) {
                 showLine(view, row.line);
             } else {
@@ -367,6 +368,7 @@ public final class SummaryActivity extends LookedActivity {
                 part.setText(all[i]);
                 part.setVisibility(all[i].isEmpty() ? View.GONE : View.VISIBLE);
             }
+            ((TextView) view.getChildAt(0)).setTextSize(14);
             ((TextView) view.getChildAt(3)).setMaxLines(mostLines);
         }
 

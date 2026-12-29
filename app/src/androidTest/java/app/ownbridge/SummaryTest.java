@@ -156,6 +156,19 @@ public class SummaryTest {
         assertEquals("it came back after a restart", 0, of(CHAT).size());
     }
 
+    /** Erased while the phone's clock was ahead. That must not count once the time has come. */
+    @Test
+    public void aTimeOfErasingThatIsStillToComeIsForgotten() {
+        android.content.SharedPreferences saved = context.getSharedPreferences("guardian", Context.MODE_PRIVATE);
+        long now = System.currentTimeMillis();
+        saved.edit().putLong("log.erased.at", now + 5_000).putLong("summary.erased.at", now + 9_000).commit();
+        assertEquals("a clock that is wrong forgets nothing", 0, LogNotes.summaryErasedAt(context, 1000));
+        assertEquals(now + 9_000, LogNotes.summaryErasedAt(context, now + 9_000));
+        assertEquals(0, LogNotes.summaryErasedAt(context, now));
+        assertEquals(0, LogNotes.summaryErasedAt(context, now + 10_000));
+        assertEquals(0, LogNotes.erasedAt(context, now + 10_000));
+    }
+
     @Test
     public void erasingOnlyTheSummaryKeepsTheLog() throws Exception {
         StatusBarNotification anna = chat("anna", false, message("Anna", "One"));

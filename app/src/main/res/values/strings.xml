@@ -174,7 +174,7 @@
     <string name="summary_not_all">This may not be everything</string>
     <string name="summary_no_answer">The Summary does not answer. If it stays like this, restart the phone.</string>
     <string name="summary_trouble">The Summary could not be read or written: %1$s. Newer messages may be missing.</string>
-    <string name="summary_damaged">Parts of the Summary that will not open: %1$d. Messages may be missing.</string>
+    <string name="summary_damaged">Parts of the Summary that will not open: %1$d. Messages may be missing. To start clean, use Erase the Summary at the bottom of this page.</string>
     <string name="summary_over">Not kept in the last days, because there were too many or the Summary would not open: %1$d. Repeats can count too.</string>
     <string name="summary_nothing_new">Nothing new.</string>
     <string name="summary_nothing_known">Nothing new here, but OwnBridge cannot tell whether that is all.</string>
