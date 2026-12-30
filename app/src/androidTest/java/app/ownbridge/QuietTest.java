@@ -146,7 +146,9 @@ public class QuietTest {
     public void aLoginCodeStaysAndIsNotInTheSummary() throws Exception {
         start(SHELL);
         post("code", "Your_login_code_is_482913_");
+        GuardianLogTest.until("the code did not come in", () -> showing("code") != null);
         post("last", "Words_");
+        untilInSummary("Words_"); // Or it does not show only because it has not come in yet.
         GuardianLogTest.until("it still shows", () -> showing("last") == null);
         assertNotNull("a code stays", showing("code"));
         assertNull("and it is not in the Summary", inSummary("Your_login_code_is_482913_"));
