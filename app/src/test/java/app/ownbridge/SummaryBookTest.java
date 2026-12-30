@@ -801,6 +801,197 @@ public class SummaryBookTest {
                 book.take(sorter.sort(other, GuardianRules.NONE, NOW), item -> false));
     }
 
+    // ---- Later ----------------------------------------------------------------------------
+
+    private static final long HOUR = SummaryBook.HOUR_MS;
+
+    @Test
+    public void laterIsOutOfTheWayAndComesBackWhenItIsDue() throws Exception {
+        take(chat("chat", "anna", false, from("Anna", "One", NOW - 9), from("Anna", "Two", NOW - 8)));
+        SummaryLines.Line shown = line("chat");
+        take(chat("chat", "anna", false, from("Anna", "Three", NOW - 7)));
+        assertEquals(2, book.later(shown.atHand(), NOW + HOUR).size());
+        assertEquals("the one that came in meanwhile is new", 1, line("chat").fresh);
+        assertEquals("and the others are not lost", 2, line("chat").later().size());
+        assertEquals("with something new, the rest is left alone", 1, line("chat").atHand().size());
+        book.done(line("chat").atHand(), NOW);
+        assertEquals(0, lines().waiting());
+        assertEquals(1, lines().later.size());
+        assertEquals(NOW + HOUR, lines().later.get(0).remindAt());
+        assertEquals(0, lines().seen.size());
+
+        book.save();
+        restart();
+        assertEquals(NOW + HOUR, book.nextReminder());
+        int changes = book.changes();
+        assertEquals("not yet", 0, book.due(NOW + HOUR - 1).size());
+        assertEquals(changes, book.changes());
+        Map<Long, List<Long>> due = book.due(NOW + HOUR);
+        assertEquals("one reminder", Collections.singleton(NOW + HOUR), due.keySet());
+        assertEquals(2, due.get(NOW + HOUR).size());
+        assertTrue("the count has to be made again", book.changes() > changes);
+        assertEquals("what was done stays done", 2, line("chat").fresh);
+        assertEquals(0, book.nextReminder());
+        assertEquals("once", 0, book.due(NOW + HOUR).size());
+    }
+
+    @Test
+    public void onlyTheOwnerEndsAReminder() {
+        Notice anna = chat("chat", "anna", false, from("Anna", "One", NOW - 9));
+        take(anna);
+        List<Long> marks = book.later(line("chat").waiting(), NOW + HOUR);
+        seen(anna);
+        book.opened(marks);
+        assertEquals("swiped away and opened", 1, lines().later.size());
+        assertEquals("a time in its place", 1, book.later(marks, NOW + 4 * HOUR).size());
+        assertEquals(NOW + 4 * HOUR, book.nextReminder());
+        book.notLater(marks);
+        assertEquals(1, line("chat").fresh);
+        assertEquals(0, book.nextReminder());
+
+        book.later(marks, NOW + HOUR);
+        assertEquals(1, book.done(marks, NOW).size());
+        assertEquals(1, lines().seen.size());
+        assertEquals(0, book.nextReminder());
+        assertEquals(0, book.later(marks, NOW + HOUR).size()); // It is done, so it is not at hand.
+        book.notDone(marks);
+        assertEquals("new, and not later", 1, line("chat").fresh);
+    }
+
+    /** The baby monitor, while somebody else puts the baby to sleep. */
+    @Test
+    public void theSameWordsAreNotNewWhileTheyAreInLater() throws Exception {
+        motion(NOW);
+        book.later(line("monitor").waiting(), NOW + HOUR);
+        for (int i = 1; i < 50; i++) {
+            motion(NOW + i * 61_000L);
+            assertEquals("after " + i + " minutes", 0, lines().waiting());
+            if (i == 20) {
+                book.save();
+                restart();
+            }
+        }
+        assertEquals(1, lines().later.get(0).messages.size());
+        assertEquals(1, book.due(NOW + HOUR).size());
+        assertEquals(1, line("monitor").fresh);
+
+        take(whole("monitor", "m", "", "Camera", "Battery low", NOW + HOUR));
+        assertEquals("other words are new", 1, lines().waiting());
+    }
+
+    @Test
+    public void whatOnlyBeginsTheSameIsNewWhileTheFirstIsInLater() {
+        Notice mail = whole("mail", "m", "", "Bank", "Statement", NOW);
+        mail.full = "Statement\nof May";
+        take(mail);
+        book.later(line("mail").waiting(), NOW + HOUR);
+        Notice next = whole("mail", "m", "", "Bank", "Statement", NOW + 90_000);
+        next.full = "Statement\nof June";
+        takeAt(next, NOW + 90_000);
+        assertEquals(1, line("mail").fresh);
+        assertEquals(1, line("mail").later().size());
+        assertEquals("Statement\nof June", line("mail").front().text);
+    }
+
+    /** It keeps no words, so two codes look the same. The second one is for now. */
+    @Test
+    public void anotherLoginCodeIsNewWhileTheFirstIsInLater() {
+        take(whole("bank", "b", "", "Bank", "Your code is 482913", NOW));
+        book.later(line("bank").waiting(), NOW + HOUR);
+        takeAt(whole("bank", "b", "", "Bank", "Your code is 771204", NOW + 120_000), NOW + 120_000);
+        assertEquals(1, line("bank").fresh);
+    }
+
+    @Test
+    public void theSameMessageWithoutATimeIsNotNewWhileItIsInLater() {
+        for (long posted : new long[] {NOW, NOW + 90_000, NOW + 300_000}) {
+            Notice anna = new Notice("chat", "anna", posted);
+            anna.category = "msg";
+            anna.title = "Anna";
+            anna.messages.add(untimed("Call me"));
+            takeAt(anna, posted);
+            book.later(lines().waiting() > 0 ? line("chat").waiting() : Collections.emptyList(), NOW + HOUR);
+            assertEquals(0, lines().waiting());
+            assertEquals(1, lines().later.get(0).messages.size());
+        }
+    }
+
+    @Test
+    public void aReminderFromAWrongClockComesAtOnceAndNoneComesByAWrongClock() {
+        take(chat("chat", "anna", false, from("Anna", "One", NOW - 9)));
+        List<Long> marks = line("chat").waiting();
+        book.later(marks, NOW + 8 * HOUR);
+        assertEquals("the clock was put right by a little", 0, book.due(NOW - 60_000).size());
+        assertEquals("nobody knows the time", 0, book.due(1_000).size());
+        book.later(marks, NOW + 400 * DAY);
+        assertEquals(0, book.due(1_000).size());
+        assertEquals(1, book.due(NOW).size());
+        assertEquals(1, line("chat").fresh);
+    }
+
+    @Test
+    public void twoRemindersAreTwoAndOneCanWait() {
+        take(chat("chat", "anna", false, from("Anna", "One", NOW - 9)));
+        take(whole("bank", "b", "", "Bank", "Paid", NOW - 8));
+        take(whole("shop", "s", "", "Shop", "Sent", NOW - 7));
+        book.later(line("chat").waiting(), NOW + HOUR);
+        book.later(line("bank").waiting(), NOW + HOUR + 5);
+        book.later(line("shop").waiting(), NOW + 4 * HOUR);
+        assertEquals("the first is on top", "chat", lines().later.get(0).app);
+        assertEquals("shop", lines().later.get(2).app);
+        assertEquals(2, book.due(NOW + HOUR + 5).size());
+        assertEquals(NOW + 4 * HOUR, book.nextReminder());
+    }
+
+    @Test
+    public void whatIsInLaterIsAmongTheLastToGoAndIsMissedIfItDoes() throws Exception {
+        take(whole("noise", "first", "", "Title", "Remind me of this", NOW));
+        book.later(line("noise").waiting(), NOW + HOUR);
+        for (int i = 0; i < 900; i++) {
+            Notice each = whole("noise", "k" + i, "", "Title " + i, long1(1900) + i, NOW + i);
+            take(each);
+            seen(each);
+        }
+        assertTrue(book.over() > 0);
+        assertFalse("only what was seen went", book.mayMissSome());
+        assertEquals(NOW + HOUR, book.nextReminder());
+        for (int i = 0; i < 900; i++) {
+            take(whole("noise", "n" + i, "", "Title " + i, long1(1900) + "new" + i, NOW + i));
+        }
+        assertEquals("the oldest of what is wanted went", 0, book.nextReminder());
+        assertTrue(book.mayMissSome());
+    }
+
+    @Test
+    public void aReminderGoesWithItsMessage() throws Exception {
+        take(whole("bank", "b", "", "Bank", "Paid", NOW));
+        assertTrue(line("bank").staysFor(8, NOW));
+        assertTrue(line("bank").staysFor(1, NOW + 5 * DAY));
+        assertFalse("it can be late, and then it would be gone", line("bank").staysFor(8, NOW + 6 * DAY));
+        book.later(line("bank").waiting(), NOW + HOUR);
+        book.eraseApp("bank");
+        assertEquals(0, book.nextReminder());
+        take(whole("bank", "c", "", "Bank", "Paid again", NOW));
+        book.later(line("bank").waiting(), NOW + HOUR);
+        book.tidy(NOW + 8 * DAY, GuardianRules.NONE, 0);
+        assertEquals(0, book.nextReminder());
+    }
+
+    /** The same message on two pages, because the one would not open for a while. */
+    @Test
+    public void ofTwoCopiesTheReminderIsKept() throws Exception {
+        take(whole("bank", "b", "", "Bank", "Paid", NOW));
+        book.save();
+        byte[] fresh = memory.get("summary.page.0");
+        book.later(line("bank").waiting(), NOW + HOUR);
+        book.save();
+        memory.put("summary.page.1", memory.get("summary.page.0"));
+        memory.put("summary.page.0", fresh);
+        restart();
+        assertEquals(1, lines().later.size());
+        assertEquals(NOW + HOUR, book.nextReminder());
+    }
+
     // ---- The chat's own id ----------------------------------------------------------------
 
     private Notice withName(String name, boolean secret) {
@@ -912,7 +1103,42 @@ public class SummaryBookTest {
         restart();
         assertEquals("it is new until it is seen", 1, line("mail").fresh);
         assertEquals("Statement 1", line("mail").front().text);
-        assertEquals(3, memory.all.get("summary.page.0")[0]);
+        assertEquals(4, memory.all.get("summary.page.0")[0]);
+    }
+
+    /** A page as 0.3.192 wrote it, with a line that is done and the id of a chat. */
+    @Test
+    public void aPageFromBeforeThereWasALaterIsRead() throws Exception {
+        long thread = Notice.chatIdOf("chat", "anna@id");
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        DataOutputStream out = new DataOutputStream(bytes);
+        out.writeByte(3);
+        out.writeInt(2);
+        for (int i = 1; i <= 2; i++) {
+            for (String each : new String[] {"chat", "Anna", "", "Words " + i}) {
+                out.writeUTF(each);
+            }
+            out.writeByte(0); // A person.
+            out.writeByte(0);
+            for (int j = 0; j < 4; j++) {
+                out.writeBoolean(false);
+            }
+            for (long each : new long[] {NOW, NOW - 9 + i, 100 + i, 0, thread, 200, 7}) {
+                out.writeLong(each);
+            }
+            out.writeUTF("Messages");
+            out.writeLong(i);
+            out.writeLong(i == 1 ? NOW - 3 : 0);
+            out.writeUTF("anna@id");
+        }
+        memory.all.put("summary.page.0", bytes.toByteArray());
+        restart();
+        assertEquals(0, book.damagedPages());
+        assertEquals(1, line("chat").fresh);
+        assertEquals(1, line("chat").lastDone().size());
+        assertEquals("anna@id", line("chat").chatName());
+        assertEquals(0, book.nextReminder());
+        assertEquals(Arrays.asList("Words 2", "Words 1"), texts(line("chat")));
     }
 
     /** A full page as 0.3.176 wrote it, with lines as small as they can be. The new form takes more, but it opens. */

@@ -103,6 +103,9 @@ final class NoticeQueue {
     /** The Guardian woke. What is showing already was not seen by it, so it is logged as late. */
     void woke(GuardianListener listener) {
         thread.execute(() -> listener.carefully(() -> {
+            if (LogNotes.wasStarted(listener)) {
+                log.withCare(listener, shadow -> { }); // Sets the reminders again, also if nothing is showing.
+            }
             StatusBarNotification[] showing;
             try {
                 showing = listener.getActiveNotifications();

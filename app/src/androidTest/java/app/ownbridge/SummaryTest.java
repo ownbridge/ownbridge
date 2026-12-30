@@ -273,7 +273,7 @@ public class SummaryTest {
         return lines.stream().anyMatch(each -> each.app.equals(app));
     }
 
-    private void list(GuardianLog.ListChange change) throws Exception {
+    void list(GuardianLog.ListChange change) throws Exception {
         assertEquals("", GuardianLogTest.change(done -> GuardianLog.changeLists(context, change, done)));
     }
 
@@ -381,12 +381,12 @@ public class SummaryTest {
         post(chat("anna", false, message("Anna", "Hello")));
         try (ActivityScenario<SummaryActivity> page = ActivityScenario.launch(SummaryActivity.class)) {
             press(page, "“Hello”", context.getString(R.string.summary_more));
-            GuardianLogTest.until("no menu", () -> dialogOf(page, 3)); // The chat, the app, Android's page.
+            GuardianLogTest.until("no menu", () -> dialogOf(page, 4)); // Later, the chat, the app, Android's page.
             page.onActivity(activity -> {
                 ListView choices = activity.questions.question.getListView();
                 assertTrue((activity.questions.question.getWindow().getAttributes().flags
                         & WindowManager.LayoutParams.FLAG_SECURE) != 0);
-                choices.performItemClick(choices.getChildAt(0), 0, 0);
+                choices.performItemClick(choices.getChildAt(1), 1, 1);
             });
             GuardianLogTest.until("no question", () -> dialogOf(page, 2)); // A chat is never on the black list.
             page.onActivity(activity -> {
@@ -443,7 +443,7 @@ public class SummaryTest {
         }
     }
 
-    private static boolean dialogOf(ActivityScenario<SummaryActivity> page, int choices) {
+    static boolean dialogOf(ActivityScenario<SummaryActivity> page, int choices) {
         boolean[] there = new boolean[1];
         page.onActivity(activity -> there[0] = activity.questions.question != null
                 && activity.questions.question.isShowing()
@@ -456,7 +456,7 @@ public class SummaryTest {
                 PendingIntent.FLAG_IMMUTABLE);
     }
 
-    private List<Long> everyMark(SummaryBook summary) {
+    List<Long> everyMark(SummaryBook summary) {
         List<Long> marks = new ArrayList<>();
         summary.newestFirst(System.currentTimeMillis(), null).forEach(each -> marks.add(each.mark));
         return marks;
@@ -467,7 +467,7 @@ public class SummaryTest {
     }
 
     /** Presses the button with this description on the card that has these words. */
-    private static void press(ActivityScenario<SummaryActivity> page, String words, String button) throws Exception {
+    static void press(ActivityScenario<SummaryActivity> page, String words, String button) throws Exception {
         shows(page, words);
         page.onActivity(activity -> {
             View found = described(cardWith(activity, words), button);
@@ -497,7 +497,7 @@ public class SummaryTest {
     }
 
     /** Whether Undo is there, and presses it if asked to. */
-    private boolean undo(ActivityScenario<SummaryActivity> page, boolean press) {
+    boolean undo(ActivityScenario<SummaryActivity> page, boolean press) {
         boolean[] there = new boolean[1];
         page.onActivity(activity -> {
             TextView undo = GuardianLogTest.saying(activity.findViewById(R.id.summary_undo),
@@ -598,35 +598,35 @@ public class SummaryTest {
         return seen[0];
     }
 
-    private List<SummaryLines.Line> of(String app) throws InterruptedException {
+    List<SummaryLines.Line> of(String app) throws InterruptedException {
         SummaryLines lines = look().lines;
         List<SummaryLines.Line> found = new ArrayList<>();
         for (List<SummaryLines.Line> each : java.util.Arrays.asList(lines.forYou, lines.peopleAndApps,
-                lines.theRest, lines.seen)) {
+                lines.theRest, lines.later, lines.seen)) {
             each.stream().filter(line -> line.app.equals(app)).forEach(found::add);
         }
         return found;
     }
 
-    private SummaryLines.Line only(String app) throws InterruptedException {
+    SummaryLines.Line only(String app) throws InterruptedException {
         List<SummaryLines.Line> found = of(app);
         assertEquals(1, found.size());
         return found.get(0);
     }
 
-    private Notification.Builder builder() {
+    Notification.Builder builder() {
         return new Notification.Builder(context, "test").setSmallIcon(R.drawable.ic_guardian);
     }
 
     private long lastSent;
 
-    private Notification.MessagingStyle.Message message(String sender, String words) {
+    Notification.MessagingStyle.Message message(String sender, String words) {
         lastSent = Math.max(lastSent + 1, System.currentTimeMillis());
         return new Notification.MessagingStyle.Message(words, lastSent,
                 new Person.Builder().setName(sender).setKey(sender).build());
     }
 
-    private StatusBarNotification chat(String id, boolean group, Notification.MessagingStyle.Message... messages) {
+    StatusBarNotification chat(String id, boolean group, Notification.MessagingStyle.Message... messages) {
         Notification.MessagingStyle style = new Notification.MessagingStyle(
                 new Person.Builder().setName("Me").setKey("me").build()).setGroupConversation(group);
         if (group) {
@@ -638,12 +638,12 @@ public class SummaryTest {
         return as(CHAT, id, builder().setCategory(Notification.CATEGORY_MESSAGE).setShortcutId(id).setStyle(style));
     }
 
-    private static StatusBarNotification as(String app, String tag, Notification.Builder made) {
+    static StatusBarNotification as(String app, String tag, Notification.Builder made) {
         return new StatusBarNotification(app, app, 1, tag, 10_123, 1, 0, made.build(), Process.myUserHandle(),
                 System.currentTimeMillis());
     }
 
-    private static void post(StatusBarNotification notification) {
+    static void post(StatusBarNotification notification) {
         Guardian.connectedNow().onNotificationPosted(notification);
     }
 
@@ -652,7 +652,7 @@ public class SummaryTest {
     }
 
     /** What the page shows once it does, wherever it is on the page. */
-    private static TextView shows(ActivityScenario<SummaryActivity> page, String words) throws Exception {
+    static TextView shows(ActivityScenario<SummaryActivity> page, String words) throws Exception {
         TextView[] found = new TextView[1];
         GuardianLogTest.until("the page does not show " + words, () -> {
             found[0] = find(page, words, false);

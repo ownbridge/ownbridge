@@ -6,6 +6,7 @@ import android.content.Context;
 
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 
@@ -30,6 +31,9 @@ final class OpenLog {
     private final ScheduledExecutorService thread;
     private final RulesSeen rulesSeen;
     private final LogWatch watch;
+    private final OwnNotices notices;
+    /** Told on the log's own thread when a reminder is due. Null while nobody wants to know. */
+    private volatile Runnable whenDue;
 
     /** Null until it is needed, and after the store was erased. */
     private ShadowLog shadow;
@@ -40,6 +44,8 @@ final class OpenLog {
     /** The last count that was given out, and the {@link SummaryBook#changes} it was made of. */
     private volatile SummaryCount count = SummaryCount.NOT_KNOWN;
     private int countedAt;
+    /** When the next reminder is due, or 0. As of the last count. */
+    private long nextReminder;
     /** The owner's lists of that moment. They never change, a change makes new ones. */
     private OwnerLists countedWith;
     /** The store that {@link #shadow} is in. */
@@ -60,10 +66,11 @@ final class OpenLog {
     /** What went wrong with removing what is too old, until that works again. */
     private String tidyTrouble = "";
 
-    OpenLog(ScheduledExecutorService thread, RulesSeen rulesSeen, LogWatch watch) {
+    OpenLog(ScheduledExecutorService thread, RulesSeen rulesSeen, LogWatch watch, OwnNotices notices) {
         this.thread = thread;
         this.rulesSeen = rulesSeen;
         this.watch = watch;
+        this.notices = notices;
     }
 
     // ---- Doing something with it ----------------------------------------------------------
@@ -94,7 +101,7 @@ final class OpenLog {
         } catch (StoreException refused) {
             trouble = refused.getMessage();
         } finally {
-            countAgain();
+            countAgain(context.getApplicationContext());
         }
     }
 
@@ -113,18 +120,35 @@ final class OpenLog {
         return count;
     }
 
-    private void countAgain() {
-        if (summary != null) {
-            links.keepOnly(summary::holds); // Here, because all that adds or removes something ends here.
-        }
+    /** Who wants to know when a reminder is due, or null for nobody. For any thread. */
+    void whenDue(Runnable told) {
+        whenDue = told;
+    }
+
+    /** All that changes something ends here, so here the rest is set right: links, reminders, count, notifications. */
+    private void countAgain(Context app) {
         if (summary == null) {
             count = SummaryCount.NOT_KNOWN;
-        } else if (count == SummaryCount.NOT_KNOWN || countedAt != summary.changes()
-                || countedWith != shadow.book().lists()) {
+            return; // What is on the screen, and the alarm, stay as they are.
+        }
+        links.keepOnly(summary::holds);
+        long now = System.currentTimeMillis();
+        Map<Long, List<Long>> due = Collections.emptyMap();
+        if (count == SummaryCount.NOT_KNOWN || countedAt != summary.changes()
+                || countedWith != shadow.book().lists() || SummaryBook.isDue(nextReminder, now)) {
+            due = summary.due(now);
+            nextReminder = summary.nextReminder();
             countedAt = summary.changes();
             countedWith = shadow.book().lists();
-            count = SummaryCount.of(summary.lines(System.currentTimeMillis(), shadow.book().rules(), countedWith),
-                    summary.mayMissSome());
+            count = SummaryCount.of(summary.lines(now, shadow.book().rules(), countedWith), summary.mayMissSome());
+        }
+        notices.show(app, count, summary.lastNumber(), nextReminder, due, summary::waits);
+        if (!due.isEmpty()) {
+            planSave(app, SAVE_AFTER_MS); // After the sound: twice is better than never.
+            Runnable told = whenDue;
+            if (told != null) {
+                told.run();
+            }
         }
     }
 
@@ -304,13 +328,14 @@ final class OpenLog {
     }
 
     /** The store is erased, or is about to be. Only the marks of what was logged are remembered. */
-    void letGo() {
+    void letGo(Context app) {
         marksBefore = shadow == null ? marksBefore : shadow.marks();
         summaryMarksBefore = summary == null ? summaryMarksBefore : summary.marks();
         shadow = null;
         summary = null;
         links.clear();
         count = SummaryCount.NOTHING_KEPT;
+        notices.clear(app);
         store = null;
         trouble = "";
         saveTrouble = "";
@@ -357,6 +382,7 @@ final class OpenLog {
             rulesSeen.noLogYet(LogNotes.rulesWereLost(app));
             watch.noLogYet();
             count = SummaryCount.NOTHING_KEPT;
+            notices.clear(app);
         }
     }
 

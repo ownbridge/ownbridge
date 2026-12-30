@@ -12,6 +12,10 @@
     <!-- Lets OwnBridge ask for your fingerprint, face or screen lock before it opens the private store. A normal permission, no question asked. -->
     <uses-permission android:name="android.permission.USE_BIOMETRIC" />
 
+    <!-- Lets OwnBridge show how much is new in the Summary, and remind you. Only numbers, no words of a message.
+         Android asks you, and only once you switch that on or choose a reminder. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
     <!-- Lets a launcher see the other apps, and find the phone, messages, browser and camera apps. -->
     <queries>
         <!-- Comms, the small app that goes online for OwnBridge. -->
@@ -112,6 +116,11 @@
             android:name=".CommsActivity"
             android:exported="false"
             android:theme="@style/SettingsTheme" />
+
+        <!-- Called when a reminder is due, or when our own silent notification is swiped away. Only by us. -->
+        <receiver
+            android:name=".NoticeReceiver"
+            android:exported="false" />
 
         <!-- Sees the phone's notifications, once the owner has switched that on in Android's settings.
              Only Android itself can connect to it. Such access is not a permission in the list at the

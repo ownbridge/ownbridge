@@ -29,7 +29,8 @@ final class GuardianLog {
     private static final ScheduledExecutorService WORK = Executors.newSingleThreadScheduledExecutor();
     private static final RulesSeen RULES_SEEN = new RulesSeen();
     private static final LogWatch WATCH = new LogWatch();
-    private static final OpenLog LOG = new OpenLog(WORK, RULES_SEEN, WATCH);
+    private static final OwnNotices NOTICES = new OwnNotices(WORK);
+    private static final OpenLog LOG = new OpenLog(WORK, RULES_SEEN, WATCH, NOTICES);
     private static final NoticeQueue QUEUE = new NoticeQueue(WORK, LOG);
 
     /** What the page shows. */
@@ -186,6 +187,58 @@ final class GuardianLog {
             done.accept(trouble);
         });
     }
+
+    // ---- Our own notifications ------------------------------------------------------------
+
+    /** The alarm of a reminder went off. {@code done} is always called, also if the store does not open. */
+    static void reminderIsDue(Context context, Runnable done) {
+        Context app = context.getApplicationContext();
+        WORK.execute(() -> {
+            try {
+                NOTICES.alarmWentOff();
+                if (LogNotes.wasStarted(app)) { // Otherwise all of it was erased.
+                    LOG.withCare(app, log -> { }); // Whatever is due comes back with any work on the log.
+                    if (LOG.summary() == null) {
+                        NOTICES.tryAgainLater(app);
+                    }
+                    LOG.saveWhatWaits(app); // At once, as the app can be stopped as soon as this is done.
+                }
+            } finally {
+                done.run();
+            }
+        });
+    }
+
+    /** The owner swiped the silent notification away. See {@link SummaryCount#newest} for the number. */
+    static void countWasSwiped(Context context, long newest, Runnable done) {
+        Context app = context.getApplicationContext();
+        WORK.execute(() -> {
+            try {
+                NOTICES.swiped(app, newest);
+            } finally {
+                done.run();
+            }
+        });
+    }
+
+    /** The owner looks at the Summary, or did until now. */
+    static void ownerLooksAtSummary(Context context) {
+        Context app = context.getApplicationContext();
+        WORK.execute(() -> NOTICES.ownerLooks(app));
+    }
+
+    /** The owner changed the switch of the silent notification, or what Android allows. */
+    static void noticeSettingsChanged(Context context) {
+        Context app = context.getApplicationContext();
+        WORK.execute(() -> NOTICES.settingsChanged(app));
+    }
+
+    /** Who to tell, on the log's own thread, when a reminder is due. Null for nobody. */
+    static void whenReminderIsDue(Runnable told) {
+        LOG.whenDue(told);
+    }
+
+    // ---- The owner's lists and rules ------------------------------------------------------
 
     /** Reads the owner's lists and what could go on them, and hands that over on the log's own thread. */
     static void lookAtLists(Context context, Consumer<ListsLook> shown) {
@@ -372,7 +425,7 @@ final class GuardianLog {
     static void whileStill(Context context, StoreWork erasing) throws StoreException {
         Context app = context.getApplicationContext();
         waitFor(() -> {
-            LOG.letGo();
+            LOG.letGo(app);
             erasing.run(); // First of all, also if the phone is too full to write anything down.
             try {
                 LogNotes.rememberErased(app);
@@ -403,7 +456,7 @@ final class GuardianLog {
                 LogNotes.rulesAreLost(app, lostBefore);
                 return false;
             }
-            LOG.letGo();
+            LOG.letGo(app);
             try {
                 LogNotes.rememberErased(app);
             } finally {

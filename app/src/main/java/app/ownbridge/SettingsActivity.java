@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 package app.ownbridge;
 
+import android.Manifest;
 import android.app.AlertDialog;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
@@ -48,6 +49,8 @@ public final class SettingsActivity extends LookedActivity {
     private LinearLayout content;
     private ScrollView scroll;
     private GridPreview preview;
+    /** Whether Android shows our silent notification, as this page last drew it. */
+    private boolean noticesAllowed;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -85,6 +88,17 @@ public final class SettingsActivity extends LookedActivity {
         });
     }
 
+    @Override
+    protected void onResume() {
+        super.onResume();
+        boolean may = OwnNotices.mayShow(this, OwnNotices.COUNT_CHANNEL);
+        if (may != noticesAllowed) { // Changed in Android's settings.
+            noticesAllowed = may;
+            GuardianLog.noticeSettingsChanged(this);
+            render();
+        }
+    }
+
     /** Draws every row from what is saved now. */
     private void render() {
         int scrolledTo = scroll.getScrollY();
@@ -113,8 +127,40 @@ public final class SettingsActivity extends LookedActivity {
                 () -> startActivity(new Intent(this, StorageActivity.class))));
         content.addView(rows.action(R.string.guardian, getString(R.string.guardian_summary),
                 () -> startActivity(new Intent(this, GuardianActivity.class))));
+        addNotice();
         content.addView(rows.action(R.string.comms, getString(R.string.comms_summary),
                 () -> startActivity(new Intent(this, CommsActivity.class))));
+    }
+
+    /** The switch of our own silent notification. It shows what is so, and not only what was chosen here. */
+    private void addNotice() {
+        boolean wanted = OwnNotices.countIsOn(this);
+        noticesAllowed = OwnNotices.mayShow(this, OwnNotices.COUNT_CHANNEL);
+        content.addView(rows.toggle(R.string.notice_count, getString(wanted && !noticesAllowed
+                ? R.string.notice_count_blocked : R.string.notice_count_summary), wanted && noticesAllowed, on -> {
+                    OwnNotices.setCountIsOn(this, on);
+                    if (on && OwnNotices.mayAsk(this)) {
+                        requestPermissions(new String[] {Manifest.permission.POST_NOTIFICATIONS}, 0);
+                    } else if (on && !noticesAllowed) { // It may not ask again.
+                        open(new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                                .putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName()));
+                    }
+                    GuardianLog.noticeSettingsChanged(this);
+                    render();
+                }));
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int number, String[] asked, int[] answers) {
+        if (answers.length > 0) { // Otherwise the question was cut short.
+            boolean yes = answers[0] == PackageManager.PERMISSION_GRANTED;
+            OwnNotices.answered(this, yes);
+            if (!yes) {
+                OwnNotices.setCountIsOn(this, false);
+            }
+        }
+        GuardianLog.noticeSettingsChanged(this);
+        render();
     }
 
     private void addLook() {

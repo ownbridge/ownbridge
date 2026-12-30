@@ -17,7 +17,8 @@ import java.util.stream.Collectors;
  * one app stands on one line too, but one for each group that it is in, so that what is important is not among the
  * rest. The {@link OwnerLists} say what is at the top and at the bottom. About what is on neither plain rules decide,
  * without AI: people and apps in the middle, group chats and clear promos at the bottom. A line with nothing new on it
- * is among those that are seen or done.
+ * is among those for later if the owner wants to be reminded of something on it, or else among those that are seen or
+ * done.
  *
  * <p>Plain Java. If the rules here change, the help page must too (see {@link HelpActivity.Subject#SUMMARY}).
  */
@@ -36,6 +37,8 @@ final class SummaryLines {
         int fresh;
         /** Of the messages of an app that stand here together, the newest that still waits. */
         private SummaryItem newestFresh;
+        /** What comes back first of what is in Later, or null. */
+        private SummaryItem nextLater;
 
         private Line(long key, String app) {
             this.key = key;
@@ -48,10 +51,11 @@ final class SummaryLines {
 
         /**
          * The one to show while the line is shut. In a chat that is the last word. But the messages of an app have
-         * little to do with each other, so there one that is seen or done must not stand in front of one that is new.
+         * little to do with each other, so there one that is seen or done must not stand in front of one that is new or comes back.
          */
         SummaryItem front() {
-            return newestFresh == null || standsAlone(newest()) ? newest() : newestFresh;
+            return standsAlone(newest()) || newestFresh == null && nextLater == null ? newest()
+                    : newestFresh != null ? newestFresh : nextLater;
         }
 
         boolean isChat() {
@@ -73,6 +77,32 @@ final class SummaryLines {
             return marks(SummaryItem::waits);
         }
 
+        /** The marks of what is in Later. */
+        List<Long> later() {
+            return marks(SummaryItem::isLater);
+        }
+
+        /** When the first of those comes back, or 0. */
+        long remindAt() {
+            return nextLater == null ? 0 : nextLater.remindAt;
+        }
+
+        /**
+         * What Done and Remind me later are about: what is new, or else what is in Later. If something is new, what is
+         * in Later stays as it is.
+         */
+        List<Long> atHand() {
+            return fresh > 0 ? waiting() : later();
+        }
+
+        /** Whether it stays long enough to remind of it after so many hours. The newest at hand decides. */
+        boolean staysFor(int hours, long now) {
+            long newest = messages.stream().filter(each -> fresh > 0 ? each.waits() : each.isLater())
+                    .mapToLong(each -> each.at).max().orElse(0);
+            // With a day to spare, because the reminder can be late.
+            return newest + NoticeRules.KEEP_MS >= now + hours * SummaryBook.HOUR_MS + NoticeRules.DAY_MS;
+        }
+
         /** The marks of what the owner put away the last time, all at once. Empty if nothing on it is done. */
         List<Long> lastDone() {
             long last = messages.stream().mapToLong(each -> each.done).max().orElse(0);
@@ -87,6 +117,8 @@ final class SummaryLines {
             messages.add(item);
             fresh += item.waits() ? 1 : 0;
             newestFresh = newestFresh == null && item.waits() ? item : newestFresh;
+            nextLater = item.isLater() && (nextLater == null || item.remindAt < nextLater.remindAt)
+                    ? item : nextLater;
             who = who.isEmpty() ? item.who : who;
         }
     }
@@ -95,6 +127,8 @@ final class SummaryLines {
     final List<Line> forYou = new ArrayList<>();
     final List<Line> peopleAndApps = new ArrayList<>();
     final List<Line> theRest = new ArrayList<>();
+    /** Nothing new, but something that comes back. What comes back first is on top. */
+    final List<Line> later = new ArrayList<>();
     /** Seen or done. */
     final List<Line> seen = new ArrayList<>();
 
@@ -109,9 +143,9 @@ final class SummaryLines {
                         .computeIfAbsent(each.app, app -> new ArrayList<>()).add(each);
             }
         }
-        alone.values().forEach(line -> groupFor(line.fresh == 0 ? null : placeOf(line, lists)).add(line));
+        alone.values().forEach(line -> (line.fresh > 0 ? groupFor(placeOf(line, lists)) : withoutNews(line)).add(line));
 
-        // An app with nothing new in a group goes to the seen part, and there it is one line again.
+        // An app with nothing new in a group goes to the part for later or the seen part, and there it is one line again.
         Map<String, List<SummaryItem>> allSeen = new LinkedHashMap<>();
         together.forEach((place, apps) -> apps.forEach((app, items) -> {
             if (items.stream().noneMatch(SummaryItem::waits)) {
@@ -122,13 +156,15 @@ final class SummaryLines {
         }));
         allSeen.forEach((app, items) -> {
             items.sort(SummaryItem.NEWEST_FIRST);
-            seen.add(lineOf(app, null, items));
+            Line line = lineOf(app, null, items);
+            withoutNews(line).add(line);
         });
 
         Comparator<Line> newestLineFirst = Comparator.comparing(Line::front, SummaryItem.NEWEST_FIRST);
         forYou.sort(newestLineFirst);
         peopleAndApps.sort(newestLineFirst);
         theRest.sort(newestLineFirst);
+        later.sort(Comparator.comparingLong(Line::remindAt).thenComparing(newestLineFirst));
         seen.sort(newestLineFirst);
     }
 
@@ -138,9 +174,12 @@ final class SummaryLines {
         return line;
     }
 
-    /** @param place null if nothing on it waits */
+    private List<Line> withoutNews(Line line) {
+        return line.remindAt() != 0 ? later : seen;
+    }
+
     private List<Line> groupFor(Place place) {
-        return place == null ? seen : place == Place.TOP ? forYou : place == Place.MIDDLE ? peopleAndApps : theRest;
+        return place == Place.TOP ? forYou : place == Place.MIDDLE ? peopleAndApps : theRest;
     }
 
     private static boolean standsAlone(SummaryItem item) {
@@ -204,9 +243,9 @@ final class SummaryLines {
         return forYou.size() + peopleAndApps.size() + theRest.size();
     }
 
-    /** The four groups, from the top of the page to the bottom. */
+    /** The five groups, from the top of the page to the bottom. */
     List<List<Line>> all() {
-        return Arrays.asList(forYou, peopleAndApps, theRest, seen);
+        return Arrays.asList(forYou, peopleAndApps, theRest, later, seen);
     }
 
     static SummaryLines none() {

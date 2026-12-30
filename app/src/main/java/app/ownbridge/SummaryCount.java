@@ -3,36 +3,42 @@
 package app.ownbridge;
 
 /**
- * How much waits in the Summary, for the word under its icon above the pinned apps. The log's own thread makes a new
+ * How much waits in the Summary, for the word under its icon above the pinned apps and for our own notification. The log's own thread makes a new
  * one after each change, and the home screen only reads the last one, so it never waits for the store. Plain Java.
  */
 final class SummaryCount {
     enum Says { FOR_YOU, NEW, NOTHING_NEW, NOTHING_YET, NOT_KNOWN }
 
     /** Nobody has been able to look. */
-    static final SummaryCount NOT_KNOWN = new SummaryCount(false, false, 0, 0, false);
+    static final SummaryCount NOT_KNOWN = new SummaryCount(false, false, 0, 0, false, 0);
     /** Nothing was ever kept, or all of it was erased with its store. */
-    static final SummaryCount NOTHING_KEPT = new SummaryCount(true, true, 0, 0, false);
+    static final SummaryCount NOTHING_KEPT = new SummaryCount(true, true, 0, 0, false, 0);
 
-    private final boolean known;
+    final boolean known;
     private final boolean nothingKept;
     /** Lines at the top, for what is important. */
     final int forYou;
     /** All lines with something new on them. */
     final int waiting;
     /** Parts of it will not open, so there may be more. */
-    private final boolean mayBeMore;
+    final boolean mayBeMore;
+    /** The number of the newest message that waits, or 0. A higher one means that something came in. */
+    final long newest;
 
-    private SummaryCount(boolean known, boolean nothingKept, int forYou, int waiting, boolean mayBeMore) {
+    private SummaryCount(boolean known, boolean nothingKept, int forYou, int waiting, boolean mayBeMore,
+            long newest) {
         this.known = known;
         this.nothingKept = nothingKept;
         this.forYou = forYou;
         this.waiting = waiting;
         this.mayBeMore = mayBeMore;
+        this.newest = newest;
     }
 
     static SummaryCount of(SummaryLines lines, boolean mayBeMore) {
-        return new SummaryCount(true, false, lines.forYou.size(), lines.waiting(), mayBeMore);
+        long newest = lines.all().stream().flatMap(group -> group.stream()).flatMap(line -> line.messages.stream())
+                .filter(SummaryItem::waits).mapToLong(each -> each.number).max().orElse(0);
+        return new SummaryCount(true, false, lines.forYou.size(), lines.waiting(), mayBeMore, newest);
     }
 
     /**

@@ -235,6 +235,8 @@ public class SummaryLinesTest {
                         random.nextInt(4), chat, (random.nextInt(4) == 0 ? "secret " : "words ") + i);
                 if (random.nextBoolean()) {
                     seen(item);
+                } else if (random.nextInt(3) == 0) {
+                    items.replaceAll(each -> each.mark == item.mark ? each.asLater(5) : each);
                 }
             }
             SummaryLines lines = lines();
@@ -242,7 +244,7 @@ public class SummaryLinesTest {
             Set<Long> keys = new HashSet<>();
             int all = 0;
             for (List<SummaryLines.Line> group : Arrays.asList(lines.forYou, lines.peopleAndApps, lines.theRest,
-                    lines.seen)) {
+                    lines.later, lines.seen)) {
                 for (SummaryLines.Line line : group) {
                     all++;
                     keys.add(line.key);
@@ -250,10 +252,12 @@ public class SummaryLinesTest {
                     boolean allBlack = true;
                     boolean unsure = false;
                     int fresh = 0;
+                    boolean later = false;
                     for (SummaryItem each : line.messages) {
                         found.add(each.mark);
                         assertEquals(line.app, each.app);
-                        if (!each.seen) {
+                        later |= each.isLater();
+                        if (each.waits()) {
                             fresh++;
                             OwnerLists.Verdict says = lists.say(each.app, each.kindId, each.thread);
                             white |= says == OwnerLists.Verdict.WHITE;
@@ -263,7 +267,9 @@ public class SummaryLinesTest {
                         }
                     }
                     assertEquals(fresh, line.fresh);
-                    assertEquals(group == lines.seen, fresh == 0);
+                    assertEquals(group == lines.seen, fresh == 0 && !later);
+                    assertEquals(group == lines.later, fresh == 0 && later);
+                    assertTrue(line.isChat() || !later || !line.front().seen);
                     if (fresh > 0) {
                         assertEquals(group == lines.forYou, white);
                         assertTrue(!allBlack || unsure || group == lines.theRest);

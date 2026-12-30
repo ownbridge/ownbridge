@@ -220,6 +220,20 @@
     <string name="summary_more_kind">White or black list: only %1$s</string>
     <string name="summary_more_app">White or black list: all of %1$s</string>
     <string name="summary_more_notifications">Notifications of this app, in Android\'s settings</string>
+    <string name="summary_later">Later</string>
+    <string name="summary_later_note">You are reminded of these. A reminder can be an hour late, or more while the phone saves battery.</string>
+    <string name="summary_comes_back">Later: %1$d, from %2$s</string>
+    <string name="summary_is_later">later, %1$s</string>
+    <string name="summary_remind">Remind me later</string>
+    <string name="summary_remind_other">Remind me at another time</string>
+    <string name="summary_not_later">Bring it back now</string>
+    <string name="summary_remind_title">Remind me. It can be an hour late, or more while the phone saves battery.</string>
+    <plurals name="summary_in_hours">
+        <item quantity="one">In %1$d hour, %2$s</item>
+        <item quantity="other">In %1$d hours, %2$s</item>
+    </plurals>
+    <string name="summary_reminder_set">Reminder at %1$s. It can be late.</string>
+    <string name="summary_reminder_silent">It comes back here at %1$s, or later, without a sound. Android does not allow reminders from OwnBridge.</string>
     <string name="summary_cut">longer than what is kept</string>
     <string name="summary_line_open">Opened out</string>
     <string name="summary_line_shut">Shut</string>
@@ -569,6 +583,17 @@
     <string name="help_needs_you">It is awake, but something about its storage, its log or its rules is for you to settle. The box above your pinned apps says what, and opens the right page.</string>
     <string name="help_switched_off">You took its access away, or Android did. It sees nothing.</string>
     <string name="help_not_set_up">It never had access, so it sees nothing.</string>
+    <!-- Our own notifications. Never a name or a word of a message in these: anyone can read them on the lock screen. -->
+    <string name="notice_count">Summary as a notification</string>
+    <string name="notice_count_summary">One silent line that says how much is new. Only numbers, no words or names, so also on the lock screen.</string>
+    <string name="notice_count_blocked">Android does not allow it now. Tap to change that.</string>
+    <string name="notice_reminder_channel">Reminders from the Summary</string>
+    <string name="notice_for_you">%1$d for you, %2$d new</string>
+    <string name="notice_maybe_more">%1$s, maybe more</string>
+    <plurals name="notice_reminders">
+        <item quantity="one">One reminder</item>
+        <item quantity="other">%1$d reminders</item>
+    </plurals>
     <!-- What stands where in the Summary. It must say what SummaryLines does. -->
     <string name="help_summary">How the Summary is sorted</string>
     <string name="help_summary_intro">Your two lists and plain rules decide where a line stands. No AI, and nothing leaves your phone. In each part the newest is on top.\n\nNothing is cleared: your phone rings and shows everything as before. Tap a line to read all of it.</string>
@@ -579,14 +604,22 @@
     <string name="help_summary_lines">A chat has one line. So has each email, if its app says that it is one. All the rest of an app is together on one line, with the newest that you have not seen. If a part of that is on a list, it has a line of its own in the other group.</string>
     <string name="help_summary_seen_title">Seen and done</string>
     <string name="help_summary_seen">Seen: you opened it from here, or you opened its notification or swiped it away, or its app took it back, for example because you read it somewhere else. If a notification went away for another reason, such as a restart of the phone or an update of its app, it stays new. Better one too many than one missed.\n\nDone: you put it away here. If something new comes in, the line is back. If the same words come again within a minute of the last time, they do not count as new.</string>
+    <string name="help_summary_later_title">Later</string>
+    <string name="help_summary_later">Under the three dots: Remind me later. Choose 1, 4 or 8 hours. What is new on that line then waits under Later, and comes back as new, with a notification that makes a sound. That says only that there is a reminder, not what it is about.
+
+It can be late. Android gives an ordinary reminder up to an hour, and longer while the phone saves battery. So do not use it as an alarm clock. With Do Not Disturb on it can stay silent.
+
+If something new comes in on that line, the line is back with only that. The same words again are not new until then. Opening or swiping away the notification itself does not end the reminder. Done does, and so does Bring it back now.</string>
+    <string name="help_summary_notice_title">The notification of OwnBridge itself</string>
+    <string name="help_summary_notice">You can switch it on in OwnBridge\'s settings. It is one silent line, such as \"3 for you, 12 new\": the lines with something new, 3 of those 12 from your white list. If you swipe it away, it stays away until something newer comes in. Reminders work without it.</string>
     <string name="help_summary_buttons_title">The buttons on a line</string>
-    <string name="help_summary_buttons">The arrow opens the chat or the exact message in its own app, if that can be done. Otherwise it opens the app, says so, and the line stays new. To reply, open the chat and type there. OwnBridge sends nothing.\n\nThe tick is Done. It puts away what is new on this line, and Undo at the bottom brings it back. Later you find it under Seen and done, with an arrow back for Not done. The notification stays on your screen.\n\nThe three dots put a chat, a kind of notification or an app on a list, and open Android\'s own page with the notifications of that app. Hold a button to read what it does.</string>
+    <string name="help_summary_buttons">The arrow opens the chat or the exact message in its own app, if that can be done. Otherwise it opens the app, says so, and the line stays new. To reply, open the chat and type there. OwnBridge sends nothing.\n\nThe tick is Done. It puts away what is new on this line, and Undo at the bottom brings it back. Later you find it under Seen and done, with an arrow back for Not done. The notification stays on your screen.\n\nThe three dots remind you later, put a chat, a kind of notification or an app on a list, and open Android\'s own page with the notifications of that app. Hold a button to read what it does.</string>
     <string name="help_summary_count_title">The number above your pinned apps</string>
     <string name="help_summary_count">How many lines have something new. A chat with five new messages counts as one, and so does an app. If there is anything new from your white list, it counts only that: \"3 for you\". \"Not known\" means that OwnBridge cannot tell whether it has seen everything.</string>
     <string name="help_summary_not_title">What is not here</string>
     <string name="help_summary_not">Calls, missed calls and alarms. What is still going on, such as music, a download or a route. Apps that you switched off under Apps to log, and your work profile.</string>
     <string name="help_summary_kept_title">How long it is kept</string>
-    <string name="help_summary_kept">Seven days, in locked storage on this phone. Of a very long message only the start is kept, and of a very busy chat only the newest messages. A message that its sender deletes or changes stays here as it first came in.\n\nWith a chat goes the id that Android knows it by, to open it with. It can hold a phone number. It is never shown, and it is gone when the last message of that chat is.</string>
+    <string name="help_summary_kept">Seven days, in locked storage on this phone. Of a very long message only the start is kept, and of a very busy chat only the newest messages. A message that its sender deletes or changes stays here as it first came in.\n\nA reminder is kept with its message.\n\nWith a chat goes the id that Android knows it by, to open it with. It can hold a phone number. It is never shown, and it is gone when the last message of that chat is.</string>
     <!-- How the lists work. It must say what OwnerLists does, and what the lists are for today. -->
     <string name="help_lists">How the lists work</string>
     <string name="help_lists_intro">The white list is for what is important to you, the black list for what is not. An app or a kind of notification can be on one of them. A chat can only be on the white list.</string>
