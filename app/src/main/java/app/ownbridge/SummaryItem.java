@@ -16,6 +16,10 @@ import java.util.Comparator;
  */
 final class SummaryItem {
     static final int LONGEST_TEXT = 2000;
+    /** One that is longer is not kept at all. A part of it could be the id of another chat. */
+    static final int LONGEST_CHAT_NAME = 200;
+    /** What a line takes besides its words. */
+    private static final int BYTES_WITHOUT_WORDS = 90;
     static final Comparator<SummaryItem> NEWEST_FIRST = Comparator.comparingLong((SummaryItem each) -> each.sent)
             .thenComparingLong(each -> each.number).reversed();
 
@@ -40,6 +44,11 @@ final class SummaryItem {
     final boolean late;
     /** The owner opened it or swiped it away, or its app took it back. */
     final boolean seen;
+    /**
+     * When the owner put it away with Done, by the phone's clock, or 0. It is never seen as well: what was put away
+     * must be new again after Undo, whatever became of its notification meanwhile.
+     */
+    final long done;
     /** When it was put here, by the phone's clock. */
     final long at;
     /** When it was sent, as its app says. */
@@ -49,6 +58,11 @@ final class SummaryItem {
     final long markWithoutTime;
     /** What stands on one line of the Summary: a chat, or else one place among the notifications. */
     final long thread;
+    /**
+     * Android's own id for that chat, to open it with, or empty. It can hold a phone number, so it is never shown, and
+     * it goes to nobody but Android. It is only kept if {@link #thread} is made of it.
+     */
+    final String chatName;
     /** A number made of Android's name for the notification it was in, to know what went away with it. */
     final long place;
     /** What its app calls this kind of notification, as a number and by name. See {@link Notice#kindId}. */
@@ -58,8 +72,9 @@ final class SummaryItem {
     final long number;
 
     private SummaryItem(String app, String who, String sender, String text, Kind kind, LogEntry.Withheld withheld,
-            boolean own, boolean cut, boolean late, boolean seen, long at, long sent, long mark,
-            long markWithoutTime, long thread, long place, long kindId, String kindName, long number) {
+            boolean own, boolean cut, boolean late, boolean seen, long done, long at, long sent, long mark,
+            long markWithoutTime, long thread, String chatName, long place, long kindId, String kindName,
+            long number) {
         boolean keep = withheld == LogEntry.Withheld.NOTHING;
         ManyLines clean = new ManyLines(keep ? text : "", LONGEST_TEXT);
         this.app = OneLine.fromFile(app, LogEntry.LONGEST_APP);
@@ -72,11 +87,14 @@ final class SummaryItem {
         this.cut = keep && (cut || clean.cut);
         this.late = late;
         this.seen = seen;
+        this.done = seen ? 0 : done;
         this.at = at;
         this.sent = sent;
         this.mark = mark;
         this.markWithoutTime = markWithoutTime;
         this.thread = thread;
+        // As it is, without any cleaning, or it would be another chat.
+        this.chatName = isNameOf(thread, app, chatName) ? chatName : "";
         this.place = place;
         this.kindId = kindId;
         // Not if no words of it may be kept at all. That it was a login code says nothing about its kind.
@@ -100,8 +118,9 @@ final class SummaryItem {
                 : more ? LogEntry.markOf("full", "" + entry.markWithoutTime, message.text) : entry.markWithoutTime;
         return new SummaryItem(entry.app, entry.who, entry.sender, message.text,
                 entry.group ? Kind.GROUP : Kind.PERSON, entry.withheld, entry.own, message.cut, entry.late,
-                entry.own, entry.at, entry.sent, mark, withoutTime,
-                entry.chatId != 0 ? entry.chatId : place, place, notice.kindId, notice.kindName, 0);
+                entry.own, 0, entry.at, entry.sent, mark, withoutTime,
+                entry.chatId != 0 ? entry.chatId : place, chatNameOf(notice, entry), place, notice.kindId,
+                notice.kindName, 0);
     }
 
     /** A notification that is not a list of messages. */
@@ -112,9 +131,20 @@ final class SummaryItem {
                 : notice.category.equals("promo") ? Kind.PROMO
                 : notice.category.equals("email") ? Kind.EMAIL : Kind.APP;
         return new SummaryItem(entry.app, entry.who, "", text, kind, entry.withheld, false, notice.fullIsCut,
-                entry.late, false, entry.at, entry.sent,
+                entry.late, false, 0, entry.at, entry.sent,
                 LogEntry.markOf("whole", "" + entry.mark, "" + place, text), 0,
-                entry.chatId != 0 ? entry.chatId : place, place, notice.kindId, notice.kindName, 0);
+                entry.chatId != 0 ? entry.chatId : place, chatNameOf(notice, entry), place, notice.kindId,
+                notice.kindName, 0);
+    }
+
+    /** Not while nobody can tell what the owner decided, because this may be an app that was left out. */
+    private static String chatNameOf(Notice notice, LogEntry entry) {
+        return entry.withheld == LogEntry.Withheld.CHOICES_UNREADABLE ? "" : notice.chatName;
+    }
+
+    private static boolean isNameOf(long thread, String app, String chatName) {
+        return !chatName.isEmpty() && chatName.length() <= LONGEST_CHAT_NAME
+                && Notice.chatIdOf(app, chatName) == thread;
     }
 
     /** Only a number, because the name of a notification can hold a phone number. */
@@ -124,27 +154,44 @@ final class SummaryItem {
 
     // ---- The same, but for one thing ------------------------------------------------------
 
+    /** It is new: the owner has neither seen it nor put it away. */
+    boolean waits() {
+        return !seen && done == 0;
+    }
+
     SummaryItem asSeen() {
-        return with(true, at, place, number);
+        return with(true, 0, at, chatName, place, number);
+    }
+
+    SummaryItem asDone(long time) {
+        return with(false, Math.max(1, time), at, chatName, place, number);
+    }
+
+    SummaryItem asNew() {
+        return with(false, 0, at, chatName, place, number);
     }
 
     SummaryItem keptAt(long time) {
-        return with(seen, time, place, number);
+        return with(seen, done, time, chatName, place, number);
     }
 
     SummaryItem inPlace(long other) {
-        return with(seen, at, other, number);
+        return with(seen, done, at, chatName, other, number);
+    }
+
+    SummaryItem inChat(String name) {
+        return with(seen, done, at, name, place, number);
     }
 
     SummaryItem numbered(long next) {
-        return with(seen, at, place, next);
+        return with(seen, done, at, chatName, place, next);
     }
 
     /** The same words, but sent anew. Only for one without a time to trust, or its mark would tell that by itself. */
     SummaryItem sentAnew() {
-        return new SummaryItem(app, who, sender, text, kind, withheld, own, cut, late, seen, at, sent,
-                LogEntry.markOf("anew", "" + mark, "" + sent), markWithoutTime, thread, place, kindId, kindName,
-                number);
+        return new SummaryItem(app, who, sender, text, kind, withheld, own, cut, late, seen, done, at, sent,
+                LogEntry.markOf("anew", "" + mark, "" + sent), markWithoutTime, thread, chatName, place, kindId,
+                kindName, number);
     }
 
     /** A number for exactly these words in this place, whenever they came. */
@@ -152,9 +199,9 @@ final class SummaryItem {
         return LogEntry.markOf("words", "" + place, who, text, "" + withheld);
     }
 
-    private SummaryItem with(boolean isSeen, long time, long inPlace, long next) {
-        return new SummaryItem(app, who, sender, text, kind, withheld, own, cut, late, isSeen, time, sent, mark,
-                markWithoutTime, thread, inPlace, kindId, kindName, next);
+    private SummaryItem with(boolean isSeen, long doneAt, long time, String name, long inPlace, long next) {
+        return new SummaryItem(app, who, sender, text, kind, withheld, own, cut, late, isSeen, doneAt, time, sent,
+                mark, markWithoutTime, thread, name, inPlace, kindId, kindName, next);
     }
 
     /** Whether it says the same as another one that is still waiting in the same place, as far as a first line goes. */
@@ -168,7 +215,8 @@ final class SummaryItem {
 
     /** About how many bytes it takes when saved, and never fewer. */
     int size() {
-        return 80 + 3 * (app.length() + who.length() + sender.length() + text.length() + kindName.length());
+        return BYTES_WITHOUT_WORDS + 3 * (app.length() + who.length() + sender.length() + text.length()
+                + kindName.length() + chatName.length());
     }
 
     void write(DataOutputStream out) throws IOException {
@@ -191,20 +239,40 @@ final class SummaryItem {
         out.writeLong(kindId);
         out.writeUTF(kindName);
         out.writeLong(number);
+        out.writeLong(done);
+        out.writeUTF(chatName);
     }
 
     /**
      * Cuts and cleans what it reads as if it were new, and refuses what makes no sense.
      *
      * @param withKind false for one from 0.3.169, which did not know what kind of notification it was
+     * @param withDone false for one from before there was a Done and an id to open the chat with
      */
-    static SummaryItem read(DataInputStream in, boolean withKind) throws IOException {
-        SummaryItem item = new SummaryItem(in.readUTF(), in.readUTF(), in.readUTF(), in.readUTF(),
-                LogEntry.oneOf(Kind.values(), in.readUnsignedByte()),
-                LogEntry.oneOf(LogEntry.Withheld.values(), in.readUnsignedByte()),
-                in.readBoolean(), in.readBoolean(), in.readBoolean(), in.readBoolean(),
-                in.readLong(), in.readLong(), in.readLong(), in.readLong(), in.readLong(), in.readLong(),
-                withKind ? in.readLong() : 0, withKind ? in.readUTF() : "", in.readLong());
+    static SummaryItem read(DataInputStream in, boolean withKind, boolean withDone) throws IOException {
+        String app = in.readUTF();
+        String who = in.readUTF();
+        String sender = in.readUTF();
+        String text = in.readUTF();
+        Kind kind = LogEntry.oneOf(Kind.values(), in.readUnsignedByte());
+        LogEntry.Withheld withheld = LogEntry.oneOf(LogEntry.Withheld.values(), in.readUnsignedByte());
+        boolean own = in.readBoolean();
+        boolean cut = in.readBoolean();
+        boolean late = in.readBoolean();
+        boolean seen = in.readBoolean();
+        long at = in.readLong();
+        long sent = in.readLong();
+        long mark = in.readLong();
+        long markWithoutTime = in.readLong();
+        long thread = in.readLong();
+        long place = in.readLong();
+        long kindId = withKind ? in.readLong() : 0;
+        String kindName = withKind ? in.readUTF() : "";
+        long number = in.readLong();
+        long done = withDone ? in.readLong() : 0;
+        String chatName = withDone ? in.readUTF() : "";
+        SummaryItem item = new SummaryItem(app, who, sender, text, kind, withheld, own, cut, late, seen, done, at,
+                sent, mark, markWithoutTime, thread, chatName, place, kindId, kindName, number);
         if (item.number < 1 || item.number == Long.MAX_VALUE) {
             throw new IOException("A line of the Summary makes no sense");
         }

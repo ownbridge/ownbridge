@@ -60,6 +60,7 @@ public class HomeActivity extends LookedActivity {
     /** Redraws the screen when the time of day changes the look, once the owner is not busy. */
     private final Runnable lookChanged = this::followTheTime;
     private boolean resumed;
+    private static boolean inFront;
     private boolean fingerDown;
     private long lastTouch;
 
@@ -173,6 +174,7 @@ public class HomeActivity extends LookedActivity {
     @Override
     protected void onResume() {
         super.onResume();
+        inFront = true;
         if (swap.isWaiting()) {
             recreate(); // A layout was loaded or undone in settings. It is put in place on the way up.
             return;
@@ -276,8 +278,14 @@ public class HomeActivity extends LookedActivity {
     @Override
     protected void onPause() {
         resumed = false;
+        inFront = false;
         main.removeCallbacks(lookChanged);
         super.onPause();
+    }
+
+    /** Whether the owner is at home now. Only for the main thread. */
+    static boolean isInFront() {
+        return inFront;
     }
 
     @Override

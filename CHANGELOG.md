@@ -11,6 +11,17 @@ The layout follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
 
 - For the makers, and not part of a release: a test bench, a side app in the repository that tries AIs on made-up lists. For notifications it asks for one of five steps, from junk to act now. It fetches open models in the background, on a page that shows how far each is and why one failed. OwnBridge and Comms do not use it and do not change.
 
+- Buttons on every line of the Summary. The arrow opens the chat or the exact message in its own app, or else the app itself, and says so. The tick is Done: it puts away what is new on that line, with Undo at the bottom of the page and "Not done" later. The three dots put a chat, a kind of notification or an app on a list, and open Android's own page with the notifications of that app. OwnBridge still sends nothing and clears nothing.
+- To open a chat after a restart, the Summary now keeps the id that Android knows the chat by. It can hold a phone number. It is in locked storage with the messages of that chat, is never shown, and goes when they go.
+
+### Changed
+
+- The Summary has a new layout: how much waits is big at the top, and each line is a card with the icon of its app. The full design comes later.
+- The same words in a notification that stayed on your screen count as new again if they were away for a minute. Before, a second one was not shown as new.
+- An older OwnBridge cannot read the new Summary. Before you go back to one, use "Erase the Summary". Your lists stay.
+
+## [0.3.186] - 2026-12-29
+
 ### Changed
 
 - For the makers: after a merge, the phone tests are not run again if exactly the same code already passed them on its pull request.

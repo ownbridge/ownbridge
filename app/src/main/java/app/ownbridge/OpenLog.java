@@ -35,6 +35,8 @@ final class OpenLog {
     private ShadowLog shadow;
     /** What the Summary shows. There if {@link #shadow} is. */
     private SummaryBook summary;
+    /** The apps' own links to what is in {@link #summary}. */
+    private final LiveLinks links = new LiveLinks();
     /** The last count that was given out, and the {@link SummaryBook#changes} it was made of. */
     private volatile SummaryCount count = SummaryCount.NOT_KNOWN;
     private int countedAt;
@@ -101,12 +103,20 @@ final class OpenLog {
         return summary;
     }
 
+    /** The links to what is in it. Only for the log's own thread. */
+    LiveLinks links() {
+        return links;
+    }
+
     /** How much waits in the Summary. For any thread, and quick. */
     SummaryCount count() {
         return count;
     }
 
     private void countAgain() {
+        if (summary != null) {
+            links.keepOnly(summary::holds); // Here, because all that adds or removes something ends here.
+        }
         if (summary == null) {
             count = SummaryCount.NOT_KNOWN;
         } else if (count == SummaryCount.NOT_KNOWN || countedAt != summary.changes()
@@ -299,6 +309,7 @@ final class OpenLog {
         summaryMarksBefore = summary == null ? summaryMarksBefore : summary.marks();
         shadow = null;
         summary = null;
+        links.clear();
         count = SummaryCount.NOTHING_KEPT;
         store = null;
         trouble = "";

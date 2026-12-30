@@ -74,6 +74,11 @@ final class Notice {
      */
     long chatId;
     /**
+     * That id itself, which Android needs to open the chat, or empty. It can hold a phone number, so it goes nowhere
+     * but in the Summary, see {@link SummaryItem#chatName}.
+     */
+    String chatName = "";
+    /**
      * Made of the app and its own id for this kind of notification, such as its adverts, or 0. Android calls a kind
      * a channel.
      */

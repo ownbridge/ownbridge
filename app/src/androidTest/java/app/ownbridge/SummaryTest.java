@@ -9,13 +9,17 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import android.app.Notification;
+import android.app.PendingIntent;
 import android.app.Person;
 import android.content.Context;
+import android.content.Intent;
 import android.os.Process;
 import android.os.SystemClock;
+import android.provider.Settings;
 import android.service.notification.NotificationListenerService;
 import android.service.notification.StatusBarNotification;
 import android.view.View;
+import android.view.ViewGroup;
 import android.view.WindowManager;
 import android.widget.ListView;
 import android.widget.TextView;
@@ -277,6 +281,180 @@ public class SummaryTest {
         return GuardianListsTest.look(context);
     }
 
+    // ---- Done, Undo and Open --------------------------------------------------------------
+
+    @Test
+    public void doneAndUndoOnThePageAndWhatComesInMeanwhileStaysNew() throws Exception {
+        post(chat("anna", false, message("Anna", "One")));
+        look();
+        try (ActivityScenario<SummaryActivity> page = ActivityScenario.launch(SummaryActivity.class)) {
+            assertNotNull(shows(page, "“One”"));
+            post(chat("anna", false, message("Anna", "Two"))); // The page has not heard of it.
+            look();
+            press(page, "“One”", plural(R.plurals.summary_done, 1));
+            GuardianLogTest.until("it was not put away", () -> only(CHAT).fresh == 1);
+            assertEquals("Two", only(CHAT).newest().text);
+            assertTrue(only(CHAT).messages.get(1).done != 0);
+            assertNotNull(shows(page, "“Two”"));
+
+            SystemClock.sleep(600); // The lines moved, so for a moment the buttons do nothing.
+            press(page, "“Two”", plural(R.plurals.summary_done, 1));
+            GuardianLogTest.until("it was not put away", () -> only(CHAT).fresh == 0);
+            GuardianLogTest.until("there is no Undo", () -> undo(page, false));
+            assertTrue(undo(page, true));
+            GuardianLogTest.until("Undo did nothing", () -> only(CHAT).fresh == 1);
+        }
+        assertEquals("only the last Done", "Two", only(CHAT).front().text);
+        LockedStorage.restart();
+        assertEquals("also after a restart", 1, only(CHAT).fresh);
+        assertEquals("anna", only(CHAT).chatName());
+    }
+
+    @Test
+    public void notDoneBringsItBackFromTheFoldedPart() throws Exception {
+        post(as(MONITOR, "m", builder().setContentTitle("Noise").setContentText("Heard it")));
+        assertEquals("", GuardianLogTest.change(done -> GuardianLog.changeSummary(context,
+                summary -> summary.done(everyMark(summary), System.currentTimeMillis()), done)));
+        assertEquals(0, only(MONITOR).fresh);
+        try (ActivityScenario<SummaryActivity> page = ActivityScenario.launch(SummaryActivity.class)) {
+            tap(page, context.getString(R.string.summary_seen_open));
+            press(page, "“Heard it”", context.getString(R.string.summary_not_done));
+            GuardianLogTest.until("it did not come back", () -> only(MONITOR).fresh == 1);
+        }
+    }
+
+    /** The app's own link opens the place, and only then it counts as seen. The rest of that app stays new. */
+    @Test
+    public void openGoesToTheLinkAndMarksOnlyWhatItOpened() throws Exception {
+        post(as(MAIL, "one", builder().setContentTitle("Old").setContentText("Stays")));
+        post(as(MAIL, "two", builder().setContentTitle("New").setContentText("Opens")
+                .setContentIntent(toSettings(1))));
+        assertEquals(1, look().links.size());
+        try (ActivityScenario<SummaryActivity> page = ActivityScenario.launch(SummaryActivity.class)) {
+            press(page, "“Opens”", context.getString(R.string.summary_open));
+            GuardianLogTest.until("it does not count as seen", () -> only(MAIL).fresh == 1);
+            assertEquals("Stays", only(MAIL).front().text);
+        } finally {
+            GuardianLogTest.shell("am force-stop com.android.settings");
+        }
+    }
+
+    /** No link and no shortcut: then it is the app, and nobody knows what was read in it. */
+    @Test
+    public void withoutALinkTheAppOpensAndTheLineStaysNew() throws Exception {
+        post(as("com.android.settings", "s", builder().setContentTitle("Phone").setContentText("Look here")));
+        try (ActivityScenario<SummaryActivity> page = ActivityScenario.launch(SummaryActivity.class)) {
+            press(page, "“Look here”", context.getString(R.string.summary_open_app));
+            SystemClock.sleep(2_000);
+            assertTrue(only("com.android.settings").fresh > 0);
+        } finally {
+            GuardianLogTest.shell("am force-stop com.android.settings");
+        }
+    }
+
+    @Test
+    public void aLinkGoesToTheNewestThatUsesItAndNotToWhatIsGone() throws Exception {
+        PendingIntent shared = toSettings(2);
+        post(as(MAIL, "a", builder().setContentTitle("A").setContentText("First").setContentIntent(shared)));
+        post(as(MONITOR, "b", builder().setContentTitle("B").setContentText("Second").setContentIntent(shared)));
+        GuardianLog.SummaryLook look = look();
+        assertFalse("it goes somewhere else now", look.links.containsKey(only(MAIL).newest().mark));
+        assertTrue(look.links.containsKey(only(MONITOR).newest().mark));
+
+        post(as(CHAT, "c", builder().setContentTitle("C").setContentText("Third").setContentIntent(
+                PendingIntent.getBroadcast(context, 3, new Intent("nothing").setPackage(context.getPackageName()),
+                        PendingIntent.FLAG_IMMUTABLE))));
+        assertFalse("it opens no screen", look().links.containsKey(only(CHAT).newest().mark));
+
+        assertEquals("", GuardianLogTest.change(done -> GuardianLog.leaveOut(context, MONITOR, true, false, done)));
+        assertEquals(0, look().links.size());
+        post(as(MAIL, "d", builder().setContentTitle("D").setContentText("Fourth").setContentIntent(shared)));
+        assertEquals(1, look().links.size());
+        assertEquals("", GuardianLogTest.change(done -> GuardianLog.eraseSummary(context, done)));
+        assertEquals(0, look().links.size());
+    }
+
+    @Test
+    public void moreOffersTheListsAndAsksWhere() throws Exception {
+        post(chat("anna", false, message("Anna", "Hello")));
+        try (ActivityScenario<SummaryActivity> page = ActivityScenario.launch(SummaryActivity.class)) {
+            press(page, "“Hello”", context.getString(R.string.summary_more));
+            GuardianLogTest.until("no menu", () -> dialogOf(page, 3)); // The chat, the app, Android's page.
+            page.onActivity(activity -> {
+                ListView choices = activity.questions.question.getListView();
+                assertTrue((activity.questions.question.getWindow().getAttributes().flags
+                        & WindowManager.LayoutParams.FLAG_SECURE) != 0);
+                choices.performItemClick(choices.getChildAt(0), 0, 0);
+            });
+            GuardianLogTest.until("no question", () -> dialogOf(page, 2)); // A chat is never on the black list.
+            page.onActivity(activity -> {
+                ListView places = activity.questions.question.getListView();
+                places.performItemClick(places.getChildAt(0), 0, 0);
+            });
+            GuardianLogTest.until("it is not on the list", () -> in(look().lines.forYou, CHAT));
+        }
+    }
+
+    private static boolean dialogOf(ActivityScenario<SummaryActivity> page, int choices) {
+        boolean[] there = new boolean[1];
+        page.onActivity(activity -> there[0] = activity.questions.question != null
+                && activity.questions.question.isShowing()
+                && activity.questions.question.getListView().getCount() == choices);
+        return there[0];
+    }
+
+    private PendingIntent toSettings(int number) {
+        return PendingIntent.getActivity(context, number, new Intent(Settings.ACTION_SETTINGS),
+                PendingIntent.FLAG_IMMUTABLE);
+    }
+
+    private List<Long> everyMark(SummaryBook summary) {
+        List<Long> marks = new ArrayList<>();
+        summary.newestFirst(System.currentTimeMillis(), null).forEach(each -> marks.add(each.mark));
+        return marks;
+    }
+
+    private String plural(int words, int many) {
+        return context.getResources().getQuantityString(words, many, many);
+    }
+
+    /** Presses the button with this description on the card that has these words. */
+    private static void press(ActivityScenario<SummaryActivity> page, String words, String button) throws Exception {
+        shows(page, words);
+        page.onActivity(activity -> {
+            View card = GuardianLogTest.saying(activity.findViewById(R.id.summary_content), words);
+            while (!(card instanceof SummaryCard)) {
+                card = (View) card.getParent();
+            }
+            View found = described(card, button);
+            assertNotNull("no button " + button, found);
+            assertTrue(found.performClick());
+        });
+    }
+
+    private static View described(View in, String what) {
+        if (in.getVisibility() == View.VISIBLE && what.contentEquals(
+                in.getContentDescription() == null ? "" : in.getContentDescription())) {
+            return in;
+        }
+        View found = null;
+        for (int i = 0; in instanceof ViewGroup && i < ((ViewGroup) in).getChildCount() && found == null; i++) {
+            found = described(((ViewGroup) in).getChildAt(i), what);
+        }
+        return found;
+    }
+
+    /** Whether Undo is there, and presses it if asked to. */
+    private boolean undo(ActivityScenario<SummaryActivity> page, boolean press) {
+        boolean[] there = new boolean[1];
+        page.onActivity(activity -> {
+            TextView undo = GuardianLogTest.saying(activity.findViewById(R.id.summary_undo),
+                    context.getString(R.string.summary_undo));
+            there[0] = undo != null && (!press || undo.performClick());
+        });
+        return there[0];
+    }
+
     // ---- The page and the icon ------------------------------------------------------------
 
     @Test
@@ -445,9 +623,11 @@ public class SummaryTest {
                 ListView list = activity.findViewById(R.id.summary_content);
                 found[0] = GuardianLogTest.saying(list, words);
                 if (found[0] != null && tap) {
-                    int at = list.getPositionForView(found[0]);
-                    View whole = list.getChildAt(at - list.getFirstVisiblePosition());
-                    assertTrue(list.performItemClick(whole, at, list.getItemIdAtPosition(at)));
+                    View pressed = found[0]; // The words do nothing themselves, but what they stand on does.
+                    while (!pressed.isClickable()) {
+                        pressed = (View) pressed.getParent();
+                    }
+                    assertTrue(pressed.performClick());
                 }
             });
         }

@@ -13,6 +13,8 @@
     <item name="guardian_content" type="id" />
     <!-- The list of rows in the Summary's page. -->
     <item name="summary_content" type="id" />
+    <!-- The bar under it with Undo, after Done. -->
+    <item name="summary_undo" type="id" />
     <!-- OwnBridge's own icons above the pinned apps. -->
     <item name="place_summary" type="id" />
     <item name="place_guardian" type="id" />

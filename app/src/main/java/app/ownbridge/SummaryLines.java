@@ -3,18 +3,21 @@
 package app.ownbridge;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Predicate;
+import java.util.stream.Collectors;
 
 /**
  * The Summary as the owner reads it, in groups, the newest first. A chat has one line, and so has an email. All else of
  * one app stands on one line too, but one for each group that it is in, so that what is important is not among the
  * rest. The {@link OwnerLists} say what is at the top and at the bottom. About what is on neither plain rules decide,
  * without AI: people and apps in the middle, group chats and clear promos at the bottom. A line with nothing new on it
- * is among the seen ones.
+ * is among those that are seen or done.
  *
  * <p>Plain Java. If the rules here change, the help page must too (see {@link HelpActivity.Subject#SUMMARY}).
  */
@@ -31,7 +34,7 @@ final class SummaryLines {
         /** Newest first, and never empty. */
         final List<SummaryItem> messages = new ArrayList<>();
         int fresh;
-        /** Of the messages of an app that stand here together, the newest that is not seen. */
+        /** Of the messages of an app that stand here together, the newest that still waits. */
         private SummaryItem newestFresh;
 
         private Line(long key, String app) {
@@ -45,7 +48,7 @@ final class SummaryLines {
 
         /**
          * The one to show while the line is shut. In a chat that is the last word. But the messages of an app have
-         * little to do with each other, so there one that is seen must not stand in front of one that is new.
+         * little to do with each other, so there one that is seen or done must not stand in front of one that is new.
          */
         SummaryItem front() {
             return newestFresh == null || standsAlone(newest()) ? newest() : newestFresh;
@@ -55,10 +58,35 @@ final class SummaryLines {
             return newest().kind == SummaryItem.Kind.PERSON || newest().kind == SummaryItem.Kind.GROUP;
         }
 
+        /** Android's id for the chat, to open it with, or empty. All messages on such a line are of the same chat. */
+        String chatName() {
+            for (SummaryItem each : messages) {
+                if (isChat() && !each.chatName.isEmpty()) {
+                    return each.chatName;
+                }
+            }
+            return "";
+        }
+
+        /** The marks of what is new on it. */
+        List<Long> waiting() {
+            return marks(SummaryItem::waits);
+        }
+
+        /** The marks of what the owner put away the last time, all at once. Empty if nothing on it is done. */
+        List<Long> lastDone() {
+            long last = messages.stream().mapToLong(each -> each.done).max().orElse(0);
+            return marks(each -> each.done != 0 && each.done == last);
+        }
+
+        private List<Long> marks(Predicate<SummaryItem> which) {
+            return messages.stream().filter(which).map(each -> each.mark).collect(Collectors.toList());
+        }
+
         private void add(SummaryItem item) {
             messages.add(item);
-            fresh += item.seen ? 0 : 1;
-            newestFresh = newestFresh == null && !item.seen ? item : newestFresh;
+            fresh += item.waits() ? 1 : 0;
+            newestFresh = newestFresh == null && item.waits() ? item : newestFresh;
             who = who.isEmpty() ? item.who : who;
         }
     }
@@ -67,6 +95,7 @@ final class SummaryLines {
     final List<Line> forYou = new ArrayList<>();
     final List<Line> peopleAndApps = new ArrayList<>();
     final List<Line> theRest = new ArrayList<>();
+    /** Seen or done. */
     final List<Line> seen = new ArrayList<>();
 
     SummaryLines(List<SummaryItem> newestFirst, OwnerLists lists) {
@@ -82,10 +111,10 @@ final class SummaryLines {
         }
         alone.values().forEach(line -> groupFor(line.fresh == 0 ? null : placeOf(line, lists)).add(line));
 
-        // What an app has only seen ones of in a group goes to the seen part, and there it is one line again.
+        // An app with nothing new in a group goes to the seen part, and there it is one line again.
         Map<String, List<SummaryItem>> allSeen = new LinkedHashMap<>();
         together.forEach((place, apps) -> apps.forEach((app, items) -> {
-            if (items.stream().allMatch(each -> each.seen)) {
+            if (items.stream().noneMatch(SummaryItem::waits)) {
                 allSeen.computeIfAbsent(app, name -> new ArrayList<>()).addAll(items);
             } else {
                 groupFor(place).add(lineOf(app, place, items));
@@ -109,7 +138,7 @@ final class SummaryLines {
         return line;
     }
 
-    /** @param place null if all of it is seen */
+    /** @param place null if nothing on it waits */
     private List<Line> groupFor(Place place) {
         return place == null ? seen : place == Place.TOP ? forYou : place == Place.MIDDLE ? peopleAndApps : theRest;
     }
@@ -127,7 +156,7 @@ final class SummaryLines {
         boolean allBlack = true;
         boolean unsure = false;
         for (SummaryItem each : line.messages) {
-            if (!each.seen) {
+            if (each.waits()) {
                 OwnerLists.Verdict verdict = lists.say(each.app, each.kindId, each.thread);
                 if (verdict == OwnerLists.Verdict.WHITE) {
                     return Place.TOP;
@@ -173,6 +202,11 @@ final class SummaryLines {
     /** How many lines have something new on them. */
     int waiting() {
         return forYou.size() + peopleAndApps.size() + theRest.size();
+    }
+
+    /** The four groups, from the top of the page to the bottom. */
+    List<List<Line>> all() {
+        return Arrays.asList(forYou, peopleAndApps, theRest, seen);
     }
 
     static SummaryLines none() {

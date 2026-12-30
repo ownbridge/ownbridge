@@ -44,6 +44,7 @@ public final class HelpActivity extends LookedActivity {
                 R.string.summary_people, R.string.help_summary_people,
                 R.string.summary_rest, R.string.help_summary_rest,
                 R.string.help_summary_lines_title, R.string.help_summary_lines,
+                R.string.help_summary_buttons_title, R.string.help_summary_buttons,
                 R.string.help_summary_seen_title, R.string.help_summary_seen,
                 R.string.help_summary_count_title, R.string.help_summary_count,
                 R.string.help_summary_not_title, R.string.help_summary_not,

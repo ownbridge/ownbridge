@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 package app.ownbridge;
 
+import android.app.PendingIntent;
 import android.content.Context;
 import android.os.SystemClock;
 import android.service.notification.StatusBarNotification;
@@ -9,6 +10,7 @@ import android.service.notification.StatusBarNotification;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Executors;
@@ -52,6 +54,10 @@ final class GuardianLog {
         /** Something may have come in that is not here. */
         boolean mayMissSome;
         String trouble = "";
+        /** The apps' own links, by the mark of the message they go to. */
+        Map<Long, PendingIntent> links = Collections.emptyMap();
+        /** Null if nobody can tell now what is on them. */
+        OwnerLists lists = OwnerLists.NONE;
         /** False if nobody can tell now what is on the owner's lists. */
         boolean listsKnown;
         /** The owner put something on a list once. */
@@ -80,6 +86,11 @@ final class GuardianLog {
     /** Makes new lists of the ones there are. */
     interface ListChange {
         OwnerLists to(OwnerLists lists) throws StoreException;
+    }
+
+    /** Changes something about messages in the Summary. */
+    interface SummaryChange {
+        void on(SummaryBook summary);
     }
 
     /** Work on the store itself. */
@@ -143,10 +154,13 @@ final class GuardianLog {
             SummaryLook look = new SummaryLook();
             LOG.tidy(app);
             look.listsKnown = !LogNotes.wasStarted(app) && !LogNotes.rulesWereLost(app); // Then there are none yet.
+            look.lists = look.listsKnown ? OwnerLists.NONE : null;
             if (LogNotes.wasStarted(app)) {
                 LOG.saveWhatWaits(app);
                 LOG.forTheOwner(app, log -> {
                     SummaryBook summary = LOG.summary();
+                    look.links = LOG.links().all();
+                    look.lists = log.book().lists();
                     look.lines = summary.lines(System.currentTimeMillis(), log.book().rules(),
                             log.book().lists());
                     look.listsKnown = log.book().lists() != null;
@@ -158,6 +172,23 @@ final class GuardianLog {
             }
             look.trouble = LOG.troubleToTell();
             shown.accept(look);
+        });
+    }
+
+    /**
+     * Changes something in the Summary, such as what is done, and saves it at once. {@code done} gets what went wrong,
+     * or an empty text. If only the saving went wrong, the change holds until the app stops and is saved later.
+     */
+    static void changeSummary(Context context, SummaryChange change, Consumer<String> done) {
+        Context app = context.getApplicationContext();
+        WORK.execute(() -> {
+            LOG.forTheOwner(app, log -> {
+                change.on(LOG.summary());
+                LOG.saveBoth();
+            });
+            String trouble = LOG.trouble();
+            LOG.saveSoon(app);
+            done.accept(trouble);
         });
     }
 

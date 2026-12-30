@@ -55,6 +55,7 @@ final class NoticeReader {
             notice.messages.clear();
             notice.full = "";
             notice.chatId = 0;
+            notice.chatName = "";
             notice.kindName = "";
         }
         return notice;
@@ -138,6 +139,7 @@ final class NoticeReader {
         readMessages(notice, extras);
         if (!notice.messages.isEmpty() || notice.category.equals(Notification.CATEGORY_MESSAGE)) {
             notice.chatId = Notice.chatIdOf(notice.app, shortcut);
+            notice.chatName = shortcut == null ? "" : shortcut;
         }
     }
 

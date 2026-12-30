@@ -59,6 +59,15 @@ final class SettingsRows {
         return line;
     }
 
+    /** What the page has to say before all else, big. */
+    View headline(String words) {
+        TextView line = text(words, 26, android.R.attr.textColorPrimary);
+        line.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        line.setPadding(px(16), px(4), px(16), 0);
+        line.setTag(NOT_A_ROW);
+        return line;
+    }
+
     /** A heading above a group of rows. */
     View header(int text) {
         TextView header = text(context.getString(text), 14, android.R.attr.textColorSecondary);

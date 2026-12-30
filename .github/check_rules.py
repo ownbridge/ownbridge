@@ -14,7 +14,7 @@
 
   check_rules.py ways-out <ways-out.txt> <folder of app/src/main> [more folders of the same app]
       An app without internet can still ask another app to open an address, to search, to share or to save, or
-      talk to a service of another app. Compares the usual ways to do that with the list, with how often each is
+      talk to a service of another app. Another app's own link or shortcut counts too. Compares the usual ways to do that with the list, with how often each is
       there. "Slip" is a place that makes what goes to Comms. It finds what people write by habit, not somebody
       who hides it. That is what the review is for.
 
@@ -71,7 +71,9 @@ NETWORK = re.compile(
 WAY_OUT = re.compile(r'\b(ACTION_(?:VIEW|WEB_SEARCH|SEARCH|SEND|SENDTO|SEND_MULTIPLE|PROCESS_TEXT|ASSIST|DIAL|CALL|INSERT|INSERT_OR_EDIT'
                      r'|EDIT|TRANSLATE|DEFINE|CREATE_DOCUMENT|OPEN_DOCUMENT_TREE))\b'
                      r'|"android\.intent\.action\.(\w+)"|\b(parseUri)\s*\(|\b(sendBroadcast\w*)\s*\('
-                     r'|\b((?:bind|start|startForeground)Service\w*)\s*\(|\bnew\s+(Slip)\s*\(')
+                     r'|\b((?:bind|start|startForeground)Service\w*)\s*\(|\bnew\s+(Slip)\s*\('
+                     r'|(?<!void )\b(startIntentSender\w*)\s*\(|\.(startShortcut)\s*\('
+                     r'|\b(ACTION_APP_NOTIFICATION_SETTINGS)\b')
 
 
 def without_comments(code):

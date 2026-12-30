@@ -37,8 +37,7 @@ import java.util.Set;
 
 /**
  * The owner's two lists, see {@link OwnerLists}: what is on them, and below that what else can go on them. A tap on a
- * row asks on which list it belongs. What is on a list decides what the owner sees first, so only the owner may change
- * that. It is asked once for each visit to the page.
+ * row asks on which list it belongs, see {@link ListQuestions}.
  *
  * <p>The names of chats and of kinds of notification are other people's words. They stand between quotes, and nobody
  * can take a picture.
@@ -57,10 +56,7 @@ public final class GuardianListsActivity extends LookedActivity {
     private volatile Map<String, Drawable> icons = Collections.emptyMap();
     private boolean unanswered;
     private final Runnable noAnswer = this::sayNoAnswer;
-    /** It was the owner who opened this page, or came back to it. Ends as soon as it is left. */
-    private boolean ownerIsHere;
-    /** The last question that was asked, so that it does not outlive the page. */
-    AlertDialog question;
+    final ListQuestions questions = new ListQuestions(this, this::appName, this::refresh);
 
     @Override
     protected void onCreate(Bundle state) {
@@ -129,21 +125,19 @@ public final class GuardianListsActivity extends LookedActivity {
     @Override
     protected void onStart() {
         super.onStart();
-        ownerIsHere = false; // Also if an answer came after the page was left.
+        questions.forgetOwner();
     }
 
     @Override
     protected void onStop() {
-        ownerIsHere = false;
+        questions.forgetOwner();
         super.onStop();
     }
 
     @Override
     protected void onDestroy() {
         main.removeCallbacks(noAnswer);
-        if (question != null) {
-            question.dismiss();
-        }
+        questions.close();
         super.onDestroy();
     }
 
@@ -202,74 +196,11 @@ public final class GuardianListsActivity extends LookedActivity {
         list.show();
     }
 
-    // ---- Words ----------------------------------------------------------------------------
-
     private String appName(String app) {
         return OneLine.inQuotes(names.getOrDefault(app, app));
     }
 
-    /** What stands in bold. The words of others are between quotes, and an app's own name is not. */
-    private String nameOf(OwnerLists.Entry entry) {
-        if (entry.what == OwnerLists.What.APP) {
-            return appName(entry.app);
-        }
-        if (entry.name.isEmpty()) {
-            return getString(entry.what == OwnerLists.What.CHAT ? R.string.rules_chat_unnamed
-                    : R.string.lists_kind_unnamed);
-        }
-        return getString(R.string.log_quoted, OneLine.inQuotes(entry.name));
-    }
-
-    private String about(OwnerLists.Entry entry) {
-        switch (entry.what) {
-            case CHAT:
-                return getString(entry.group ? R.string.lists_group_of : R.string.lists_chat_of, appName(entry.app));
-            case KIND:
-                return getString(R.string.lists_kind_of, appName(entry.app));
-            case APP:
-            default:
-                return getString(R.string.lists_whole_app);
-        }
-    }
-
     // ---- What the owner can do ------------------------------------------------------------
-
-    private void askWhere(OwnerLists.Entry entry) {
-        List<OwnerLists.Verdict> places = new ArrayList<>();
-        places.add(OwnerLists.Verdict.WHITE);
-        if (entry.mayBeBlack()) {
-            places.add(OwnerLists.Verdict.BLACK);
-        }
-        places.add(OwnerLists.Verdict.NEITHER);
-        String[] words = new String[places.size()];
-        for (int i = 0; i < words.length; i++) {
-            words[i] = getString(wordFor(places.get(i)));
-        }
-        int now = places.indexOf(look.lists.of(entry));
-        ask(new AlertDialog.Builder(this)
-                .setTitle(getString(R.string.lists_ask, nameOf(entry), about(entry)))
-                .setSingleChoiceItems(words, now, (dialog, which) -> {
-                    dialog.dismiss();
-                    if (which != now) {
-                        OwnerLists.Verdict chosen = places.get(which);
-                        change(lists -> chosen == OwnerLists.Verdict.NEITHER ? lists.without(entry)
-                                : lists.with(entry, chosen == OwnerLists.Verdict.WHITE));
-                    }
-                })
-                .setNegativeButton(android.R.string.cancel, null));
-    }
-
-    private static int wordFor(OwnerLists.Verdict place) {
-        switch (place) {
-            case WHITE:
-                return R.string.lists_white;
-            case BLACK:
-                return R.string.lists_black;
-            case NEITHER:
-            default:
-                return R.string.lists_neither;
-        }
-    }
 
     /** What was chosen on the page "Rules". Only what the owner leaves ticked goes on a list. */
     private void askAboutOffers(List<ListChoices.Offer> offers) {
@@ -278,15 +209,16 @@ public final class GuardianListsActivity extends LookedActivity {
         for (int i = 0; i < words.length; i++) {
             ListChoices.Offer each = offers.get(i);
             words[i] = getString(each.white ? R.string.lists_offer_white : R.string.lists_offer_black,
-                    nameOf(each.entry), about(each.entry));
+                    questions.nameOf(each.entry), questions.about(each.entry));
             ticked[i] = each.white; // The black list is for all of an app, and the old choice was not.
         }
-        ask(new AlertDialog.Builder(this)
+        questions.ask(new AlertDialog.Builder(this)
                 .setTitle(R.string.lists_offer_title)
                 .setMultiChoiceItems(words, ticked, (dialog, which, on) -> ticked[which] = on)
                 .setNegativeButton(R.string.lists_offer_later, null)
-                .setNeutralButton(R.string.lists_offer_no, (dialog, which) -> change(OwnerLists::withOfferAnswered))
-                .setPositiveButton(R.string.lists_offer_yes, (dialog, which) -> change(lists -> {
+                .setNeutralButton(R.string.lists_offer_no,
+                        (dialog, which) -> questions.change(OwnerLists::withOfferAnswered))
+                .setPositiveButton(R.string.lists_offer_yes, (dialog, which) -> questions.change(lists -> {
                     OwnerLists next = lists;
                     for (int i = 0; i < ticked.length; i++) {
                         next = ticked[i] ? next.with(offers.get(i).entry, offers.get(i).white) : next;
@@ -296,34 +228,12 @@ public final class GuardianListsActivity extends LookedActivity {
     }
 
     private void confirmStartAgain() {
-        ask(new AlertDialog.Builder(this)
+        questions.ask(new AlertDialog.Builder(this)
                 .setTitle(R.string.lists_lost)
                 .setMessage(R.string.lists_lost_message)
                 .setNegativeButton(android.R.string.cancel, null)
-                .setPositiveButton(R.string.guardian_rules_start_again, (dialog, which) -> asOwner(() ->
+                .setPositiveButton(R.string.guardian_rules_start_again, (dialog, which) -> questions.asOwner(() ->
                         GuardianLog.startListsAgain(this, GuardianLogActivity.told(this, this::refresh)))));
-    }
-
-    private void ask(AlertDialog.Builder made) {
-        question = made.create();
-        question.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE); // It can have a name in it.
-        question.show();
-        CoveredTaps.guard(question);
-    }
-
-    private void change(GuardianLog.ListChange change) {
-        asOwner(() -> GuardianLog.changeLists(this, change, GuardianLogActivity.told(this, this::refresh)));
-    }
-
-    private void asOwner(Runnable work) {
-        if (ownerIsHere) {
-            work.run();
-            return;
-        }
-        OwnerCheck.ask(this, R.string.lists, R.string.guarded_prompt_subtitle, () -> {
-            ownerIsHere = true;
-            work.run();
-        }, GuardianLogActivity.told(this, this::refresh));
     }
 
     private int px(int dips) {
@@ -422,7 +332,8 @@ public final class GuardianListsActivity extends LookedActivity {
             }
             shown.add(new Row(getString(name), getString(found.isEmpty() ? ifEmpty : note), null, true, null));
             for (OwnerLists.Entry each : found) {
-                shown.add(new Row(nameOf(each), about(each), each.app, false, () -> askWhere(each)));
+                shown.add(new Row(questions.nameOf(each), questions.about(each), each.app, false,
+                        () -> questions.askWhere(each, look.lists)));
             }
         }
 

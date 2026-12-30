@@ -196,7 +196,8 @@ class CheckRulesTest(unittest.TestCase):
     def test_a_way_out_is_found_in_every_folder_and_of_every_kind(self):
         clean = self.folder(A='int a;')
         for code in ('bindService(a, b, c);', 'startService(a);', 'Intent.ACTION_CREATE_DOCUMENT', 'new Slip(a, b, c);',
-                     'Intent.ACTION_INSERT_OR_EDIT', 'Intent.ACTION_TRANSLATE'):
+                     'Intent.ACTION_INSERT_OR_EDIT', 'Intent.ACTION_TRANSLATE', 'startIntentSender(a, null, 0, 0, 0);',
+                     'apps.startShortcut(a, null, null);', 'Settings.ACTION_APP_NOTIFICATION_SETTINGS'):
             self.assertEqual(1, len(rules.way_out_faults('', clean, self.folder(B=code))), code)
         self.assertEqual([], rules.way_out_faults('', clean, clean))
 

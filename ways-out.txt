@@ -20,3 +20,13 @@ CommsLink.java bindService 1
 CommsLink.java Slip 1
 # In Comms: a slip as it came in. The code is shared, so it is in the core too, which does not use it.
 Wire.java Slip 1
+# An app's own shortcut, from the menu of a long press.
+AppMenu.java startShortcut 1
+# The page of Comms where the owner puts in the key. Comms makes the link.
+CommsActivity.java startIntentSender 1
+# From a line of the Summary, only when the owner taps Open or More: the app's own link from its notification, the
+# shortcut of a chat by the id its app gave it, and Android's own page with the notifications of that app. OwnBridge
+# opens them as they are and puts no words in them.
+SummaryOpener.java startIntentSender 1
+SummaryOpener.java startShortcut 1
+SummaryOpener.java ACTION_APP_NOTIFICATION_SETTINGS 1
