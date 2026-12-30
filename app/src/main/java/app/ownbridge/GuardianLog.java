@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: Apache-2.0
 package app.ownbridge;
 
-import android.app.PendingIntent;
 import android.content.Context;
 import android.os.SystemClock;
 import android.service.notification.StatusBarNotification;
@@ -10,7 +9,6 @@ import android.service.notification.StatusBarNotification;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
-import java.util.Map;
 import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Executors;
@@ -54,8 +52,6 @@ final class GuardianLog {
         /** Something may have come in that is not here. */
         boolean mayMissSome;
         String trouble = "";
-        /** The apps' own links, by the mark of the message they go to. */
-        Map<Long, PendingIntent> links = Collections.emptyMap();
         /** Null if nobody can tell now what is on them. */
         OwnerLists lists = OwnerLists.NONE;
         /** False if nobody can tell now what is on the owner's lists. */
@@ -159,7 +155,6 @@ final class GuardianLog {
                 LOG.saveWhatWaits(app);
                 LOG.forTheOwner(app, log -> {
                     SummaryBook summary = LOG.summary();
-                    look.links = LOG.links().all();
                     look.lists = log.book().lists();
                     look.lines = summary.lines(System.currentTimeMillis(), log.book().rules(),
                             log.book().lists());
@@ -329,6 +324,11 @@ final class GuardianLog {
     /** How much waits in the Summary, as far as is known. Quick. {@link #follow} sees to it that somebody looks. */
     static SummaryCount summaryCount() {
         return LOG.count();
+    }
+
+    /** The apps' own links to what is in the Summary, as they are now. Quick. */
+    static LiveLinks links() {
+        return LOG.links();
     }
 
     /**

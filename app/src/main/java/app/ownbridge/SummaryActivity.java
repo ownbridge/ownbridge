@@ -18,6 +18,7 @@ import android.text.Spanned;
 import android.text.format.DateUtils;
 import android.text.style.QuoteSpan;
 import android.view.Gravity;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowInsets;
@@ -74,7 +75,8 @@ public final class SummaryActivity extends LookedActivity {
             app -> OneLine.inQuotes(nameOf(app)), this::refresh);
     private final ExecutorService drawer = Executors.newSingleThreadExecutor();
     private Map<String, Drawable> icons = Collections.emptyMap();
-    private long movedAt = -NO_TAPS_AFTER_MOVE_MS;
+    /** When the lines last changed under the owner's finger. */
+    long movedAt = -NO_TAPS_AFTER_MOVE_MS;
     /** What was just opened, and when, until it is known whether that worked. */
     private List<Long> opening = Collections.emptyList();
     private long openedAt;
@@ -239,10 +241,10 @@ public final class SummaryActivity extends LookedActivity {
 
     /** Stays until the next Done or until the page is left, so nobody has to be quick. */
     private void offerUndo(List<Long> marks) {
-        hideUndo();
         if (marks.isEmpty()) {
-            return;
+            return; // The second tap of two. The bar of the first one stays.
         }
+        hideUndo();
         TextView said = new TextView(this);
         said.setText(getResources().getQuantityString(R.plurals.summary_done_many, marks.size(), marks.size()));
         said.setTextSize(14);
@@ -268,14 +270,24 @@ public final class SummaryActivity extends LookedActivity {
      */
     private void open(SummaryLines.Line line) {
         opening = Collections.emptyList();
-        SummaryOpener.Opened opened = opener.open(line, look.links);
+        SummaryOpener.Opened opened = opener.open(line);
         if (opened == SummaryOpener.Opened.THE_PLACE) {
             opening = line.isChat() ? line.waiting() : Collections.singletonList(line.front().mark);
             openedAt = SystemClock.elapsedRealtime();
         } else {
-            Toast.makeText(this, getString(opened == SummaryOpener.Opened.ONLY_THE_APP ? R.string.summary_only_app
+            Toast.makeText(this, getString(opened == SummaryOpener.Opened.ONLY_THE_APP ? line.fresh > 0
+                    ? R.string.summary_only_app_new : R.string.summary_only_app
                     : R.string.summary_cannot_open, nameOf(line.app)), Toast.LENGTH_LONG).show();
         }
+    }
+
+    /** Whatever is touched next, if this page goes after that it need not be because something opened. */
+    @Override
+    public boolean dispatchTouchEvent(MotionEvent event) {
+        if (event.getActionMasked() == MotionEvent.ACTION_DOWN) {
+            opening = Collections.emptyList();
+        }
+        return super.dispatchTouchEvent(event);
     }
 
     /**
@@ -379,9 +391,9 @@ public final class SummaryActivity extends LookedActivity {
         }
         top.addView(rows.note(getString(R.string.summary_intro)));
         rows.groupIntoCards(top);
-        List<Long> before = list.keys();
+        List<Object> before = list.standing();
         list.show(look == null ? SummaryLines.none() : look.lines);
-        if (!before.isEmpty() && !before.equals(list.keys())) {
+        if (!before.isEmpty() && !before.equals(list.standing())) {
             movedAt = SystemClock.elapsedRealtime();
         }
     }
@@ -479,15 +491,16 @@ public final class SummaryActivity extends LookedActivity {
             return position;
         }
 
-        /** Which lines there are, in order, to see whether they moved. */
-        List<Long> keys() {
-            List<Long> keys = new ArrayList<>();
+        /** Which lines there are, in order, and what is new on each, to see whether a second tap means the same. */
+        List<Object> standing() {
+            List<Object> standing = new ArrayList<>();
             for (Row each : shown) {
                 if (each.line != null && each.message == null) {
-                    keys.add(each.line.key);
+                    standing.add(each.line.key);
+                    standing.add(each.line.waiting());
                 }
             }
-            return keys;
+            return standing;
         }
 
         @Override
@@ -556,7 +569,7 @@ public final class SummaryActivity extends LookedActivity {
             card.card.setStateDescription(getString(open ? R.string.summary_line_open : R.string.summary_line_shut));
             card.card.setOnClickListener(pressed -> tap(row));
 
-            boolean place = opener.knowsThePlace(line, look.links);
+            boolean place = opener.knowsThePlace(line);
             SummaryCard.show(card.open, R.drawable.ic_open, getString(!place ? R.string.summary_open_app
                     : line.isChat() ? R.string.summary_open_chat : R.string.summary_open), button(() -> open(line)));
             List<Long> lastDone = line.lastDone();

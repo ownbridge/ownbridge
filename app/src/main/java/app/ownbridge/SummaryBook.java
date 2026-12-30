@@ -254,6 +254,7 @@ final class SummaryBook {
         }
         if (same == null && item.late && !before.isEmpty()
                 && before.get(before.size() - 1).done >= item.sent) {
+            known.put(words, true); // Or it is new after all once its app posts it again.
             return newestOf(before); // Found on waking, and it was there already when the owner put it away.
         }
         remember(item);
@@ -272,15 +273,16 @@ final class SummaryBook {
     }
 
     /**
-     * The same words were here before, and then for a while they were not posted. Has to be asked each time they are,
+     * The same words were here before, and then for a while they were not posted. That goes too if they were erased
+     * since: what was posted before the erasing is kept out by the one who asks us to take it. Has to be asked each time they are,
      * because it also remembers when that was. The clock can have been changed, so it only counts how far apart.
      *
      * @param before those with the same words that are still here, in the order they came
      */
     private boolean isAfterAPause(SummaryItem item, long words, List<SummaryItem> before) {
         Long last = posted.put(words, item.sent);
-        if (before.isEmpty()) {
-            return false; // They were erased, say, and that must not come back from the screen.
+        if (last == null && before.isEmpty()) {
+            return false; // Nobody knows when that was.
         }
         long then = last != null ? last : before.get(before.size() - 1).sent;
         return Math.abs(item.sent - then) >= QUIET_BEFORE_NEWS_MS;

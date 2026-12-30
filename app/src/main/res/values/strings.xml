@@ -212,7 +212,8 @@
         <item quantity="other">Done: %1$d messages</item>
     </plurals>
     <!-- %1$s is the name of an app. -->
-    <string name="summary_only_app">OwnBridge could only open %1$s itself, so this line stays new.</string>
+    <string name="summary_only_app">OwnBridge could only open %1$s itself.</string>
+    <string name="summary_only_app_new">OwnBridge could only open %1$s itself, so this line stays new.</string>
     <string name="summary_cannot_open">%1$s does not open from here.</string>
     <string name="summary_more_chat">White list: this chat</string>
     <!-- %1$s is what an app calls this kind of notification, between quotes. -->

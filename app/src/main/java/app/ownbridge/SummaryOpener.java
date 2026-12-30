@@ -14,8 +14,6 @@ import android.os.Bundle;
 import android.os.Process;
 import android.provider.Settings;
 
-import java.util.Map;
-
 /**
  * Opens what a line of the Summary is about, in its own app. The app's own link goes to the exact place, but is gone
  * after a restart. Then the chat's shortcut does it, which Android only gives to the home app. If neither works, the
@@ -36,12 +34,12 @@ final class SummaryOpener {
     }
 
     /** Whether there is a way to the exact place, and not only to the app. */
-    boolean knowsThePlace(SummaryLines.Line line, Map<Long, PendingIntent> links) {
-        return links.containsKey(line.front().mark) || !line.chatName().isEmpty() && mayUseShortcuts();
+    boolean knowsThePlace(SummaryLines.Line line) {
+        return GuardianLog.links().to(line.front().mark) != null || !line.chatName().isEmpty() && mayUseShortcuts();
     }
 
-    Opened open(SummaryLines.Line line, Map<Long, PendingIntent> links) {
-        PendingIntent link = links.get(line.front().mark);
+    Opened open(SummaryLines.Line line) {
+        PendingIntent link = GuardianLog.links().to(line.front().mark);
         if (link != null && openLink(link) || openChat(line)) {
             return Opened.THE_PLACE;
         }

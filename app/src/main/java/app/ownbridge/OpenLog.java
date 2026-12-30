@@ -103,7 +103,7 @@ final class OpenLog {
         return summary;
     }
 
-    /** The links to what is in it. Only for the log's own thread. */
+    /** The links to what is in it. For any thread, and quick. */
     LiveLinks links() {
         return links;
     }

@@ -760,12 +760,30 @@ public class SummaryBookTest {
         assertEquals("it was posted after Done", 1, line("monitor").fresh);
     }
 
+    /** What is still on the screen does not come back, but the same thing happening again later is news. */
     @Test
-    public void whatWasErasedDoesNotComeBackAfterAPause() throws Exception {
+    public void afterErasingTheSameWordsAreNewOnlyAfterAPause() throws Exception {
         motion(NOW);
         book.erase();
-        motion(NOW + 90_000);
+        motion(NOW + 20_000);
         assertEquals(0, lines().waiting());
+        motion(NOW + 90_000);
+        assertEquals(1, line("monitor").fresh);
+    }
+
+    @Test
+    public void doneHoldsAfterARestartAlsoIfItsAppKeepsPosting() throws Exception {
+        motion(NOW);
+        book.done(line("monitor").waiting(), NOW + 30_000);
+        book.save();
+        restart();
+        Notice still = whole("monitor", "m", "", "Camera", "Motion detected", NOW + 29_000);
+        still.late = true;
+        takeAt(still, NOW + 40_000);
+        for (int i = 41; i < 200; i++) {
+            motion(NOW + i * 1_000L);
+            assertEquals(0, lines().waiting());
+        }
     }
 
     /** The link of a notification belongs to the message that stands for it. */
@@ -778,8 +796,9 @@ public class SummaryBookTest {
         book.done(Collections.singletonList(first), NOW + 6);
         assertEquals("and after Done", first,
                 takeAt(whole("monitor", "m", "", "Camera", "Motion detected", NOW + 7), NOW + 7));
-        assertEquals("one that may not come in", 0, book.take(sorter.sort(
-                whole("other", "o", "", "O", "Words", NOW), GuardianRules.NONE, NOW), item -> false));
+        Notice other = whole("other", "o", "", "O", "Words", NOW);
+        assertEquals("one that may not come in", 0,
+                book.take(sorter.sort(other, GuardianRules.NONE, NOW), item -> false));
     }
 
     // ---- The chat's own id ----------------------------------------------------------------
@@ -853,10 +872,12 @@ public class SummaryBookTest {
             SummaryItem one = before.messages.get(i);
             SummaryItem other = after.messages.get(i);
             assertEquals(Arrays.asList(one.app, one.who, one.sender, one.text, one.kind, one.withheld, one.own,
-                    one.cut, one.late, one.seen, one.done, one.chatName, one.at, one.sent, one.mark, one.markWithoutTime, one.thread,
+                    one.cut, one.late, one.seen, one.done, one.chatName, one.at, one.sent,
+                    one.mark, one.markWithoutTime, one.thread,
                     one.place, one.kindId, one.kindName, one.number),
                     Arrays.asList(other.app, other.who, other.sender, other.text, other.kind, other.withheld,
-                    other.own, other.cut, other.late, other.seen, other.done, other.chatName, other.at, other.sent, other.mark,
+                    other.own, other.cut, other.late, other.seen, other.done, other.chatName,
+                    other.at, other.sent, other.mark,
                     other.markWithoutTime, other.thread, other.place, other.kindId, other.kindName, other.number));
         }
     }

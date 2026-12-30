@@ -4,7 +4,6 @@ package app.ownbridge;
 
 import android.app.PendingIntent;
 
-import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.function.LongPredicate;
@@ -14,25 +13,15 @@ import java.util.function.LongPredicate;
  * or email, but Android has no way to save one, so they are only in memory and gone after a restart. Each stands under
  * the mark of the newest message in its notification, because that is where the link goes.
  *
- * <p>Only for the log's own thread. {@link #all} gives a copy for others.
+ * <p>For any thread, and quick. So the page asks at the moment of the tap, and not a while before: by then the link
+ * may go somewhere else.
  */
 final class LiveLinks {
     private static final int MOST = 200;
 
-    private static final class Held {
-        final PendingIntent link;
-        /** It came with a notification that only sums up others, so it may go to the list and not to the chat. */
-        final boolean ofSummary;
-
-        Held(PendingIntent link, boolean ofSummary) {
-            this.link = link;
-            this.ofSummary = ofSummary;
-        }
-    }
-
-    private final Map<Long, Held> held = new LinkedHashMap<Long, Held>() {
+    private final Map<Long, PendingIntent> held = new LinkedHashMap<Long, PendingIntent>() {
         @Override
-        protected boolean removeEldestEntry(Map.Entry<Long, Held> eldest) {
+        protected boolean removeEldestEntry(Map.Entry<Long, PendingIntent> eldest) {
             return size() > MOST;
         }
     };
@@ -43,34 +32,34 @@ final class LiveLinks {
      *
      * @param mark of the newest message in it, or 0 if that is not in the Summary
      * @param link can be null. One that opens no screen is not kept, because nobody could tell what it did
+     * @param ofSummary it only sums up others, so its link may go to a list of chats. That is not kept either
      */
-    void put(long mark, PendingIntent link, boolean ofSummary) {
+    synchronized void put(long mark, PendingIntent link, boolean ofSummary) {
         if (link == null) {
             return;
         }
-        Held before = held.get(mark);
-        if (before != null && !before.ofSummary && ofSummary) {
-            return;
-        }
-        held.values().removeIf(each -> each.link.equals(link));
-        if (mark != 0 && link.isActivity()) {
+        held.entrySet().removeIf(each -> each.getKey() != mark && each.getValue().equals(link));
+        if (mark != 0 && !ofSummary && link.isActivity()) {
             held.remove(mark); // So that it counts as the newest.
-            held.put(mark, new Held(link, ofSummary));
+            held.put(mark, link);
         }
+    }
+
+    /** The link to this message, or null. */
+    synchronized PendingIntent to(long mark) {
+        return held.get(mark);
     }
 
     /** Forgets those of messages that are no longer there. */
-    void keepOnly(LongPredicate isThere) {
+    synchronized void keepOnly(LongPredicate isThere) {
         held.keySet().removeIf(mark -> !isThere.test(mark));
     }
 
-    void clear() {
+    synchronized void clear() {
         held.clear();
     }
 
-    Map<Long, PendingIntent> all() {
-        Map<Long, PendingIntent> found = new HashMap<>();
-        held.forEach((mark, each) -> found.put(mark, each.link));
-        return found;
+    synchronized int size() {
+        return held.size();
     }
 }

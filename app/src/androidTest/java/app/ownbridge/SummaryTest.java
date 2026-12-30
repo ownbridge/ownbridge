@@ -329,7 +329,7 @@ public class SummaryTest {
         post(as(MAIL, "one", builder().setContentTitle("Old").setContentText("Stays")));
         post(as(MAIL, "two", builder().setContentTitle("New").setContentText("Opens")
                 .setContentIntent(toSettings(1))));
-        assertEquals(1, look().links.size());
+        assertEquals(1, linksOnceSettled());
         try (ActivityScenario<SummaryActivity> page = ActivityScenario.launch(SummaryActivity.class)) {
             press(page, "“Opens”", context.getString(R.string.summary_open));
             GuardianLogTest.until("it does not count as seen", () -> only(MAIL).fresh == 1);
@@ -357,21 +357,20 @@ public class SummaryTest {
         PendingIntent shared = toSettings(2);
         post(as(MAIL, "a", builder().setContentTitle("A").setContentText("First").setContentIntent(shared)));
         post(as(MONITOR, "b", builder().setContentTitle("B").setContentText("Second").setContentIntent(shared)));
-        GuardianLog.SummaryLook look = look();
-        assertFalse("it goes somewhere else now", look.links.containsKey(only(MAIL).newest().mark));
-        assertTrue(look.links.containsKey(only(MONITOR).newest().mark));
+        assertNull("it goes somewhere else now", GuardianLog.links().to(only(MAIL).newest().mark));
+        assertEquals(shared, GuardianLog.links().to(only(MONITOR).newest().mark));
 
         post(as(CHAT, "c", builder().setContentTitle("C").setContentText("Third").setContentIntent(
                 PendingIntent.getBroadcast(context, 3, new Intent("nothing").setPackage(context.getPackageName()),
                         PendingIntent.FLAG_IMMUTABLE))));
-        assertFalse("it opens no screen", look().links.containsKey(only(CHAT).newest().mark));
+        assertNull("it opens no screen", GuardianLog.links().to(only(CHAT).newest().mark));
 
         assertEquals("", GuardianLogTest.change(done -> GuardianLog.leaveOut(context, MONITOR, true, false, done)));
-        assertEquals(0, look().links.size());
+        assertEquals(0, linksOnceSettled());
         post(as(MAIL, "d", builder().setContentTitle("D").setContentText("Fourth").setContentIntent(shared)));
-        assertEquals(1, look().links.size());
+        assertEquals(1, linksOnceSettled());
         assertEquals("", GuardianLogTest.change(done -> GuardianLog.eraseSummary(context, done)));
-        assertEquals(0, look().links.size());
+        assertEquals(0, linksOnceSettled());
     }
 
     @Test
@@ -393,6 +392,56 @@ public class SummaryTest {
             });
             GuardianLogTest.until("it is not on the list", () -> in(look().lines.forYou, CHAT));
         }
+    }
+
+    /** The page is open and does not know yet that the link now goes to somebody else. */
+    @Test
+    public void aLinkThatIsUsedAgainWhileThePageIsOpenIsNotFollowed() throws Exception {
+        PendingIntent shared = toSettings(4);
+        post(as(MAIL, "a", builder().setContentTitle("A").setContentText("First").setContentIntent(shared)));
+        look();
+        try (ActivityScenario<SummaryActivity> page = ActivityScenario.launch(SummaryActivity.class)) {
+            shows(page, "“First”");
+            post(as(MONITOR, "b", builder().setContentTitle("B").setContentText("Second").setContentIntent(shared)));
+            look();
+            press(page, "“First”", context.getString(R.string.summary_open));
+            SystemClock.sleep(2_000);
+            assertEquals("nothing was opened, as there is no such app", 1, only(MAIL).fresh);
+        }
+    }
+
+    /** Two quick taps on Done, with a new message in between: that one stays new, and so does Undo. */
+    @Test
+    public void aSecondTapOnDoneTakesNothingMore() throws Exception {
+        post(chat("anna", false, message("Anna", "One")));
+        look();
+        try (ActivityScenario<SummaryActivity> page = ActivityScenario.launch(SummaryActivity.class)) {
+            shows(page, "“One”");
+            post(chat("anna", false, message("Anna", "Two")));
+            look();
+            String done = plural(R.plurals.summary_done, 1);
+            page.onActivity(activity -> {
+                View button = described(activity.findViewById(R.id.summary_content), done);
+                button.performClick();
+                button.performClick();
+            });
+            GuardianLogTest.until("there is no Undo", () -> undo(page, false));
+            shows(page, "“Two”");
+            page.onActivity(activity -> {
+                assertTrue("the page did not notice that the line changed", activity.movedAt > 0);
+                activity.movedAt = SystemClock.elapsedRealtime(); // As at once after it, however slow this phone is.
+                described(activity.findViewById(R.id.summary_content), done).performClick();
+            });
+            SystemClock.sleep(1_000);
+            assertEquals("Two", only(CHAT).front().text);
+            assertEquals(1, only(CHAT).fresh);
+            assertTrue("Undo went away", undo(page, false));
+        }
+    }
+
+    private int linksOnceSettled() throws InterruptedException {
+        look();
+        return GuardianLog.links().size();
     }
 
     private static boolean dialogOf(ActivityScenario<SummaryActivity> page, int choices) {
