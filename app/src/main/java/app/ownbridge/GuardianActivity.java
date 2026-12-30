@@ -72,7 +72,7 @@ public final class GuardianActivity extends LookedActivity {
         GuardianState.Status status = Guardian.status(this);
         String now = status + " " + Guardian.hasGivenUp() + " " + StoreWatch.last()
                 + " " + StoreWatch.allWell() + " " + newsNow(status) + " " + quietNow()
-                + " " + InfoStrip.clearingNow(this) + " " + ClearingActivity.canBeStopped(this);
+                + " " + ClearingActivity.standing(this);
         if (!now.equals(drawn)) {
             drawn = now;
             render(status);

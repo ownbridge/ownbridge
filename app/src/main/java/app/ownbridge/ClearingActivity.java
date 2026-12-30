@@ -3,6 +3,7 @@
 package app.ownbridge;
 
 import android.app.AlertDialog;
+import android.content.Context;
 import android.graphics.Insets;
 import android.os.Bundle;
 import android.os.Handler;
@@ -27,6 +28,7 @@ import java.util.Set;
  */
 public final class ClearingActivity extends LookedActivity {
     private static final long NO_ANSWER_AFTER_MS = 5_000;
+    static final long LOOK_AGAIN_MS = 1_000;
     /** After a change the rows can stand elsewhere, and a second tap can land on another one. */
     private static final long NO_TAPS_AFTER_MOVE_MS = 500;
 
@@ -38,6 +40,9 @@ public final class ClearingActivity extends LookedActivity {
     /** Null until there was an answer. */
     private GuardianLog.ClearingLook look;
     private boolean unanswered;
+    /** How clearing stood when the page was last drawn. */
+    private String drawn = "";
+    private final Runnable lookAgain = this::follow;
     private long movedAt = -NO_TAPS_AFTER_MOVE_MS;
     final ListQuestions questions = new ListQuestions(this, this::nameOf, this::refresh);
 
@@ -66,6 +71,23 @@ public final class ClearingActivity extends LookedActivity {
     protected void onResume() {
         super.onResume();
         refresh();
+        follow();
+    }
+
+    @Override
+    protected void onPause() {
+        main.removeCallbacks(lookAgain);
+        super.onPause();
+    }
+
+    /** It can pause or go on while the owner is looking. */
+    private void follow() {
+        if (!standing(this).equals(drawn)) {
+            movedAt = SystemClock.elapsedRealtime();
+            renderIfThere();
+        }
+        main.removeCallbacks(lookAgain);
+        main.postDelayed(lookAgain, LOOK_AGAIN_MS);
     }
 
     @Override
@@ -139,8 +161,13 @@ public final class ClearingActivity extends LookedActivity {
     }
 
     /** Also if it has stopped, and the phone could not write that down. Then the owner can try again. */
-    static boolean canBeStopped(LookedActivity page) {
+    static boolean canBeStopped(Context page) {
         return GuardianLog.clearingNow(page) != ClearingState.OFF || QuietNotes.stopIsNotWritten();
+    }
+
+    /** All that a page says about it, to know when to draw that again. */
+    static String standing(Context page) {
+        return InfoStrip.clearingNow(page) + " " + canBeStopped(page);
     }
 
     /**
@@ -154,11 +181,15 @@ public final class ClearingActivity extends LookedActivity {
 
     private void render() {
         ClearingState state = InfoStrip.clearingNow(this);
+        drawn = standing(this);
         content.removeAllViews();
         content.addView(rows.withHelp(rows.title(R.string.clearing, this::finish),
                 () -> HelpActivity.open(this, HelpActivity.Subject.CLEARING)));
         if (canBeStopped(this)) {
             content.addView(rows.headline(getString(wordsFor(state))));
+            if (QuietNotes.stopIsNotWritten()) {
+                content.addView(rows.note(getString(R.string.clearing_not_written)));
+            }
             content.addView(stopRow(this, rows, this::refresh));
         }
         content.addView(rows.note(getString(R.string.clearing_intro)));

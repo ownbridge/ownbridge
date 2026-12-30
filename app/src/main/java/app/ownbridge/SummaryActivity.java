@@ -93,6 +93,9 @@ public final class SummaryActivity extends LookedActivity {
     /** Null until there was an answer. */
     private GuardianLog.SummaryLook look;
     private boolean unanswered;
+    /** How clearing stood when the page was last drawn. */
+    private String clearingDrawn = "";
+    private final Runnable lookAtClearing = this::followClearing;
     private final Runnable noAnswer = this::sayNoAnswer;
 
     @Override
@@ -154,10 +157,22 @@ public final class SummaryActivity extends LookedActivity {
         GuardianLog.remindersAreRead(this, () -> { });
         GuardianLog.whenReminderIsDue(() -> main.post(this::refreshIfThere));
         refresh();
+        followClearing();
+    }
+
+    /** It can pause or go on while the owner is looking, and the top of the page says how it is. */
+    private void followClearing() {
+        if (!ClearingActivity.standing(this).equals(clearingDrawn)) {
+            movedAt = SystemClock.elapsedRealtime();
+            render();
+        }
+        main.removeCallbacks(lookAtClearing);
+        main.postDelayed(lookAtClearing, ClearingActivity.LOOK_AGAIN_MS);
     }
 
     @Override
     protected void onPause() {
+        main.removeCallbacks(lookAtClearing);
         GuardianLog.whenReminderIsDue(null);
         GuardianLog.remindersAreRead(this, () -> { }); // Also for one that came while the page was open.
         super.onPause();
@@ -468,6 +483,7 @@ public final class SummaryActivity extends LookedActivity {
         top.addView(rows.withHelp(rows.title(R.string.summary, this::finish),
                 () -> HelpActivity.open(this, HelpActivity.Subject.SUMMARY)));
         ClearingState clearing = InfoStrip.clearingNow(this);
+        clearingDrawn = ClearingActivity.standing(this);
         if (ClearingActivity.canBeStopped(this)) {
             top.addView(ClearingActivity.stopRow(this, rows, this::refresh));
         }
