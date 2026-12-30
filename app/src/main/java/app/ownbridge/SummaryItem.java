@@ -19,7 +19,7 @@ final class SummaryItem {
     /** One that is longer is not kept at all. A part of it could be the id of another chat. */
     static final int LONGEST_CHAT_NAME = 200;
     /** What a line takes besides its words. */
-    private static final int BYTES_WITHOUT_WORDS = 90;
+    private static final int BYTES_WITHOUT_WORDS = 98;
     static final Comparator<SummaryItem> NEWEST_FIRST = Comparator.comparingLong((SummaryItem each) -> each.sent)
             .thenComparingLong(each -> each.number).reversed();
 
@@ -49,6 +49,11 @@ final class SummaryItem {
      * must be new again after Undo, whatever became of its notification meanwhile.
      */
     final long done;
+    /**
+     * When it comes back, by the phone's clock, or 0. The owner asked to be reminded of it, and until then it is in
+     * "Later". It is new, seen, done or later, and never two of these.
+     */
+    final long remindAt;
     /** When it was put here, by the phone's clock. */
     final long at;
     /** When it was sent, as its app says. */
@@ -72,8 +77,8 @@ final class SummaryItem {
     final long number;
 
     private SummaryItem(String app, String who, String sender, String text, Kind kind, LogEntry.Withheld withheld,
-            boolean own, boolean cut, boolean late, boolean seen, long done, long at, long sent, long mark,
-            long markWithoutTime, long thread, String chatName, long place, long kindId, String kindName,
+            boolean own, boolean cut, boolean late, boolean seen, long done, long remindAt, long at, long sent,
+            long mark, long markWithoutTime, long thread, String chatName, long place, long kindId, String kindName,
             long number) {
         boolean keep = withheld == LogEntry.Withheld.NOTHING;
         ManyLines clean = new ManyLines(keep ? text : "", LONGEST_TEXT);
@@ -88,6 +93,7 @@ final class SummaryItem {
         this.late = late;
         this.seen = seen;
         this.done = seen ? 0 : done;
+        this.remindAt = seen || done != 0 ? 0 : remindAt;
         this.at = at;
         this.sent = sent;
         this.mark = mark;
@@ -118,7 +124,7 @@ final class SummaryItem {
                 : more ? LogEntry.markOf("full", "" + entry.markWithoutTime, message.text) : entry.markWithoutTime;
         return new SummaryItem(entry.app, entry.who, entry.sender, message.text,
                 entry.group ? Kind.GROUP : Kind.PERSON, entry.withheld, entry.own, message.cut, entry.late,
-                entry.own, 0, entry.at, entry.sent, mark, withoutTime,
+                entry.own, 0, 0, entry.at, entry.sent, mark, withoutTime,
                 entry.chatId != 0 ? entry.chatId : place, chatNameOf(notice, entry), place, notice.kindId,
                 notice.kindName, 0);
     }
@@ -131,7 +137,7 @@ final class SummaryItem {
                 : notice.category.equals("promo") ? Kind.PROMO
                 : notice.category.equals("email") ? Kind.EMAIL : Kind.APP;
         return new SummaryItem(entry.app, entry.who, "", text, kind, entry.withheld, false, notice.fullIsCut,
-                entry.late, false, 0, entry.at, entry.sent,
+                entry.late, false, 0, 0, entry.at, entry.sent,
                 LogEntry.markOf("whole", "" + entry.mark, "" + place, text), 0,
                 entry.chatId != 0 ? entry.chatId : place, chatNameOf(notice, entry), place, notice.kindId,
                 notice.kindName, 0);
@@ -154,43 +160,63 @@ final class SummaryItem {
 
     // ---- The same, but for one thing ------------------------------------------------------
 
-    /** It is new: the owner has neither seen it nor put it away. */
+    /** It is new: the owner has neither seen it nor put it away, now or until later. */
     boolean waits() {
-        return !seen && done == 0;
+        return !seen && done == 0 && remindAt == 0;
+    }
+
+    /** The owner put it away until a time of their choice. */
+    boolean isLater() {
+        return remindAt != 0;
+    }
+
+    /** The owner still wants to see it, now or later. So it is not among the first to go when there is too much. */
+    boolean isWanted() {
+        return waits() || isLater();
     }
 
     SummaryItem asSeen() {
-        return with(true, 0, at, chatName, place, number);
+        return with(true, 0, 0, at, chatName, place, number);
     }
 
     SummaryItem asDone(long time) {
-        return with(false, Math.max(1, time), at, chatName, place, number);
+        return with(false, Math.max(1, time), 0, at, chatName, place, number);
+    }
+
+    /** @param time when it comes back */
+    SummaryItem asLater(long time) {
+        return with(false, 0, Math.max(1, time), at, chatName, place, number);
     }
 
     SummaryItem asNew() {
-        return with(false, 0, at, chatName, place, number);
+        return with(false, 0, 0, at, chatName, place, number);
+    }
+
+    /** What the owner did with another copy of it, done with this one too. */
+    SummaryItem inTheStateOf(SummaryItem other) {
+        return with(other.seen, other.done, other.remindAt, at, chatName, place, number);
     }
 
     SummaryItem keptAt(long time) {
-        return with(seen, done, time, chatName, place, number);
+        return with(seen, done, remindAt, time, chatName, place, number);
     }
 
     SummaryItem inPlace(long other) {
-        return with(seen, done, at, chatName, other, number);
+        return with(seen, done, remindAt, at, chatName, other, number);
     }
 
     SummaryItem inChat(String name) {
-        return with(seen, done, at, name, place, number);
+        return with(seen, done, remindAt, at, name, place, number);
     }
 
     SummaryItem numbered(long next) {
-        return with(seen, done, at, chatName, place, next);
+        return with(seen, done, remindAt, at, chatName, place, next);
     }
 
     /** The same words, but sent anew. Only for one without a time to trust, or its mark would tell that by itself. */
     SummaryItem sentAnew() {
-        return new SummaryItem(app, who, sender, text, kind, withheld, own, cut, late, seen, done, at, sent,
-                LogEntry.markOf("anew", "" + mark, "" + sent), markWithoutTime, thread, chatName, place, kindId,
+        return new SummaryItem(app, who, sender, text, kind, withheld, own, cut, late, seen, done,
+                remindAt, at, sent, LogEntry.markOf("anew", "" + mark, "" + sent), markWithoutTime, thread, chatName, place, kindId,
                 kindName, number);
     }
 
@@ -199,12 +225,18 @@ final class SummaryItem {
         return LogEntry.markOf("words", "" + place, who, text, "" + withheld);
     }
 
-    private SummaryItem with(boolean isSeen, long doneAt, long time, String name, long inPlace, long next) {
-        return new SummaryItem(app, who, sender, text, kind, withheld, own, cut, late, isSeen, doneAt, time, sent,
-                mark, markWithoutTime, thread, name, inPlace, kindId, kindName, next);
+    private SummaryItem with(boolean isSeen, long doneAt, long later, long time, String name, long inPlace,
+            long next) {
+        return new SummaryItem(app, who, sender, text, kind, withheld, own, cut, late, isSeen, doneAt, later, time,
+                sent, mark, markWithoutTime, thread, name, inPlace, kindId, kindName, next);
     }
 
-    /** Whether it says the same as another one that is still waiting in the same place, as far as a first line goes. */
+    /** The same, and to the last letter. */
+    boolean saysExactlyTheSameAs(SummaryItem other) {
+        return saysTheSameAs(other) && text.equals(other.text);
+    }
+
+    /** Whether it says the same as another one in the same place, as far as a first line goes. */
     boolean saysTheSameAs(SummaryItem other) {
         return thread == other.thread && place == other.place && withheld == other.withheld && own == other.own
                 && who.equals(other.who)
@@ -241,6 +273,7 @@ final class SummaryItem {
         out.writeLong(number);
         out.writeLong(done);
         out.writeUTF(chatName);
+        out.writeLong(remindAt);
     }
 
     /**
@@ -248,8 +281,10 @@ final class SummaryItem {
      *
      * @param withKind false for one from 0.3.169, which did not know what kind of notification it was
      * @param withDone false for one from before there was a Done and an id to open the chat with
+     * @param withLater false for one from before there were reminders
      */
-    static SummaryItem read(DataInputStream in, boolean withKind, boolean withDone) throws IOException {
+    static SummaryItem read(DataInputStream in, boolean withKind, boolean withDone, boolean withLater)
+            throws IOException {
         String app = in.readUTF();
         String who = in.readUTF();
         String sender = in.readUTF();
@@ -271,8 +306,9 @@ final class SummaryItem {
         long number = in.readLong();
         long done = withDone ? in.readLong() : 0;
         String chatName = withDone ? in.readUTF() : "";
-        SummaryItem item = new SummaryItem(app, who, sender, text, kind, withheld, own, cut, late, seen, done, at,
-                sent, mark, markWithoutTime, thread, chatName, place, kindId, kindName, number);
+        long remindAt = withLater ? in.readLong() : 0;
+        SummaryItem item = new SummaryItem(app, who, sender, text, kind, withheld, own, cut, late, seen, done,
+                remindAt, at, sent, mark, markWithoutTime, thread, chatName, place, kindId, kindName, number);
         if (item.number < 1 || item.number == Long.MAX_VALUE) {
             throw new IOException("A line of the Summary makes no sense");
         }

@@ -30,3 +30,5 @@ CommsActivity.java startIntentSender 1
 SummaryOpener.java startIntentSender 1
 SummaryOpener.java startShortcut 1
 SummaryOpener.java ACTION_APP_NOTIFICATION_SETTINGS 1
+# Android's own page with the notifications of OwnBridge itself, when the owner wants ours and Android does not allow them.
+SettingsActivity.java ACTION_APP_NOTIFICATION_SETTINGS 1

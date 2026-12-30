@@ -42,8 +42,10 @@ final class SummaryBook {
     static final int BYTES_A_PAGE = 64 * 1024;
     private static final String PAGE = "summary.page.";
     private static final String OVER = "summary.over";
-    /** Since the lines can be done, and know their chat's id. An older page is read, and written as this. */
-    private static final int FORMAT = 3;
+    /** Since the lines can come back later. An older page is read, and written as this. */
+    private static final int FORMAT = 4;
+    /** Since they can be done, and know their chat's id. */
+    private static final int FORMAT_WITHOUT_LATER = 3;
     private static final int FORMAT_WITHOUT_DONE = 2;
     private static final int FORMAT_WITHOUT_KINDS = 1;
     private static final int FORMAT_OF_OVER = 1;
@@ -59,10 +61,15 @@ final class SummaryBook {
      */
     private static final long QUIET_BEFORE_NEWS_MS = 60_000;
     private static final int MOST_POSTED = 2_000;
+    /** The longest that the owner can choose for a reminder. */
+    static final int MOST_HOURS = 8;
+    static final long HOUR_MS = 60 * 60 * 1000L;
+    /** One that is further ahead was set while the clock was wrong. The clock can also be put right by a little. */
+    private static final long TOO_FAR_AHEAD_MS = (MOST_HOURS + 1) * HOUR_MS;
 
     /** What goes first when there is too much: what was seen or done, and then what came first. */
     private static final Comparator<SummaryItem> FIRST_TO_GO =
-            Comparator.comparing(SummaryItem::waits).thenComparingLong(each -> each.number);
+            Comparator.comparing(SummaryItem::isWanted).thenComparingLong(each -> each.number);
 
     private static final class Page {
         final int place;
@@ -149,7 +156,7 @@ final class SummaryBook {
             unsaved.add(place);
             SummaryItem kept = other.items.get(each.mark);
             if (!each.waits() && kept.waits()) {
-                replace(other, each.seen ? kept.asSeen() : kept.asDone(each.done));
+                replace(other, kept.inTheStateOf(each));
             }
         }
     }
@@ -246,7 +253,13 @@ final class SummaryBook {
             stillThere(item);
             return item.mark;
         }
-        SummaryItem same = waitingWithTheSameWords(item);
+        SummaryItem same = any(each -> each.waits() && each.saysTheSameAs(item));
+        // Not without words, because then nobody can tell whether it says the same.
+        SummaryItem later = same != null || item.withheld != LogEntry.Withheld.NOTHING ? null
+                : any(each -> each.isLater() && each.saysExactlyTheSameAs(item));
+        if (later != null) {
+            return later.mark; // The owner does not want to hear this before then.
+        }
         if (again && !isAnotherCode(item)
                 && (same != null ? same.text.equals(item.text) : knowsMark(words) && !afterAPause)) {
             // An app can post the same every second, and that must cost nothing.
@@ -298,7 +311,8 @@ final class SummaryBook {
     }
 
     /**
-     * For words without a time to tell them apart: not if they are here and still wait. What was found on waking can
+     * For words without a time to tell them apart: not if they are here and still wait. Those in
+     * Later do not count: Android puts the same words in the place of any that it hides. What was found on waking can
      * be the old one, unless it was posted later than any that was seen.
      */
     private boolean isSentAgain(SummaryItem item, List<SummaryItem> before) {
@@ -326,10 +340,6 @@ final class SummaryBook {
         if (now.place != kept.place || !now.chatName.equals(kept.chatName)) {
             replace(page, now);
         }
-    }
-
-    private SummaryItem waitingWithTheSameWords(SummaryItem item) {
-        return any(each -> each.waits() && each.saysTheSameAs(item));
     }
 
     private void add(SummaryItem item) {
@@ -390,7 +400,7 @@ final class SummaryBook {
             }
             size -= each.size();
             remove(each);
-            countOver(1, each.waits() ? 1 : 0, now);
+            countOver(1, each.isWanted() ? 1 : 0, now);
         }
     }
 
@@ -412,7 +422,7 @@ final class SummaryBook {
         }
     }
 
-    // ---- Seen and done --------------------------------------------------------------------
+    // ---- Seen, done and later --------------------------------------------------------------------
 
     /** The notification in this place was opened, swiped away or taken back, and so all that waited in it is seen. */
     void seen(long place) {
@@ -429,15 +439,70 @@ final class SummaryBook {
     /**
      * The owner put these away. By their marks, so that one that just came in stays new.
      *
-     * @return those that did wait, for {@link #notDone}
+     * @return those that did wait or were in Later, for {@link #notDone}
      */
     List<Long> done(Collection<Long> marks, long now) {
-        return change(marks, SummaryItem::waits, each -> each.asDone(now));
+        return change(marks, SummaryItem::isWanted, each -> each.asDone(now));
     }
 
     /** Takes that back. They are new again, also if their notification went away meanwhile. */
     void notDone(Collection<Long> marks) {
         change(marks, each -> each.done != 0, SummaryItem::asNew);
+    }
+
+    /**
+     * The owner wants to be reminded of these. They are out of the way until then. Also for one that is in Later
+     * already, which then gets another time, and for one that was seen while the owner chose when.
+     *
+     * @param when by the phone's clock. All that get the same time are one reminder
+     * @return those that are still here, for {@link #notLater}
+     */
+    List<Long> later(Collection<Long> marks, long when) {
+        return change(marks, each -> true, each -> each.asLater(when));
+    }
+
+    /** Takes that back. They are new again at once. */
+    void notLater(Collection<Long> marks) {
+        change(marks, SummaryItem::isLater, SummaryItem::asNew);
+    }
+
+    /**
+     * Makes new again what is due. It has to be done here and not worked out while looking, or the page and the
+     * numbers elsewhere would not agree.
+     *
+     * @return the marks of what is due now, by the time it was to come back. Each of those times is one reminder
+     */
+    Map<Long, List<Long>> due(long now) {
+        Map<Long, List<Long>> due = new TreeMap<>();
+        if (now >= ShadowLog.CLOCK_IS_RIGHT) { // Or nobody knows what time it is.
+            for (SummaryItem each : those(each -> isDue(each.remindAt, now))) {
+                replace(where.get(each.mark), each.asNew());
+                due.computeIfAbsent(each.remindAt, time -> new ArrayList<>()).add(each.mark);
+            }
+        }
+        return due;
+    }
+
+    /** @param remindAt can be 0, for never */
+    static boolean isDue(long remindAt, long now) {
+        return remindAt != 0 && now >= ShadowLog.CLOCK_IS_RIGHT
+                && (remindAt <= now || remindAt > now + TOO_FAR_AHEAD_MS);
+    }
+
+    /** When the next one comes back, or 0. */
+    long nextReminder() {
+        return those(SummaryItem::isLater).stream().mapToLong(each -> each.remindAt).min().orElse(0);
+    }
+
+    /** Whether this message is here and new. */
+    boolean waits(long mark) {
+        Page page = where.get(mark);
+        return page != null && page.items.get(mark).waits();
+    }
+
+    /** The number of the last one that came in. After a restart it can start lower again. */
+    long lastNumber() {
+        return nextNumber - 1;
     }
 
     private List<Long> change(Collection<Long> marks, Predicate<SummaryItem> which, UnaryOperator<SummaryItem> how) {
@@ -668,7 +733,8 @@ final class SummaryBook {
             }
             List<SummaryItem> found = new ArrayList<>();
             for (int i = 0; i < many; i++) {
-                found.add(SummaryItem.read(in, format >= FORMAT_WITHOUT_DONE, format == FORMAT));
+                found.add(SummaryItem.read(in, format >= FORMAT_WITHOUT_DONE, format >= FORMAT_WITHOUT_LATER,
+                        format == FORMAT));
             }
             checkEnd(in);
             return found;

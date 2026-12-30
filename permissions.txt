@@ -1,3 +1,4 @@
 android.permission.EXPAND_STATUS_BAR
+android.permission.POST_NOTIFICATIONS
 android.permission.REQUEST_DELETE_PACKAGES
 android.permission.USE_BIOMETRIC

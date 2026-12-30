@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 package app.ownbridge;
 
+import android.Manifest;
 import android.app.AlertDialog;
 import android.content.Intent;
 import android.content.pm.PackageManager;
@@ -45,7 +46,7 @@ import java.util.concurrent.Executors;
  * app, the important things first. A tap on a line opens it out, with every message that is kept, in full. Its buttons
  * open the chat or the app, put the line away, and offer more. {@link SummaryLines} says what stands where.
  *
- * <p>Done and Open only touch the messages that were on the page, by their marks. One that comes in at that moment
+ * <p>Done, Open and Remind me later only touch the messages that were on the page, by their marks. One that comes in at that moment
  * stays new.
  *
  * <p>It shows strangers' words, so nobody can take a picture of this page and it is not seen among the recent apps.
@@ -54,6 +55,8 @@ import java.util.concurrent.Executors;
  */
 public final class SummaryActivity extends LookedActivity {
     private static final long NO_ANSWER_AFTER_MS = 5_000;
+    /** What the owner can choose for a reminder. The last is {@link SummaryBook#MOST_HOURS}. */
+    private static final int[] HOURS = {1, 4, SummaryBook.MOST_HOURS};
     /** After the lines moved, a second tap can land on another line, which nobody has read. */
     private static final long NO_TAPS_AFTER_MOVE_MS = 500;
     /** What was opened counts as seen if this page left the screen so soon after the tap. */
@@ -80,6 +83,8 @@ public final class SummaryActivity extends LookedActivity {
     /** What was just opened, and when, until it is known whether that worked. */
     private List<Long> opening = Collections.emptyList();
     private long openedAt;
+    /** Says again when the last reminder comes, once Android has the owner's answer about notifications. */
+    private Runnable sayReminder;
     /** Null until there was an answer. */
     private GuardianLog.SummaryLook look;
     private boolean unanswered;
@@ -133,7 +138,22 @@ public final class SummaryActivity extends LookedActivity {
     @Override
     protected void onResume() {
         super.onResume();
+        GuardianLog.remindersAreRead(this, () -> { });
+        GuardianLog.whenReminderIsDue(() -> main.post(this::refreshIfThere));
         refresh();
+    }
+
+    @Override
+    protected void onPause() {
+        GuardianLog.whenReminderIsDue(null);
+        GuardianLog.remindersAreRead(this, () -> { }); // Also for one that came while the page was open.
+        super.onPause();
+    }
+
+    private void refreshIfThere() {
+        if (!isDestroyed()) {
+            refresh();
+        }
     }
 
     @Override
@@ -224,29 +244,84 @@ public final class SummaryActivity extends LookedActivity {
     }
 
     private void putAway(SummaryLines.Line line) {
-        List<Long> marks = line.waiting();
+        List<Long> marks = line.atHand();
         List<Long> gone = Collections.synchronizedList(new ArrayList<>());
         GuardianLog.changeSummary(this, summary -> gone.addAll(summary.done(marks, System.currentTimeMillis())),
                 GuardianLogActivity.told(this, () -> {
-                    offerUndo(gone);
+                    offerUndo(getResources().getQuantityString(R.plurals.summary_done_many, gone.size(),
+                            gone.size()), gone, summary -> summary.notDone(gone));
                     refresh();
                 }));
     }
 
-    private void takeBack(List<Long> marks) {
-        hideUndo();
-        GuardianLog.changeSummary(this, summary -> summary.notDone(marks),
-                GuardianLogActivity.told(this, this::refresh));
+    /** Asks when. Only what was on the page then is put in Later, whatever comes in meanwhile. */
+    private void askWhen(SummaryLines.Line line) {
+        List<Long> marks = line.atHand();
+        long now = System.currentTimeMillis();
+        List<String> words = new ArrayList<>();
+        List<Integer> hours = new ArrayList<>();
+        for (int each : HOURS) {
+            if (line.staysFor(each, now)) {
+                hours.add(each);
+                words.add(getResources().getQuantityString(R.plurals.summary_in_hours, each, each,
+                        clock(now + each * SummaryBook.HOUR_MS)));
+            }
+        }
+        questions.ask(new AlertDialog.Builder(this)
+                .setTitle(R.string.summary_remind_title)
+                .setItems(words.toArray(new String[0]), (dialog, which) -> remind(marks,
+                        System.currentTimeMillis() + hours.get(which) * SummaryBook.HOUR_MS))
+                .setNegativeButton(android.R.string.cancel, null));
     }
 
-    /** Stays until the next Done or until the page is left, so nobody has to be quick. */
-    private void offerUndo(List<Long> marks) {
+    private void remind(List<Long> marks, long when) {
+        List<Long> put = Collections.synchronizedList(new ArrayList<>());
+        GuardianLog.changeSummary(this, summary -> put.addAll(summary.later(marks, when)),
+                GuardianLogActivity.told(this, () -> {
+                    Runnable say = () -> offerUndo(getString(OwnNotices.mayShow(this, OwnNotices.REMINDER_CHANNEL)
+                            ? R.string.summary_reminder_set : R.string.summary_reminder_silent, clock(when)), put,
+                            summary -> summary.notLater(put));
+                    say.run();
+                    refresh();
+                    if (!put.isEmpty() && OwnNotices.mayAsk(this)) {
+                        sayReminder = say;
+                        requestPermissions(new String[] {Manifest.permission.POST_NOTIFICATIONS}, 0);
+                    }
+                }));
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int number, String[] asked, int[] answers) {
+        if (answers.length > 0) { // Otherwise the question was cut short.
+            OwnNotices.answered(this, answers[0] == PackageManager.PERMISSION_GRANTED);
+            GuardianLog.noticeSettingsChanged(this);
+        }
+        if (sayReminder != null) {
+            sayReminder.run();
+        }
+    }
+
+    private void takeBack(List<Long> marks) {
+        change(summary -> summary.notDone(marks));
+    }
+
+    private void change(GuardianLog.SummaryChange change) {
+        hideUndo();
+        GuardianLog.changeSummary(this, change, GuardianLogActivity.told(this, this::refresh));
+    }
+
+    /**
+     * Stays until the next Done or reminder, or until the page is left, so nobody has to be quick.
+     *
+     * @param marks of what was changed. If nothing was, there is nothing to undo
+     */
+    private void offerUndo(String words, List<Long> marks, GuardianLog.SummaryChange back) {
         if (marks.isEmpty()) {
             return; // The second tap of two. The bar of the first one stays.
         }
         hideUndo();
         TextView said = new TextView(this);
-        said.setText(getResources().getQuantityString(R.plurals.summary_done_many, marks.size(), marks.size()));
+        said.setText(words);
         said.setTextSize(14);
         said.setTextColor(getColor(R.color.text));
         said.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
@@ -254,12 +329,13 @@ public final class SummaryActivity extends LookedActivity {
         Button undo = new Button(this, null, android.R.attr.borderlessButtonStyle);
         undo.setText(R.string.summary_undo);
         undo.setTextColor(getColor(R.color.text));
-        undo.setOnClickListener(view -> takeBack(marks));
+        undo.setOnClickListener(view -> change(back));
         undoBar.addView(undo);
         undoBar.setVisibility(View.VISIBLE);
     }
 
     private void hideUndo() {
+        sayReminder = null;
         undoBar.removeAllViews();
         undoBar.setVisibility(View.GONE);
     }
@@ -307,6 +383,15 @@ public final class SummaryActivity extends LookedActivity {
     private void showMore(SummaryLines.Line line) {
         List<String> words = new ArrayList<>();
         List<Runnable> actions = new ArrayList<>();
+        if (line.staysFor(HOURS[0], System.currentTimeMillis())) {
+            words.add(getString(line.fresh > 0 ? R.string.summary_remind : R.string.summary_remind_other));
+            actions.add(() -> askWhen(line));
+        }
+        List<Long> later = line.later();
+        if (!later.isEmpty()) {
+            words.add(getString(R.string.summary_not_later));
+            actions.add(() -> change(summary -> summary.notLater(later)));
+        }
         OwnerLists lists = look.lists;
         if (lists != null) {
             SummaryItem front = line.front();
@@ -332,6 +417,12 @@ public final class SummaryActivity extends LookedActivity {
                 .setTitle(OneLine.inQuotes(nameOf(line.app)))
                 .setItems(words.toArray(new String[0]), (dialog, which) -> actions.get(which).run())
                 .setNegativeButton(android.R.string.cancel, null));
+    }
+
+    /** Only the time if it is today. */
+    private String clock(long time) {
+        return DateUtils.formatDateTime(this, time, DateUtils.FORMAT_SHOW_TIME | (DateUtils.isToday(time) ? 0
+                : DateUtils.FORMAT_SHOW_DATE | DateUtils.FORMAT_SHOW_WEEKDAY | DateUtils.FORMAT_ABBREV_ALL));
     }
 
     private String nameOf(String app) {
@@ -450,6 +541,7 @@ public final class SummaryActivity extends LookedActivity {
                 group(R.string.summary_people, "", lines.peopleAndApps);
                 group(R.string.summary_rest, getString(R.string.summary_rest_note), lines.theRest);
             }
+            group(R.string.summary_later, getString(R.string.summary_later_note), lines.later);
             if (!lines.seen.isEmpty()) {
                 Row fold = Row.heading(getString(R.string.summary_seen, lines.seen.size()),
                         getString(seenIsOpen ? R.string.summary_seen_close : R.string.summary_seen_open));
@@ -497,7 +589,7 @@ public final class SummaryActivity extends LookedActivity {
             for (Row each : shown) {
                 if (each.line != null && each.message == null) {
                     standing.add(each.line.key);
-                    standing.add(each.line.waiting());
+                    standing.add(each.line.atHand());
                 }
             }
             return standing;
@@ -561,6 +653,11 @@ public final class SummaryActivity extends LookedActivity {
                 counts.append(counts.length() > 0 ? " · " : "")
                         .append(getString(R.string.summary_messages, line.messages.size()));
             }
+            if (line.remindAt() != 0) {
+                counts.append(counts.length() > 0 ? " · " : "").append(getResources().getQuantityString(
+                        R.plurals.summary_comes_back, line.later().size(), line.later().size(),
+                        clock(line.remindAt())));
+            }
             String special = open ? "" : special(front, false);
             counts.append(counts.length() > 0 || special.isEmpty() ? special : special.substring(3));
             card.show(copyOf(icons.get(line.app)), getString(R.string.log_line, app, when(front)),
@@ -573,9 +670,10 @@ public final class SummaryActivity extends LookedActivity {
             SummaryCard.show(card.open, R.drawable.ic_open, getString(!place ? R.string.summary_open_app
                     : line.isChat() ? R.string.summary_open_chat : R.string.summary_open), button(() -> open(line)));
             List<Long> lastDone = line.lastDone();
-            if (line.fresh > 0) {
+            int atHand = line.atHand().size();
+            if (atHand > 0) {
                 SummaryCard.show(card.done, R.drawable.ic_done, getResources().getQuantityString(
-                        R.plurals.summary_done, line.fresh, line.fresh), button(() -> putAway(line)));
+                        R.plurals.summary_done, atHand, atHand), button(() -> putAway(line)));
             } else {
                 SummaryCard.show(card.done, R.drawable.ic_undo, getString(R.string.summary_not_done),
                         lastDone.isEmpty() ? null : button(() -> takeBack(lastDone)));
@@ -616,7 +714,9 @@ public final class SummaryActivity extends LookedActivity {
         /** Our own words about it, but for the time. */
         private String special(SummaryItem item, boolean inFull) {
             StringBuilder about = new StringBuilder();
-            if (inFull && !item.waits() && !item.own) {
+            if (inFull && item.isLater()) {
+                about.append(" · ").append(getString(R.string.summary_is_later, clock(item.remindAt)));
+            } else if (inFull && !item.waits() && !item.own) {
                 about.append(" · ").append(getString(item.seen ? R.string.summary_is_seen : R.string.summary_is_done));
             }
             if (item.own) {
@@ -631,11 +731,8 @@ public final class SummaryActivity extends LookedActivity {
             return about.toString();
         }
 
-        /** Only the time if it was today. */
         private String when(SummaryItem item) {
-            return DateUtils.formatDateTime(SummaryActivity.this, item.sent, DateUtils.FORMAT_SHOW_TIME
-                    | (DateUtils.isToday(item.sent) ? 0 : DateUtils.FORMAT_SHOW_DATE | DateUtils.FORMAT_SHOW_WEEKDAY
-                    | DateUtils.FORMAT_ABBREV_ALL));
+            return clock(item.sent);
         }
 
         /** Between quotes that the words themselves cannot end. */
