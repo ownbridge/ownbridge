@@ -35,7 +35,9 @@ final class NoticeQueue {
 
     /** What came in too fast to be read is looked for on the screen, once the rest is done. */
     private static final long CATCH_UP_AFTER_MS = 1_000;
+    /** Each time twice as long. After that the next notification of the app that can be kept begins it anew. */
     private static final long CATCH_UP_AGAIN_AFTER_MS = 10_000;
+    private static final int MOST_CATCH_UPS = 5;
 
     /** A notification as it is handed on: what was read of it, and what only Android understands. */
     private static final class Arrived {
@@ -69,6 +71,7 @@ final class NoticeQueue {
     private final NoticeSorter sorter = new NoticeSorter(plan);
     private final Clearer clearer;
     private boolean catchUpIsPlanned;
+    private int catchUps;
     /** The keys of summaries that wait, with how often, and those that went away meanwhile, with by whom. */
     private final Map<String, Integer> summaries = new HashMap<>();
     private final Map<String, WentAway.By> gone = new HashMap<>();
@@ -220,8 +223,10 @@ final class NoticeQueue {
                 // If this listener is no longer the one, the next one reads all when it wakes.
                 if (!apps.isEmpty() && Guardian.connectedNow() == listener) {
                     readWhatShows(listener, apps::contains);
-                    if (!copyOfBehind().isEmpty()) {
-                        planToCatchUp(listener, CATCH_UP_AGAIN_AFTER_MS);
+                    if (copyOfBehind().isEmpty()) {
+                        catchUps = 0;
+                    } else if (catchUps < MOST_CATCH_UPS) {
+                        planToCatchUp(listener, CATCH_UP_AGAIN_AFTER_MS << catchUps++);
                     }
                 }
             });
@@ -316,6 +321,9 @@ final class NoticeQueue {
         });
         if (!opened[0]) {
             turnedAway.incrementAndGet(); // It is lost, and counted once the store opens again.
+        } else if (!notice.late && isBehind(notice.app)) {
+            catchUps = 0;
+            planToCatchUp(listener, CATCH_UP_AFTER_MS);
         } else if (toClear && taken[0] != null) {
             clearer.saveAndClear(listener, notice, arrived.name, read[0], taken[0]);
         }

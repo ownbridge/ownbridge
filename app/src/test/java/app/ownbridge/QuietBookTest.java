@@ -227,6 +227,27 @@ public class QuietBookTest {
         assertEquals("[mail]", now().apps().toString());
     }
 
+    /** The owner stops the second while the first is being written down. */
+    @Test
+    public void twoStopsAtTheSameTimeBothHold() throws Exception {
+        start("chat", 8);
+        start("mail", 8);
+        start("bank", 8);
+        boolean[] did = new boolean[1];
+        book.stop(() -> {
+            if (!did[0]) {
+                did[0] = true;
+                book.stopNow("mail");
+            }
+            return memory;
+        }, "chat", NOW);
+        assertEquals("[bank]", book.known(NOW).without("chat").apps().toString());
+        book.stop(memory::open, "mail", NOW);
+        book.stop(memory::open, "chat", NOW);
+        restart();
+        assertEquals("[bank]", now().apps().toString());
+    }
+
     @Test
     public void ifNothingCanBeWrittenItStopsNowAndSaysSo() throws Exception {
         start("chat", 1);
@@ -262,7 +283,12 @@ public class QuietBookTest {
     public void aStopAfterTheTapOnStartCounts() throws Exception {
         int asked = book.stops();
         book.stopAll();
-        book.start(memory::open, "chat", 8, NOW, asked);
+        try {
+            book.start(memory::open, "chat", 8, NOW, asked);
+            fail("it says that it started");
+        } catch (StoreException right) {
+            // As it should.
+        }
         assertTrue(now().isEmpty());
         assertFalse(word.onPaper);
         restart();

@@ -132,7 +132,7 @@ final class QuietBook {
         }
         synchronized (this) {
             if (stops != asked) {
-                return;
+                throw new StoreException("Quiet did not start, because it was stopped meanwhile. Try again");
             }
             if (!outside.mayClear() && !outside.write(true)) {
                 outside.write(false);
@@ -144,11 +144,12 @@ final class QuietBook {
 
     /** Ends Quiet for one app. If that cannot be written down it ends for all. */
     Stopped stop(Store store, String app, Moment now) {
+        int asOf = stops(); // Before the writing, in which the owner can stop another one.
         QuietTimes left = now(store, now).without(app);
         if (!left.isEmpty()) {
             try {
                 store.records().put(RECORD, left.bytes());
-                use(left, stops());
+                use(left, asOf);
                 return Stopped.THAT_ONE;
             } catch (StoreException refused) {
                 return stopAll() || forget(store) ? Stopped.ALL_OF_THEM : Stopped.NOT_WRITTEN;

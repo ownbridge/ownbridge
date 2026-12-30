@@ -287,6 +287,20 @@ public class ClearRulesTest {
         assertEquals("shown again, and then swiped away", 1, waiting());
     }
 
+    /** Three in two seconds: the second waits its turn, and the third takes its place before that comes. */
+    @Test
+    public void whatWasReplacedWhileItWaitedStaysNewToo() {
+        long place = SummaryItem.placeOf("app", "key");
+        assertTrue(goes(whole("50 euro to X", NOW)));
+        assertTrue(goes(whole("900 euro to Y", NOW + 1)));
+        book.cleared(taken.marks, place);
+        assertTrue(goes(whole("Rates", NOW + 2)));
+        book.seen(place);
+        assertEquals(2, waiting());
+        assertTrue(book.newestFirst(NOW, null).stream().filter(SummaryItem::waits)
+                .allMatch(each -> each.text.contains("euro")));
+    }
+
     /** Or a noisy app would have a message here for each time. */
     @Test
     public void theSameWordsAgainAfterClearingAreStillOneLine() {
@@ -304,6 +318,14 @@ public class ClearRulesTest {
         family.chat = "Family";
         assertTrue(goes(family));
         assertEquals("Bob", book.newestFirst(NOW, null).get(0).sender);
+        family.chat = "Bob's party";
+        family.messages.set(0, from("Bo", "Me too", NOW - 5));
+        assertTrue(goes(family));
+        assertTrue(book.newestFirst(NOW, null).stream().anyMatch(each -> each.sender.equals("Bo")));
+        Notice counts = chat(from("Anna", "Hello", NOW - 4));
+        counts.title = "Anna (2 messages)";
+        assertTrue(goes(counts));
+        assertTrue(book.newestFirst(NOW, null).stream().noneMatch(each -> each.sender.equals("Anna")));
         assertTrue(goes(chat(from("Anna", "Hi", NOW - 4))));
         assertEquals("it is above it already", "", book.newestFirst(NOW, null).get(0).sender);
     }

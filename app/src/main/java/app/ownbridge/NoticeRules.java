@@ -196,11 +196,21 @@ final class NoticeRules {
         LogEntry.Level level = message.own ? LogEntry.Level.LEFT_ALONE
                 : chatLevel(notice, group, rules);
         // In a chat with one person the name is above it already. If it is not, nobody would know who wrote this.
-        boolean named = group || !chat.contains(sender.trim());
+        boolean named = group || !isNameOf(chat, sender.trim());
         return new LogEntry(notice.app, chat, named && !message.own ? sender : "", line,
                 category(notice), level, why, message.own, notice.late, now,
                 trusted ? Math.min(message.sent, notice.posted) : notice.posted, mark, trusted ? 0 : withoutTime)
                 .inChat(chatOf(notice, all), group);
+    }
+
+    /** Whether the chat is called after this person. Some apps put a count behind that, such as "Anna (2 messages)". */
+    private static boolean isNameOf(String chat, String person) {
+        String title = chat.trim();
+        if (!title.startsWith(person)) {
+            return false;
+        }
+        String rest = title.substring(person.length()).trim();
+        return rest.isEmpty() || rest.startsWith("(");
     }
 
     /** What the owner chose for this chat, or else what is usual. */
