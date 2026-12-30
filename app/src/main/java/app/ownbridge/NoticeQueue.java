@@ -188,6 +188,13 @@ final class NoticeQueue {
 
     // ---- Behind ---------------------------------------------------------------------------
 
+    /** Whether something of any app came in that nobody has read yet. For any thread. */
+    boolean isBehind() {
+        synchronized (waiting) {
+            return !behind.isEmpty();
+        }
+    }
+
     private boolean isBehind(String app) {
         synchronized (waiting) {
             return behind.containsKey(app);
@@ -294,24 +301,30 @@ final class NoticeQueue {
     private void putInLog(GuardianListener listener, Arrived arrived) {
         Notice notice = arrived.notice;
         long now = System.currentTimeMillis();
-        boolean toClear = clearer.wants(listener, notice) && !isBehind(notice.app);
-        notice.toClear = toClear;
+        ClearRules.Why[] why = {ClearRules.Why.STAYS};
+        boolean[] withoutWords = new boolean[1];
         NoticeRules.Kept[] read = new NoticeRules.Kept[1];
         SummaryBook.Taken[] taken = new SummaryBook.Taken[1];
         boolean[] opened = new boolean[1];
         log.with(listener, shadow -> {
             opened[0] = true;
             int missed = turnedAway.getAndSet(0);
+            why[0] = isBehind(notice.app) ? ClearRules.Why.STAYS : clearer.wants(listener, notice, shadow.book());
+            boolean toClear = why[0] != ClearRules.Why.STAYS;
+            notice.toClear = toClear;
             NoticeRules.Kept kept = sorter.sort(notice, shadow.book().rules(), now);
             // The Summary first. That is only in memory until it is saved, so a full phone cannot stop it here.
             SummaryBook summary = log.summary();
             long summaryErasedAt = LogNotes.summaryErasedAt(listener, now);
             summary.countOver(missed, now);
-            if (kept.withoutWords) { // It stays on the screen, and a line without words is of no use to anybody.
+            withoutWords[0] = toClear && kept.withoutWords
+                    && clearer.mayGoWithoutWords(listener, notice, shadow.book());
+            if (kept.withoutWords && !withoutWords[0]) { // It stays on the screen, and a line without words is of no use to anybody.
                 log.links().put(0, arrived.link, notice.summary);
             } else {
                 read[0] = kept;
-                taken[0] = summary.take(kept, toClear && !kept.incomplete, item -> shadow.mayKeep(item, summaryErasedAt, now));
+                taken[0] = summary.take(kept, toClear && (!kept.incomplete || withoutWords[0]),
+                        item -> shadow.mayKeep(item, summaryErasedAt, now));
                 if (!kept.items.isEmpty() || !notice.summary) { // Else the others in its pack said it all.
                     log.links().put(taken[0].last, arrived.link, notice.summary);
                 }
@@ -324,8 +337,8 @@ final class NoticeQueue {
         } else if (!notice.late && isBehind(notice.app)) {
             catchUps = 0;
             planToCatchUp(listener, CATCH_UP_AFTER_MS);
-        } else if (toClear && taken[0] != null) {
-            clearer.saveAndClear(listener, notice, arrived.name, read[0], taken[0]);
+        } else if (why[0] != ClearRules.Why.STAYS && taken[0] != null) {
+            clearer.saveAndClear(listener, notice, arrived.name, read[0], taken[0], why[0], withoutWords[0]);
         }
         log.saveSoon(listener);
         log.tidy(listener);

@@ -17,41 +17,58 @@ public class NewsTest {
     private static final RuleBook.State KNOWN = RuleBook.State.KNOWN;
     private static final RuleBook.State LOST = RuleBook.State.LOST;
 
+    private static News of(GuardianState.Status guardian, StoreTrouble store, boolean looked, LogWatch.State log,
+            RuleBook.State rules) {
+        return News.of(guardian, store, looked, log, rules, ClearingState.OFF, true);
+    }
+
+    @Test
+    public void withClearingOnAllIsOnlyQuietIfThatWorksAndAllIsRead() {
+        assertEquals(News.ALL_QUIET, News.of(AWAKE, GOOD, true, WORKS, KNOWN, ClearingState.ON, true));
+        assertEquals(News.NONE, News.of(AWAKE, GOOD, true, WORKS, KNOWN, ClearingState.ON, false));
+        assertEquals(News.NONE, News.of(AWAKE, GOOD, true, WORKS, KNOWN, ClearingState.NOT_KNOWN, true));
+        assertEquals(News.CLEARING_PAUSED, News.of(AWAKE, GOOD, true, WORKS, KNOWN, ClearingState.PAUSED, true));
+        assertEquals("the reason comes first", News.LISTS_LOST,
+                News.of(AWAKE, GOOD, true, WORKS, RuleBook.State.LISTS_LOST, ClearingState.PAUSED, true));
+        assertEquals("nothing is cleared, so it does not matter", News.ALL_QUIET,
+                News.of(AWAKE, GOOD, true, WORKS, KNOWN, ClearingState.OFF, false));
+    }
+
     @Test
     public void onlyAGuardianThatIsAwakeCanSayThatAllIsQuiet() {
         for (GuardianState.Status each : GuardianState.Status.values()) {
             News expected = each == AWAKE ? News.ALL_QUIET
                     : each == GuardianState.Status.ASLEEP ? News.ASLEEP : News.NONE;
-            assertEquals(expected, News.of(each, GOOD, true, WORKS, KNOWN));
+            assertEquals(expected, of(each, GOOD, true, WORKS, KNOWN));
         }
     }
 
     @Test
     public void whatNobodyLookedAtIsNotQuiet() {
-        assertEquals(News.NONE, News.of(AWAKE, GOOD, false, WORKS, KNOWN));
-        assertEquals(News.NONE, News.of(AWAKE, GOOD, true, LogWatch.State.NOT_KNOWN, KNOWN));
-        assertEquals(News.NONE, News.of(AWAKE, GOOD, true, WORKS, RuleBook.State.LOOK_AGAIN));
+        assertEquals(News.NONE, of(AWAKE, GOOD, false, WORKS, KNOWN));
+        assertEquals(News.NONE, of(AWAKE, GOOD, true, LogWatch.State.NOT_KNOWN, KNOWN));
+        assertEquals(News.NONE, of(AWAKE, GOOD, true, WORKS, RuleBook.State.LOOK_AGAIN));
     }
 
     @Test
     public void theWorstComesFirst() {
         assertEquals(News.ASLEEP,
-                News.of(GuardianState.Status.ASLEEP, StoreTrouble.GONE, true, STOPPED, LOST));
-        assertEquals(News.STORE_TROUBLE, News.of(AWAKE, StoreTrouble.NOT_SURE, true, STOPPED, LOST));
-        assertEquals(News.LOG_STOPPED, News.of(AWAKE, GOOD, true, STOPPED, LOST));
-        assertEquals(News.RULES_LOST, News.of(AWAKE, GOOD, true, WORKS, LOST));
-        assertEquals(News.RULES_NOT_TRUSTED, News.of(AWAKE, GOOD, true, WORKS, RuleBook.State.NOT_TRUSTED));
-        assertEquals(News.LISTS_LOST, News.of(AWAKE, GOOD, true, WORKS, RuleBook.State.LISTS_LOST));
+                of(GuardianState.Status.ASLEEP, StoreTrouble.GONE, true, STOPPED, LOST));
+        assertEquals(News.STORE_TROUBLE, of(AWAKE, StoreTrouble.NOT_SURE, true, STOPPED, LOST));
+        assertEquals(News.LOG_STOPPED, of(AWAKE, GOOD, true, STOPPED, LOST));
+        assertEquals(News.RULES_LOST, of(AWAKE, GOOD, true, WORKS, LOST));
+        assertEquals(News.RULES_NOT_TRUSTED, of(AWAKE, GOOD, true, WORKS, RuleBook.State.NOT_TRUSTED));
+        assertEquals(News.LISTS_LOST, of(AWAKE, GOOD, true, WORKS, RuleBook.State.LISTS_LOST));
     }
 
     @Test
     public void storageTroubleIsToldAlsoWithoutAccess() {
-        assertEquals(News.STORE_TROUBLE, News.of(OFF, StoreTrouble.GONE, true, WORKS, KNOWN));
+        assertEquals(News.STORE_TROUBLE, of(OFF, StoreTrouble.GONE, true, WORKS, KNOWN));
     }
 
     @Test
     public void aGuardianWithoutAccessDoesNotAskForItsLogOrRules() {
-        assertEquals(News.NONE, News.of(OFF, GOOD, true, STOPPED, LOST));
+        assertEquals(News.NONE, of(OFF, GOOD, true, STOPPED, LOST));
     }
 
     @Test

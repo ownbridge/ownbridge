@@ -9,6 +9,7 @@ import android.os.SystemClock;
 import android.service.notification.StatusBarNotification;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -20,7 +21,8 @@ import java.util.concurrent.TimeUnit;
 import java.util.function.Predicate;
 
 /**
- * Takes notifications away from the screen, of the apps that the owner put on Quiet. This is the only place that does.
+ * Takes notifications away from the screen: of the apps that the owner put on Quiet, while clearing is on all that is
+ * not important by the owner's lists, and what the owner put away with Done. This is the only place that does.
  * Whether one may go is up to {@link ClearRules}, and when is up to {@link ClearPlan}. Nothing goes before the
  * {@link SummaryBook} has all of it and is saved, and at any doubt or fault it stays.
  *
@@ -43,13 +45,17 @@ final class Clearer {
         final List<Long> marks;
         /** What is new in the log. */
         final List<Long> logMarks;
+        /** The owner put away all that is in it. So it was seen, and does not count as cleared. */
+        final boolean isDone;
 
-        Attempt(GuardianListener listener, Notice notice, String name, List<Long> marks, List<Long> logMarks) {
+        Attempt(GuardianListener listener, Notice notice, String name, List<Long> marks, List<Long> logMarks,
+                boolean isDone) {
             this.listener = listener;
             this.notice = notice;
             this.name = name;
             this.marks = marks;
             this.logMarks = logMarks;
+            this.isDone = isDone;
         }
     }
 
@@ -104,27 +110,49 @@ final class Clearer {
         plan.posted(notice.key, when);
     }
 
-    /** Whether the owner wants it cleared and it is of a kind that may be. Asked before the Summary takes it in. */
-    boolean wants(GuardianListener listener, Notice notice) {
-        if (!GuardianLog.quietAsKept(listener).has(notice.app)
-                || notice.messages.isEmpty() && plan.isLeftAlone(notice.key, SystemClock.elapsedRealtime())) {
-            return false;
-        }
-        Set<String> hidden = HiddenWords.now(listener);
-        return ClearRules.mayGo(notice, canBeOpened(listener, notice.app), hidden);
+    /**
+     * Whether the owner wants it cleared, and why. Asked before the Summary takes it in.
+     *
+     * @param book how the owner's lists and the switch for clearing stand now
+     */
+    ClearRules.Why wants(GuardianListener listener, Notice notice, RuleBook book) {
+        return notice.messages.isEmpty() && plan.isLeftAlone(notice.key, SystemClock.elapsedRealtime())
+                ? ClearRules.Why.STAYS : decide(listener, notice, book);
     }
 
-    /** The Summary has it. Saves that, and then clears it, now or as soon as it no longer changes all the time. */
+    private static ClearRules.Why decide(GuardianListener listener, Notice notice, RuleBook book) {
+        boolean onQuiet = GuardianLog.quietAsKept(listener).has(notice.app);
+        boolean clearing = isClearing(listener, book);
+        return !onQuiet && !clearing ? ClearRules.Why.STAYS : ClearRules.decide(notice,
+                canBeOpened(listener, notice.app), HiddenWords.now(listener), onQuiet, clearing, book.lists());
+    }
+
+    private static boolean isClearing(Context context, RuleBook book) {
+        return QuietNotes.mayClearByLists(context) && book.clearing().worksWith(book.lists());
+    }
+
+    /** See {@link ClearRules#mayGoWithoutWords}. */
+    boolean mayGoWithoutWords(GuardianListener listener, Notice notice, RuleBook book) {
+        return ClearRules.mayGoWithoutWords(notice, isClearing(listener, book), book.lists());
+    }
+
+    /**
+     * The Summary has it. Saves that, and then clears it, now or as soon as it no longer changes all the time.
+     *
+     * @param why what {@link #wants} said
+     * @param withoutWords what {@link #mayGoWithoutWords} said
+     */
     void saveAndClear(GuardianListener listener, Notice notice, String name, NoticeRules.Kept kept,
-            SummaryBook.Taken taken) {
-        if (!ClearRules.allIsThere(kept, taken.found) || !log.saveNow(listener)) {
+            SummaryBook.Taken taken, ClearRules.Why why, boolean withoutWords) {
+        if (!ClearRules.allIsThere(kept, taken.found, withoutWords) || !log.saveNow(listener)) {
             return;
         }
         long now = SystemClock.elapsedRealtime();
         if (ClearRules.bringsNews(kept, taken.found)) {
             newsWaits.add(notice.key); // It can be posted once more before it is cleared, and is still news then.
         }
-        if (plan.leaveAlone(notice.key, notice.said(), notice.oneSound, newsWaits.contains(notice.key), now)) {
+        if (plan.leaveAlone(notice.key, notice.said(), notice.oneSound, newsWaits.contains(notice.key),
+                why == ClearRules.Why.QUIET ? ClearPlan.BACK_WITHIN_MS : ClearPlan.BACK_WITHIN_ON_LISTS_MS, now)) {
             if (plan.insists(notice.key, now)) {
                 insisting.put(notice.app, now + ClearPlan.HOUR_MS);
             }
@@ -136,7 +164,7 @@ final class Clearer {
                 logMarks.add(kept.entries.get(i).mark);
             }
         }
-        Attempt attempt = new Attempt(listener, notice, name, new ArrayList<>(taken.marks), logMarks);
+        Attempt attempt = new Attempt(listener, notice, name, new ArrayList<>(taken.marks), logMarks, false);
         long wait = plan.waitFor(notice.key, now);
         if (wait == 0) {
             clear(attempt);
@@ -156,15 +184,69 @@ final class Clearer {
         Notice notice = attempt.notice;
         SummaryBook summary = log.summary();
         if (summary == null || !summary.holdsAll(attempt.marks) || isBehind.test(notice.app)
-                || !stillShows(attempt)
-                || !GuardianLog.quietAsKept(attempt.listener).has(notice.app)) { // Last, for a Stop at this moment.
+                || !stillShows(attempt) || !isStillWanted(attempt)) { // Last, for a Stop at this moment.
             return;
         }
+        ask(attempt);
+    }
+
+    private void ask(Attempt attempt) {
+        Notice notice = attempt.notice;
         asked.put(notice.key, attempt);
         try {
             attempt.listener.cancelNotification(attempt.name);
         } catch (RuntimeException refused) {
             asked.remove(notice.key); // It stays.
+        }
+    }
+
+    /** The owner can have stopped it, or changed a list, while it waited. */
+    private boolean isStillWanted(Attempt attempt) {
+        boolean[] wanted = new boolean[1];
+        log.with(attempt.listener, shadow -> wanted[0] =
+                decide(attempt.listener, attempt.notice, shadow.book()) != ClearRules.Why.STAYS);
+        return wanted[0];
+    }
+
+    /**
+     * The owner put these messages away, and that is saved. So a notification that still shows, and of which all is
+     * done now, can go too. What may never go stays, and so does one with something in it that is not in the Summary.
+     *
+     * @param marks of the messages
+     */
+    void takeAwayDone(GuardianListener listener, Collection<Long> marks) {
+        StatusBarNotification[] showing;
+        try {
+            showing = listener.getActiveNotifications();
+        } catch (RuntimeException noAnswer) {
+            return;
+        }
+        if (showing == null) {
+            return;
+        }
+        List<Attempt> done = new ArrayList<>();
+        log.with(listener, shadow -> {
+            Set<Long> places = log.summary().placesOf(marks);
+            Set<String> hidden = HiddenWords.now(listener);
+            for (StatusBarNotification each : showing) {
+                String app = each.getPackageName();
+                if (!listener.isForTheOwner(each)
+                        || !places.contains(SummaryItem.placeOf(app, NoticeReader.brief(each.getKey())))) {
+                    continue;
+                }
+                Notice notice = NoticeReader.read(each, false);
+                if (ClearRules.mayGo(notice, canBeOpened(listener, app), hidden) && !isBehind.test(app)
+                        && log.summary().isDone(NoticeRules.keep(notice, shadow.book().rules(),
+                        System.currentTimeMillis()))) {
+                    done.add(new Attempt(listener, notice, each.getKey(), new ArrayList<>(), new ArrayList<>(), true));
+                }
+            }
+        });
+        for (Attempt each : done) {
+            if (stillShows(each)) {
+                waiting.remove(each.notice.key);
+                ask(each);
+            }
         }
     }
 
@@ -196,6 +278,11 @@ final class Clearer {
         }
         Notice notice = attempt.notice;
         plan.cleared(key, notice.pack, notice.said(), SystemClock.elapsedRealtime());
+        if (attempt.isDone) {
+            waiting.remove(key);
+            newsWaits.remove(key);
+            return true;
+        }
         lastTook = Math.max(0, System.currentTimeMillis() - notice.posted);
         QuietNotes.countCleared(listener, notice.app);
         newsWaits.remove(key);

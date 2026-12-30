@@ -24,8 +24,7 @@ public final class HelpActivity extends LookedActivity {
                 R.string.level_buzz, R.string.help_buzz,
                 R.string.level_show, R.string.help_show,
                 R.string.level_digest, R.string.help_digest,
-                R.string.level_left_alone, R.string.help_left_alone,
-                R.string.help_would_be_hidden_title, R.string.help_would_be_hidden),
+                R.string.level_left_alone, R.string.help_left_alone),
         STATUS(R.string.help_status, R.string.help_status_intro,
                 R.string.awake, R.string.help_awake,
                 R.string.waking, R.string.help_waking,
@@ -66,8 +65,16 @@ public final class HelpActivity extends LookedActivity {
                 R.string.help_lists_chats_title, R.string.help_lists_chats,
                 R.string.help_lists_noisy_title, R.string.help_lists_noisy,
                 R.string.help_lists_always_title, R.string.help_lists_always,
-                R.string.help_lists_now_title, R.string.help_lists_now,
-                R.string.help_lists_later_title, R.string.help_lists_later);
+                R.string.help_lists_now_title, R.string.help_lists_now),
+        /** What still comes through must be what {@link ClearRules} says, and in the same order. */
+        CLEARING(R.string.clearing, R.string.help_clearing_intro,
+                R.string.help_clearing_stays_title, R.string.help_clearing_stays,
+                R.string.help_clearing_goes_title, R.string.help_clearing_goes,
+                R.string.help_clearing_stop_title, R.string.help_clearing_stop,
+                R.string.help_clearing_off_title, R.string.help_clearing_off,
+                R.string.help_quiet_sound_title, R.string.help_clearing_sound,
+                R.string.help_quiet_watch_title, R.string.help_quiet_watch,
+                R.string.help_quiet_limits_title, R.string.help_clearing_limits);
 
         final int name;
         final int intro;

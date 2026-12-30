@@ -259,6 +259,9 @@ guardian() {
   # Quiet: its page, the question, and the sign on the home screen.
   adb shell input keyevent KEYCODE_HOME; sleep 2; back
   tap_id tab_guardian; sleep 2; tap_id drawer_more; sleep 2; tap_id guardian_page; sleep 2
+  tap_text "Clear what is not important"; shot 8-clearing 5
+  if scroll_to "Start clearing"; then tap_text "Start clearing"; shot 8-clearing-question 2; back; fi
+  back; sleep 1
   tap_text "Quiet"; shot 8-quiet 4
   if scroll_to "Settings"; then
     tap_text "Settings"; shot 8-quiet-question 2

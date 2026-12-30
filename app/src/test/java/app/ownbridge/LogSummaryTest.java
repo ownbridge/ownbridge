@@ -32,7 +32,6 @@ public class LogSummaryTest {
         assertEquals(1, summary.all.at(LogEntry.Level.SHOW));
         assertEquals(1, summary.all.at(LogEntry.Level.LEFT_ALONE));
         assertEquals(0, summary.all.at(LogEntry.Level.RING));
-        assertEquals(2, summary.all.wouldBeHidden);
         assertEquals(1, summary.all.hidden);
         assertEquals(1, summary.all.codes);
         assertEquals(100, summary.first);
@@ -43,7 +42,6 @@ public class LogSummaryTest {
         assertEquals(0, summary.apps.get(0).codes);
         assertEquals("com.bank", summary.apps.get(1).app);
         assertEquals(1, summary.apps.get(1).codes);
-        assertEquals(0, summary.apps.get(1).wouldBeHidden);
     }
 
     @Test

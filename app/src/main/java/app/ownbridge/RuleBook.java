@@ -27,6 +27,8 @@ final class RuleBook {
     static final String RULES = "guardian.rules";
     /** The name of the owner's two lists among the guarded settings. */
     static final String LISTS = "guardian.lists";
+    /** The name of the switch for clearing among the guarded settings. */
+    static final String CLEARING = "guardian.clearing";
     /** The record that the list of apps to leave out had up to 0.3.96. */
     static final String OLD_LIST = "log.choices";
 
@@ -55,6 +57,8 @@ final class RuleBook {
     private GuardianRules rules;
     /** Null if they are not known. */
     private OwnerLists lists;
+    /** Off if it is not known. */
+    private Clearing clearing = Clearing.OFF;
     /** False if there are no rules in the store yet, not even empty ones. */
     private boolean kept;
     /** The old list is there and could not be read. That can be damage, or one bad moment. */
@@ -86,6 +90,11 @@ final class RuleBook {
         return lists;
     }
 
+    /** What the owner chose about clearing. Off if it is not known, or if it makes no sense to this OwnBridge. */
+    Clearing clearing() {
+        return clearing;
+    }
+
     /** The rules are known, but there are lists that make no sense to this OwnBridge. They may be from a newer one. */
     boolean listsAreLost() {
         return state == State.KNOWN && lists == null;
@@ -101,6 +110,7 @@ final class RuleBook {
         state = State.LOOK_AGAIN;
         rules = null;
         lists = null;
+        clearing = Clearing.OFF;
     }
 
     /** Looks how things stand if that is not known. Throws if it still cannot be told. */
@@ -169,6 +179,35 @@ final class RuleBook {
         }
     }
 
+    /** Switches clearing on or off. If this throws, the same goes as for {@link #save}. */
+    void changeClearing(Clearing next) throws StoreException {
+        lookIfNeeded();
+        if (state != State.KNOWN) {
+            throw new StoreException(state == State.NOT_TRUSTED ? NOT_TRUSTED_WORDS
+                    : "The Guardian's rules cannot be read");
+        }
+        if (next.on && !next.worksWith(lists)) {
+            throw new StoreException(lists == null ? "Your lists cannot be read" : "Your white list is empty");
+        }
+        // With something else among the guarded settings, rules that are not there yet would look lost.
+        finishTheMove();
+        keep();
+        StoreException trouble = null;
+        try {
+            guarded.put(CLEARING, next.bytes());
+        } catch (StoreException failed) {
+            trouble = failed;
+        }
+        try {
+            look();
+        } catch (StoreException noAnswer) {
+            throw trouble != null ? trouble : noAnswer;
+        }
+        if (state != State.KNOWN || !Arrays.equals(next.bytes(), clearing.bytes())) {
+            throw trouble != null ? trouble : new StoreException("The switch for clearing was not saved");
+        }
+    }
+
     /** The owner starts again with empty lists, because they cannot be read. The rules stay. */
     void startListsAgain() throws StoreException {
         lookAgain();
@@ -183,6 +222,11 @@ final class RuleBook {
         // With something else among the guarded settings, rules that are not there yet would look lost.
         finishTheMove();
         keep();
+        // A white list that becomes empty may be an accident, and with clearing on nothing would ring any more. First,
+        // so that it is never on with a list that is lost.
+        if (clearing.on && next.white().isEmpty() && (lists == null || !lists.white().isEmpty())) {
+            changeClearing(Clearing.OFF);
+        }
         byte[] bytes = next.bytes();
         StoreException trouble = null;
         try {
@@ -224,6 +268,9 @@ final class RuleBook {
                 throw new StoreException("The Guardian's rules cannot be read right now. Try again");
             }
             save(GuardianRules.NONE);
+            if (clearing.on) { // It was chosen with other rules.
+                changeClearing(Clearing.OFF);
+            }
         }
     }
 
@@ -269,10 +316,12 @@ final class RuleBook {
         }
         byte[] saved = guarded.get(RULES);
         byte[] savedLists = guarded.get(LISTS);
+        byte[] savedClearing = guarded.get(CLEARING);
         if (saved != null) {
             try {
                 know(GuardianRules.read(saved), true);
                 lists = readLists(savedLists);
+                clearing = readClearing(savedClearing);
                 oldListWasGood = false; // It is of no use any more.
                 removeOldList();
             } catch (IOException fromANewerOne) {
@@ -291,6 +340,15 @@ final class RuleBook {
             return saved == null ? OwnerLists.NONE : OwnerLists.read(saved);
         } catch (IOException fromANewerOne) {
             return null;
+        }
+    }
+
+    /** In doubt it is off, and then everything rings. */
+    private static Clearing readClearing(byte[] saved) {
+        try {
+            return saved == null ? Clearing.OFF : Clearing.read(saved);
+        } catch (IOException fromANewerOne) {
+            return Clearing.OFF;
         }
     }
 

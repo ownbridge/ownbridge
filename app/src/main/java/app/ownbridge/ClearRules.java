@@ -37,7 +37,72 @@ final class ClearRules {
         }
     }
 
+    /** Why a notification may go, or that it stays. */
+    enum Why {
+        STAYS,
+        /** The owner put its app on Quiet. */
+        QUIET,
+        /** Clearing is on, and by the owner's lists it is not important. */
+        LISTS
+    }
+
     private ClearRules() {
+    }
+
+    /**
+     * What the owner wants with it. The first that fits counts: what may never go stays, then Quiet, and then the
+     * lists. If this order changes, the help pages must too.
+     *
+     * @param onQuiet its app is on Quiet now
+     * @param clearing the owner has clearing on, and it can work
+     * @param lists the owner's lists, or null if nobody can tell now what is on them. Then only Quiet clears
+     */
+    static Why decide(Notice notice, boolean canBeOpened, Set<String> hidden, boolean onQuiet, boolean clearing,
+            OwnerLists lists) {
+        if (!isOfAKindToGo(notice, canBeOpened, hidden)) {
+            return Why.STAYS;
+        }
+        if (notice.secret) {
+            return mayGoWithoutWords(notice, clearing, lists) ? Why.LISTS : Why.STAYS;
+        }
+        if (onQuiet) {
+            return Why.QUIET;
+        }
+        return clearing && lists != null && !isWanted(notice.app, notice.kindId, notice.chatId, isChat(notice),
+                notice.category, lists) ? Why.LISTS : Why.STAYS;
+    }
+
+    /**
+     * Whether it is one that still shows and makes its sound while clearing is on.
+     *
+     * @param chat the id of its chat, or 0 if its app gives none
+     */
+    static boolean isWanted(String app, long kind, long chat, boolean isChat, String category, OwnerLists lists) {
+        OwnerLists.Verdict verdict = lists.say(app, kind, chat);
+        if (verdict == OwnerLists.Verdict.WHITE || isChat && chat == 0 && lists.hasChatOf(app)) {
+            return true; // Without an id nobody can tell whether it is the chat that is on the white list.
+        }
+        // Or a calendar would tell of a meeting in silence.
+        return isReminder(category) && verdict != OwnerLists.Verdict.BLACK;
+    }
+
+    /** That is what its app calls it. */
+    static boolean isReminder(String category) {
+        return category.equals("reminder") || category.equals("event");
+    }
+
+    /**
+     * Whether it may go although none of its words may be kept, such as those of a login code. Then the Summary says
+     * only which app it was, and when. That is for an app or a kind that the owner put on the black list, and never
+     * for a chat.
+     */
+    static boolean mayGoWithoutWords(Notice notice, boolean clearing, OwnerLists lists) {
+        return clearing && lists != null && !isChat(notice) && !lists.hasChatOf(notice.app)
+                && lists.say(notice.app, notice.kindId, notice.chatId) == OwnerLists.Verdict.BLACK;
+    }
+
+    private static boolean isChat(Notice notice) {
+        return !notice.messages.isEmpty() || notice.category.equals("msg");
     }
 
     /**
@@ -49,8 +114,13 @@ final class ClearRules {
      *     can tell, and then nothing goes
      */
     static boolean mayGo(Notice notice, boolean canBeOpened, Set<String> hidden) {
-        return canBeOpened && hidden != null && !isHidden(notice, hidden) && notice.kind == Notice.Kind.OTHER && notice.clearable && !notice.lasting
-                && !notice.mustStay && !notice.notUnderstood && !notice.secret && !notice.ownLayout
+        return isOfAKindToGo(notice, canBeOpened, hidden) && !notice.secret;
+    }
+
+    private static boolean isOfAKindToGo(Notice notice, boolean canBeOpened, Set<String> hidden) {
+        return canBeOpened && hidden != null && !isHidden(notice, hidden) && notice.kind == Notice.Kind.OTHER
+                && notice.clearable && !notice.lasting
+                && !notice.mustStay && !notice.notUnderstood && !notice.ownLayout
                 && !notice.summary // The whole pack would go with it, also what we have not heard of yet.
                 && !notice.late;
     }
@@ -77,8 +147,12 @@ final class ClearRules {
      * Whether the Summary has all of it. A picture is not in there, but then the line says that there was more.
      *
      * @param found what became of each of {@link NoticeRules.Kept#items}, in the same order
+     * @param withoutWords what {@link #mayGoWithoutWords} says about it
      */
-    static boolean allIsThere(NoticeRules.Kept kept, List<Found> found) {
+    static boolean allIsThere(NoticeRules.Kept kept, List<Found> found, boolean withoutWords) {
+        if (kept.withoutWords && withoutWords) { // Then a line that says so is all there is to have.
+            return found.size() == 1 && (found.get(0).there == There.NEW || found.get(0).there == There.WAITS);
+        }
         if (kept.withoutWords || kept.incomplete || found.isEmpty() || found.size() != kept.items.size()) {
             return false;
         }

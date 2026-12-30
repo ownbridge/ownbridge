@@ -615,4 +615,137 @@ public class RuleBookTest {
         book.startAgain();
         assertEquals(RuleBook.State.KNOWN, store.open(false).state());
     }
+
+    // ---- The switch for clearing ----------------------------------------------------------
+
+    private static final OwnerLists.Entry IMPORTANT = OwnerLists.Entry.chat("chat", 5, "Anna", false);
+
+    private RuleBook clearing(boolean emptyIsMeant) throws StoreException {
+        RuleBook book = store.open(true);
+        if (!emptyIsMeant) {
+            book.changeLists(OwnerLists.NONE.with(IMPORTANT, true));
+        }
+        book.changeClearing(Clearing.on(emptyIsMeant));
+        return book;
+    }
+
+    @Test
+    public void theSwitchForClearingComesBackAndLeavesTheRestAlone() throws Exception {
+        RuleBook book = store.open(true);
+        assertFalse("off until the owner puts it on", book.clearing().on);
+        book.change(some());
+        book.changeLists(OwnerLists.NONE.with(IMPORTANT, true));
+        book.changeClearing(Clearing.on(false));
+        RuleBook again = store.open(false);
+        assertTrue(again.clearing().on);
+        assertArrayEquals(some().bytes(), again.rules().bytes());
+        assertEquals(1, again.lists().white().size());
+        again.changeClearing(Clearing.OFF);
+        assertFalse(store.open(false).clearing().on);
+    }
+
+    @Test
+    public void itDoesNotGoOnWithAWhiteListThatIsEmptyByAccident() throws Exception {
+        RuleBook book = store.open(true);
+        try {
+            book.changeClearing(Clearing.on(false));
+            throw new AssertionError("the white list is empty");
+        } catch (StoreException refused) {
+            assertFalse(store.open(true).clearing().on);
+        }
+        book.changeClearing(Clearing.on(true));
+        assertTrue(store.open(false).clearing().on);
+    }
+
+    @Test
+    public void aWhiteListThatBecomesEmptySwitchesItOff() throws Exception {
+        RuleBook book = clearing(false);
+        OwnerLists.Entry shop = OwnerLists.Entry.app("shop");
+        book.changeLists(book.lists().with(shop, true));
+        book.changeLists(book.lists().without(IMPORTANT));
+        assertTrue("something is left", book.clearing().on);
+        book.changeLists(book.lists().with(shop, false));
+        assertFalse("it went to the black list", book.clearing().on);
+        assertFalse(store.open(false).clearing().on);
+    }
+
+    @Test
+    public void emptyOnPurposeStaysOnUntilItIsEmptyByAccident() throws Exception {
+        RuleBook book = clearing(true);
+        book.changeLists(book.lists().with(OwnerLists.Entry.app("shop"), false));
+        assertTrue("it was empty before", book.clearing().on);
+        book.changeLists(book.lists().with(IMPORTANT, true));
+        assertTrue(book.clearing().on);
+        book.changeLists(book.lists().without(IMPORTANT));
+        assertFalse("now it became empty", book.clearing().on);
+    }
+
+    @Test
+    public void leavingOutTheOnlyImportantAppSwitchesItOff() throws Exception {
+        RuleBook book = clearing(false);
+        book.change(book.rules().withLeftOut("chat", true, NOW));
+        assertTrue(book.clearing().on);
+        book.takeLeftOutAppsOffLists();
+        assertFalse(book.clearing().on);
+        assertTrue(book.lists().white().isEmpty());
+    }
+
+    @Test
+    public void startingTheListsAgainSwitchesItOff() throws Exception {
+        clearing(true);
+        store.guarded.put(RuleBook.LISTS, new byte[] {99});
+        RuleBook book = store.open(false);
+        assertTrue(book.listsAreLost());
+        assertFalse("nobody knows what is important", book.clearing().worksWith(book.lists()));
+        book.startListsAgain();
+        assertFalse(book.clearing().on);
+        assertTrue(book.lists().white().isEmpty());
+    }
+
+    @Test
+    public void startingTheRulesAgainSwitchesItOff() throws Exception {
+        clearing(false);
+        store.guarded.put(RuleBook.RULES, new byte[] {99});
+        RuleBook book = store.open(false);
+        assertEquals(RuleBook.State.LOST, book.state());
+        assertFalse("not known is off", book.clearing().on);
+        book.startAgain();
+        assertEquals(RuleBook.State.KNOWN, book.state());
+        assertFalse(book.clearing().on);
+        assertFalse(store.open(false).clearing().on);
+    }
+
+    @Test
+    public void aSwitchThatMakesNoSenseIsOffAndTakesNothingWithIt() throws Exception {
+        clearing(false);
+        store.guarded.put(RuleBook.CLEARING, new byte[] {99, 1, 1});
+        RuleBook book = store.open(false);
+        assertFalse(book.clearing().on);
+        assertEquals(1, book.lists().white().size());
+        assertEquals(RuleBook.State.KNOWN, book.standing());
+    }
+
+    /** Whatever moment the app stops at, it is never on with a white list that was lost. */
+    @Test
+    public void cutShortItIsNeverOnWithAListThatBecameEmpty() throws Exception {
+        for (boolean havingDoneIt : new boolean[] {false, true}) {
+            for (int stop = 0; stop < 8; stop++) {
+                Store fresh = new Store();
+                RuleBook book = fresh.open(true);
+                book.changeLists(OwnerLists.NONE.with(IMPORTANT, true));
+                book.changeClearing(Clearing.on(false));
+                fresh.stopAfter = stop;
+                fresh.stopHavingDoneIt = havingDoneIt;
+                try {
+                    book.changeLists(OwnerLists.NONE);
+                } catch (StoreException stopped) {
+                    // As when the phone goes off.
+                }
+                fresh.stopAfter = -1;
+                RuleBook after = fresh.open(false);
+                assertEquals(RuleBook.State.KNOWN, after.state());
+                assertTrue(!after.clearing().on || !after.lists().white().isEmpty());
+            }
+        }
+    }
 }

@@ -21,6 +21,8 @@ final class ClearPlan {
     static final long HOUR_MS = 60 * 60 * 1000L;
     /** An app that puts the same back so soon, and so often in a row, does it on purpose. */
     static final long BACK_WITHIN_MS = 2_000;
+    /** The same while the lists decide. On Quiet the owner wants silence, so there it has to be sooner. */
+    static final long BACK_WITHIN_ON_LISTS_MS = 10_000;
     static final int TIMES_BACK = 3;
     private static final int MOST_NAMES = 500;
     private static final int MOST_PACKS = 200;
@@ -91,9 +93,10 @@ final class ClearPlan {
      *
      * @param said a number for all of its words
      * @param oneSound its app asked for a sound only the first time
+     * @param backWithin how soon the same words must be back to count as put back on purpose
      * @param news it is a chat with something new in it. That is somebody who writes, and not an app that insists
      */
-    boolean leaveAlone(String key, long said, boolean oneSound, boolean news, long now) {
+    boolean leaveAlone(String key, long said, boolean oneSound, boolean news, long backWithin, long now) {
         Name name = name(key);
         boolean back = name.mayComeBack;
         name.mayComeBack = false;
@@ -105,7 +108,7 @@ final class ClearPlan {
             return true;
         }
         if (back) {
-            boolean insists = said == name.said && now - name.clearedAt <= BACK_WITHIN_MS;
+            boolean insists = said == name.said && now - name.clearedAt <= backWithin;
             name.timesBack = insists ? name.timesBack + 1 : 0;
             if (name.timesBack >= TIMES_BACK) {
                 name.timesBack = 0;

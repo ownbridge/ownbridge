@@ -3,10 +3,14 @@
 package app.ownbridge;
 
 import android.content.Context;
+import android.os.Handler;
+import android.os.Looper;
 import android.os.SystemClock;
 import android.service.notification.StatusBarNotification;
+import android.widget.Toast;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
@@ -16,6 +20,7 @@ import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
 
 /**
@@ -93,6 +98,16 @@ final class GuardianLog {
         long lastTook;
         /** The apps on Quiet that keep putting back what is cleared. */
         Set<String> insisting = Collections.emptySet();
+        String trouble = "";
+    }
+
+    /** What the page about clearing shows. */
+    static final class ClearingLook {
+        /** Null if nobody can tell now. */
+        ClearForecast forecast;
+        /** Null if they are not known. */
+        OwnerLists lists;
+        GuardianRules rules;
         String trouble = "";
     }
 
@@ -211,6 +226,23 @@ final class GuardianLog {
             String trouble = LOG.trouble();
             LOG.saveSoon(app);
             done.accept(trouble);
+        });
+    }
+
+    /**
+     * The owner puts these messages away. Once that is saved, a notification of which all is done goes from the screen
+     * too, if it still shows.
+     *
+     * @param gone gets the marks of those that did wait, before {@code done} is called
+     * @param done as in {@link #changeSummary}
+     */
+    static void putAway(Context context, Collection<Long> marks, Collection<Long> gone, Consumer<String> done) {
+        changeSummary(context, summary -> gone.addAll(summary.done(marks, System.currentTimeMillis())), trouble -> {
+            done.accept(trouble);
+            GuardianListener listener = Guardian.connectedNow();
+            if (trouble.isEmpty() && !gone.isEmpty() && listener != null) {
+                listener.carefully(() -> QUEUE.clearer().takeAwayDone(listener, gone));
+            }
         });
     }
 
@@ -386,6 +418,114 @@ final class GuardianLog {
         });
     }
 
+    // ---- Clearing by the owner's lists ----------------------------------------------------
+
+    /** Goes up each time that the owner stops it, so that a start that was slow does not undo that. */
+    private static final AtomicInteger CLEARING_STOPS = new AtomicInteger();
+
+    /** How clearing stands, as far as is known. Quick, and for any thread. */
+    static ClearingState clearingNow(Context context) {
+        return ClearingState.of(QuietNotes.mayClearByLists(context), LOG.clearingWorks());
+    }
+
+    /** Nothing waits that came in too fast to be read. Quick. */
+    static boolean allIsRead() {
+        return !QUEUE.isBehind();
+    }
+
+    /** Works out what clearing would have done, on the log's own thread. Nothing is cleared by it. */
+    static void lookAtClearing(Context context, Consumer<ClearingLook> shown) {
+        Context app = context.getApplicationContext();
+        WORK.execute(() -> {
+            ClearingLook look = new ClearingLook();
+            LOG.tidy(app);
+            if (LogNotes.wasStarted(app)) {
+                LOG.lookForRulesNow(); // The owner is looking.
+                LOG.forTheOwner(app, log -> {
+                    look.rules = log.book().rules();
+                    look.lists = log.book().lists();
+                    if (look.lists != null) {
+                        long now = System.currentTimeMillis();
+                        look.forecast = new ClearForecast(log.newestFirst(now),
+                                LOG.summary().newestFirst(now, look.rules), look.lists,
+                                each -> Clearer.canBeOpened(app, each));
+                    }
+                });
+            }
+            look.trouble = LOG.trouble();
+            shown.accept(look);
+        });
+    }
+
+    /**
+     * Switches clearing on. The caller must have checked that it is the owner who asks. {@code done} gets what went
+     * wrong, or an empty text.
+     *
+     * @param emptyIsMeant the owner said that the white list is empty on purpose
+     */
+    static void startClearing(Context context, boolean emptyIsMeant, Consumer<String> done) {
+        Context app = context.getApplicationContext();
+        int asked = CLEARING_STOPS.get();
+        change(app, log -> {
+            if (HiddenWords.now(app) == null) {
+                throw new StoreException("Clearing does not work on this phone");
+            }
+            // First in the store, and the word outside it last. If it ends in between, it is off.
+            log.book().changeClearing(Clearing.on(emptyIsMeant));
+            synchronized (CLEARING_STOPS) {
+                if (CLEARING_STOPS.get() != asked) {
+                    throw new StoreException("Clearing did not start, because it was stopped meanwhile. Try again");
+                }
+                if (!QuietNotes.writeByLists(app, true)) {
+                    QuietNotes.writeByLists(app, false);
+                    throw new StoreException("Clearing did not start. The phone cannot write, and may be full");
+                }
+            }
+        }, done);
+    }
+
+    /** At once, for any thread. @return whether the phone wrote it down */
+    private static boolean stopClearingNow(Context app) {
+        synchronized (CLEARING_STOPS) {
+            CLEARING_STOPS.incrementAndGet();
+            return QuietNotes.writeByLists(app, false);
+        }
+    }
+
+    /**
+     * Stops clearing, and ends Quiet too. It holds at once, also while the store does not open or the log's own thread
+     * waits for it. {@code done} gets what went wrong, or an empty text.
+     */
+    static void stopClearing(Context context, Consumer<String> done) {
+        Context app = context.getApplicationContext();
+        boolean written = stopClearingNow(app) & quiet(app).stopAll();
+        if (written) {
+            done.accept("");
+        }
+        WORK.execute(() -> {
+            boolean[] off = new boolean[1];
+            if (LogNotes.wasStarted(app)) {
+                LOG.withCare(app, log -> {
+                    if (log.book().clearing().on) {
+                        log.book().changeClearing(Clearing.OFF);
+                    }
+                    off[0] = log.book().state() == RuleBook.State.KNOWN;
+                });
+            }
+            boolean cleaned = quiet(app).clean(storeOf(app));
+            NOTICES.quietChanged(app);
+            if (!written) {
+                done.accept(off[0] && cleaned ? "" : app.getString(R.string.clearing_stop_not_written));
+            }
+        });
+    }
+
+    /** A change of the lists switched it off, and then the owner must hear why everything rings again. */
+    private static void tellThatClearingEnded(Context app) {
+        new Handler(Looper.getMainLooper()).post(() ->
+                Toast.makeText(app, R.string.clearing_ended, Toast.LENGTH_LONG).show());
+    }
+
     // ---- The owner's lists and rules ------------------------------------------------------
 
     /** Reads the owner's lists and what could go on them, and hands that over on the log's own thread. */
@@ -483,8 +623,14 @@ final class GuardianLog {
     private static void change(Context context, OpenLog.Work work, Consumer<String> done) {
         Context app = context.getApplicationContext();
         WORK.execute(() -> {
+            boolean clearing = QuietNotes.mayClearByLists(app);
+            int stops = CLEARING_STOPS.get();
             LOG.forTheOwner(app, work);
-            done.accept(LOG.trouble());
+            String trouble = LOG.trouble();
+            if (clearing && !QuietNotes.mayClearByLists(app) && stops == CLEARING_STOPS.get()) {
+                tellThatClearingEnded(app);
+            }
+            done.accept(trouble);
         });
     }
 
@@ -578,6 +724,7 @@ final class GuardianLog {
         Context app = context.getApplicationContext();
         waitFor(() -> {
             quiet(app).stopAll();
+            stopClearingNow(app);
             LOG.letGo(app);
             erasing.run(); // First of all, also if the phone is too full to write anything down.
             try {
@@ -606,6 +753,7 @@ final class GuardianLog {
                 throw new StoreException("Nothing is erased. The phone cannot write, and may be full");
             }
             quiet(app).stopAll();
+            stopClearingNow(app);
             if (!LockedStorage.working(app).startAgain()) {
                 LogNotes.rulesAreLost(app, lostBefore);
                 return false;

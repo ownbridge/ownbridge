@@ -26,6 +26,7 @@ import android.view.WindowInsets;
 import android.view.WindowManager;
 import android.widget.BaseAdapter;
 import android.widget.Button;
+import android.widget.ImageButton;
 import android.widget.LinearLayout;
 import android.widget.ListView;
 import android.widget.TextView;
@@ -131,6 +132,8 @@ public final class SummaryActivity extends LookedActivity {
         bottom.addView(rows.action(R.string.guardian_log_refresh, "", this::refresh));
         bottom.addView(rows.action(R.string.lists, getString(R.string.lists_summary),
                 () -> startActivity(new Intent(this, GuardianListsActivity.class))));
+        bottom.addView(rows.action(R.string.clearing, getString(R.string.clearing_summary),
+                () -> startActivity(new Intent(this, ClearingActivity.class))));
         bottom.addView(rows.action(R.string.your_widgets, getString(R.string.your_widgets_summary),
                 () -> HomeActivity.showDrawer(this, Drawer.SUMMARY)));
         bottom.addView(rows.action(R.string.summary_erase, getString(R.string.summary_erase_summary),
@@ -261,11 +264,10 @@ public final class SummaryActivity extends LookedActivity {
         return SystemClock.elapsedRealtime() - movedAt < NO_TAPS_AFTER_MOVE_MS;
     }
 
-    private void putAway(SummaryLines.Line line) {
-        List<Long> marks = line.atHand();
+    /** @param marks only of what was on the page, so that one that just came in stays new */
+    private void putAway(List<Long> marks) {
         List<Long> gone = Collections.synchronizedList(new ArrayList<>());
-        GuardianLog.changeSummary(this, summary -> gone.addAll(summary.done(marks, System.currentTimeMillis())),
-                GuardianLogActivity.told(this, () -> {
+        GuardianLog.putAway(this, marks, gone, GuardianLogActivity.told(this, () -> {
                     offerUndo(getResources().getQuantityString(R.plurals.summary_done_many, gone.size(),
                             gone.size()), gone, summary -> summary.notDone(gone));
                     refresh();
@@ -465,6 +467,10 @@ public final class SummaryActivity extends LookedActivity {
         top.removeAllViews();
         top.addView(rows.withHelp(rows.title(R.string.summary, this::finish),
                 () -> HelpActivity.open(this, HelpActivity.Subject.SUMMARY)));
+        ClearingState clearing = GuardianLog.clearingNow(this);
+        if (clearing != ClearingState.OFF) {
+            top.addView(ClearingActivity.stopRow(this, rows, this::refresh));
+        }
         int waiting = look == null ? 0 : look.lines.waiting();
         if (waiting > 0) {
             int forYou = look.lines.forYou.size();
@@ -483,7 +489,7 @@ public final class SummaryActivity extends LookedActivity {
             top.addView(rows.action(R.string.lists_lost, getString(R.string.news_lists_lost),
                     () -> startActivity(new Intent(this, GuardianListsActivity.class))));
         } else if (news.isTrouble()) {
-            top.addView(rows.action(R.string.summary_not_all, getString(InfoStrip.wordsFor(news)),
+            top.addView(rows.action(R.string.summary_not_all, InfoStrip.wordsFor(this, news),
                     () -> startActivity(new Intent(this, InfoStrip.pageFor(news)))));
         }
         boolean allKnown = guardian == GuardianState.Status.AWAKE && !news.isTrouble() && !unanswered;
@@ -507,12 +513,17 @@ public final class SummaryActivity extends LookedActivity {
             if (look.over > 0) {
                 top.addView(rows.note(getString(R.string.summary_over, look.over)));
             }
+            int going = look.lines.goingSoon(System.currentTimeMillis());
+            if (going > 0) {
+                top.addView(rows.note(getResources().getQuantityString(R.plurals.summary_going, going, going)));
+            }
             if (look.lines.waiting() == 0) {
                 top.addView(rows.note(getString(allKnown ? R.string.summary_nothing_new
                         : R.string.summary_nothing_known)));
             }
         }
-        top.addView(rows.note(getString(R.string.summary_intro)));
+        top.addView(rows.note(getString(clearing == ClearingState.ON ? R.string.summary_intro_clearing
+                : R.string.summary_intro)));
         rows.groupIntoCards(top);
         List<Object> before = list.standing();
         list.show(look == null ? SummaryLines.none() : look.lines);
@@ -527,6 +538,8 @@ public final class SummaryActivity extends LookedActivity {
     private static final class Row {
         String heading;
         String note = "";
+        /** What Done on this heading puts away, or null. */
+        List<Long> all;
         boolean foldsSeen;
         SummaryLines.Line line;
         SummaryItem message;
@@ -543,6 +556,13 @@ public final class SummaryActivity extends LookedActivity {
             row.line = line;
             row.message = message;
             return row;
+        }
+
+        /** Puts a Done beside it, for all that is new on these lines. */
+        Row withDone(List<SummaryLines.Line> lines) {
+            all = new ArrayList<>();
+            lines.forEach(each -> all.addAll(each.waiting()));
+            return this;
         }
 
         boolean canBeTapped() {
@@ -568,12 +588,12 @@ public final class SummaryActivity extends LookedActivity {
                 boolean nothingToSay = !lines.forYou.isEmpty() || !look.listsKnown;
                 shown.add(Row.heading(getString(R.string.summary_for_you), nothingToSay ? ""
                         : getString(look.listsChosen ? R.string.summary_for_you_none
-                                : R.string.summary_for_you_not_chosen)));
+                                : R.string.summary_for_you_not_chosen)).withDone(lines.forYou));
                 lines.forYou.forEach(this::add);
-                group(R.string.summary_people, "", lines.peopleAndApps);
-                group(R.string.summary_rest, getString(R.string.summary_rest_note), lines.theRest);
+                group(R.string.summary_people, "", lines.peopleAndApps, true);
+                group(R.string.summary_rest, getString(R.string.summary_rest_note), lines.theRest, true);
             }
-            group(R.string.summary_later, getString(R.string.summary_later_note), lines.later);
+            group(R.string.summary_later, getString(R.string.summary_later_note), lines.later, false);
             if (!lines.seen.isEmpty()) {
                 Row fold = Row.heading(getString(R.string.summary_seen, lines.seen.size()),
                         getString(seenIsOpen ? R.string.summary_seen_close : R.string.summary_seen_open));
@@ -586,9 +606,10 @@ public final class SummaryActivity extends LookedActivity {
             notifyDataSetChanged();
         }
 
-        private void group(int name, String note, List<SummaryLines.Line> lines) {
+        private void group(int name, String note, List<SummaryLines.Line> lines, boolean withDone) {
             if (!lines.isEmpty()) {
-                shown.add(Row.heading(getString(name), note));
+                Row heading = Row.heading(getString(name), note);
+                shown.add(withDone ? heading.withDone(lines) : heading);
                 lines.forEach(this::add);
             }
         }
@@ -655,14 +676,14 @@ public final class SummaryActivity extends LookedActivity {
 
         @Override
         public int getViewTypeCount() {
-            return 2;
+            return 3;
         }
 
-        /** A card has other views than a heading or a message. */
+        /** A card has other views than a heading or a message, and so has a heading with a button. */
         @Override
         public int getItemViewType(int position) {
             Row row = shown.get(position);
-            return row.line != null && row.message == null ? 1 : 0;
+            return row.line != null && row.message == null ? 1 : row.all != null && !row.all.isEmpty() ? 2 : 0;
         }
 
         @Override
@@ -672,6 +693,17 @@ public final class SummaryActivity extends LookedActivity {
                 SummaryCard card = reused != null ? (SummaryCard) reused : new SummaryCard(SummaryActivity.this, rows);
                 showLine(card, row);
                 return card;
+            }
+            if (getItemViewType(position) == 2) {
+                LinearLayout heading = reused != null ? (LinearLayout) reused : makeHeadingWithDone();
+                LinearLayout words = (LinearLayout) heading.getChildAt(0);
+                words.setAccessibilityHeading(true);
+                fill(words, 32, row.heading, row.note, "", "");
+                int many = row.all.size();
+                SummaryCard.show((ImageButton) heading.getChildAt(1), R.drawable.ic_done, getResources()
+                        .getQuantityString(R.plurals.summary_done_part, many, many, row.heading),
+                        button(() -> putAway(row.all)));
+                return heading;
             }
             LinearLayout view = reused != null ? (LinearLayout) reused : makeRow();
             view.setAccessibilityHeading(row.heading != null);
@@ -721,7 +753,7 @@ public final class SummaryActivity extends LookedActivity {
             int atHand = line.atHand().size();
             if (atHand > 0) {
                 SummaryCard.show(card.done, R.drawable.ic_done, getResources().getQuantityString(
-                        R.plurals.summary_done, atHand, atHand), button(() -> putAway(line)));
+                        R.plurals.summary_done, atHand, atHand), button(() -> putAway(line.atHand())));
             } else {
                 SummaryCard.show(card.done, R.drawable.ic_undo, getString(R.string.summary_not_done),
                         lastDone.isEmpty() ? null : button(() -> takeBack(lastDone)));
@@ -796,6 +828,19 @@ public final class SummaryActivity extends LookedActivity {
                 part.setText(all[i]);
                 part.setVisibility(all[i].isEmpty() ? View.GONE : View.VISIBLE);
             }
+        }
+
+        /** The button stands above the three dots of the cards below it, and not above their Done. */
+        private LinearLayout makeHeadingWithDone() {
+            LinearLayout heading = new LinearLayout(SummaryActivity.this);
+            heading.setGravity(Gravity.CENTER_VERTICAL);
+            heading.setPaddingRelative(0, 0, px(20), 0);
+            heading.addView(makeRow(), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            ImageButton done = new ImageButton(SummaryActivity.this);
+            done.setBackgroundResource(rows.ripple(android.R.attr.selectableItemBackgroundBorderless));
+            CoveredTaps.guard(done);
+            heading.addView(done, new LinearLayout.LayoutParams(px(48), px(48)));
+            return heading;
         }
 
         /** For a heading or a message. */

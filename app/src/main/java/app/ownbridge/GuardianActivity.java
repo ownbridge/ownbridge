@@ -71,7 +71,8 @@ public final class GuardianActivity extends LookedActivity {
     private void follow() {
         GuardianState.Status status = Guardian.status(this);
         String now = status + " " + Guardian.hasGivenUp() + " " + StoreWatch.last()
-                + " " + StoreWatch.allWell() + " " + newsNow(status) + " " + quietNow();
+                + " " + StoreWatch.allWell() + " " + newsNow(status) + " " + quietNow()
+                + " " + GuardianLog.clearingNow(this);
         if (!now.equals(drawn)) {
             drawn = now;
             render(status);
@@ -91,10 +92,16 @@ public final class GuardianActivity extends LookedActivity {
         seen = null;
         content.addView(rows.title(R.string.guardian, this::finish));
         content.addView(rows.note(getString(R.string.guardian_intro)));
+        ClearingState clearing = GuardianLog.clearingNow(this);
+        if (clearing != ClearingState.OFF) {
+            content.addView(ClearingActivity.stopRow(this, rows, this::follow));
+        }
         content.addView(rows.action(R.string.guardian_log, getString(R.string.guardian_log_summary),
                 () -> startActivity(new Intent(this, GuardianLogActivity.class))));
         content.addView(rows.action(R.string.lists, getString(R.string.lists_summary),
                 () -> startActivity(new Intent(this, GuardianListsActivity.class))));
+        content.addView(rows.action(R.string.clearing, getString(ClearingActivity.wordsFor(clearing)),
+                () -> startActivity(new Intent(this, ClearingActivity.class))));
         content.addView(rows.action(R.string.quiet, quietNow(),
                 () -> startActivity(new Intent(this, QuietActivity.class))));
         content.addView(rows.action(R.string.your_widgets, getString(R.string.your_widgets_summary),
@@ -130,6 +137,9 @@ public final class GuardianActivity extends LookedActivity {
         } else if (news == News.LISTS_LOST) {
             content.addView(rows.action(R.string.lists_lost, getString(R.string.news_lists_lost),
                     () -> startActivity(new Intent(this, GuardianListsActivity.class))));
+        } else if (news == News.CLEARING_PAUSED) {
+            content.addView(rows.action(R.string.clearing_paused, getString(R.string.news_clearing_paused),
+                    () -> startActivity(new Intent(this, ClearingActivity.class))));
         }
         if (hasAccess) {
             seen = (TextView) rows.note("");

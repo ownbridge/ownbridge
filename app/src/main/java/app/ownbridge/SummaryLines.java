@@ -243,6 +243,12 @@ final class SummaryLines {
         return forYou.size() + peopleAndApps.size() + theRest.size();
     }
 
+    /** How many lines have something new that is erased within a day, because it gets too old. */
+    int goingSoon(long now) {
+        return (int) all().stream().flatMap(List::stream).filter(line -> line.messages.stream().anyMatch(
+                each -> each.waits() && each.at < now - NoticeRules.KEEP_MS + NoticeRules.DAY_MS)).count();
+    }
+
     /** The five groups, from the top of the page to the bottom. */
     List<List<Line>> all() {
         return Arrays.asList(forYou, peopleAndApps, theRest, later, seen);

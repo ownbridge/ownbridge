@@ -286,4 +286,15 @@ public class SummaryLinesTest {
             assertEquals(marks, found);
         }
     }
+
+    @Test
+    public void whatIsNewAndAlmostAWeekOldIsCounted() {
+        long now = NoticeRulesTest.NOW;
+        SummaryItem old = SummaryBookTest.item("old", "Hello", 1).keptAt(now - 6 * NoticeRules.DAY_MS - 1);
+        SummaryItem seen = SummaryBookTest.item("seen", "Hello", 2).keptAt(old.at).asSeen();
+        SummaryItem later = SummaryBookTest.item("later", "Hello", 3).keptAt(old.at).asLater(now + 5);
+        SummaryItem recent = SummaryBookTest.item("new", "Hello", 4).keptAt(now - 5 * NoticeRules.DAY_MS);
+        assertEquals(1, new SummaryLines(java.util.Arrays.asList(recent, later, seen, old), OwnerLists.NONE)
+                .goingSoon(now));
+    }
 }

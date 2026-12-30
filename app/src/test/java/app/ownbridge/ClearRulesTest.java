@@ -81,7 +81,7 @@ public class ClearRulesTest {
     private boolean goes(Notice notice, Predicate<SummaryItem> may) {
         NoticeRules.Kept kept = sorter.sort(notice, GuardianRules.NONE, NOW);
         taken = book.take(kept, true, may);
-        return ClearRules.allIsThere(kept, taken.found);
+        return ClearRules.allIsThere(kept, taken.found, false);
     }
 
     private void putAway() {
@@ -353,5 +353,176 @@ public class ClearRulesTest {
         assertFalse(ClearRules.bringsNews(kept, Arrays.asList(waits, own)));
         kept.whole = true;
         assertFalse(ClearRules.bringsNews(kept, Collections.singletonList(fresh)));
+    }
+
+    // ---- By the owner's lists --------------------------------------------------------------
+
+    private static ClearRules.Why why(Notice notice, boolean onQuiet, boolean clearing, OwnerLists lists) {
+        return ClearRules.decide(notice, true, HIDDEN, onQuiet, clearing, lists);
+    }
+
+    private static ClearRules.Why byLists(Notice notice, OwnerLists lists) {
+        return why(notice, false, true, lists);
+    }
+
+    private static final long ANNA = Notice.chatIdOf("chat", "anna@id");
+    private static final OwnerLists.Entry CHAT_OF_ANNA = OwnerLists.Entry.chat("chat", ANNA, "Anna", false);
+
+    @Test
+    public void withoutQuietAndClearingAllOfItStays() {
+        assertEquals(ClearRules.Why.STAYS, why(whole("Words", NOW), false, false, OwnerLists.NONE));
+        assertEquals("nobody knows what is important", ClearRules.Why.STAYS, byLists(whole("Words", NOW), null));
+        assertEquals("Quiet needs no lists", ClearRules.Why.QUIET, why(whole("Words", NOW), true, true, null));
+    }
+
+    @Test
+    public void onlyWhatIsOnTheWhiteListStays() throws Exception {
+        OwnerLists lists = OwnerLists.NONE.with(CHAT_OF_ANNA, true);
+        Notice anna = chat(from("Anna", "Hi", NOW - 5));
+        assertEquals(ClearRules.Why.STAYS, byLists(anna, lists));
+        assertEquals("Quiet goes over it", ClearRules.Why.QUIET, why(anna, true, true, lists));
+        assertEquals("also with its app on the black list", ClearRules.Why.STAYS,
+                byLists(anna, lists.with(OwnerLists.Entry.app("chat"), false)));
+        Notice bob = chat(from("Bob", "Hi", NOW - 5));
+        bob.chatId = Notice.chatIdOf("chat", "bob@id");
+        assertEquals("on no list", ClearRules.Why.LISTS, byLists(bob, lists));
+        assertEquals(ClearRules.Why.LISTS, byLists(whole("Words", NOW), lists));
+        assertEquals(ClearRules.Why.STAYS,
+                byLists(whole("Words", NOW), lists.with(OwnerLists.Entry.app("app"), true)));
+        Notice kind = whole("Words", NOW);
+        kind.kindId = 7;
+        OwnerLists.Entry seven = OwnerLists.Entry.kind("app", 7, "Seven");
+        assertEquals(ClearRules.Why.STAYS, byLists(kind, lists.with(seven, true)));
+        assertEquals("the kind goes before the app", ClearRules.Why.LISTS,
+                byLists(kind, lists.with(OwnerLists.Entry.app("app"), true).with(seven, false)));
+    }
+
+    @Test
+    public void aChatThatHidesWhichItIsStaysIfItCanBeTheImportantOne() throws Exception {
+        Notice unknown = chat(from("Anna", "Hi", NOW - 5));
+        unknown.chatId = 0;
+        assertEquals(ClearRules.Why.LISTS, byLists(unknown, OwnerLists.NONE));
+        OwnerLists lists = OwnerLists.NONE.with(CHAT_OF_ANNA, true);
+        assertEquals(ClearRules.Why.STAYS, byLists(unknown, lists));
+        assertEquals(ClearRules.Why.STAYS, byLists(unknown, lists.with(OwnerLists.Entry.app("chat"), false)));
+        Notice backup = new Notice("chat", "backup", NOW);
+        backup.text = "Backup done";
+        assertEquals("not a chat", ClearRules.Why.LISTS, byLists(backup, lists));
+    }
+
+    @Test
+    public void aReminderStaysUnlessItIsOnTheBlackList() throws Exception {
+        for (String category : new String[] {"reminder", "event"}) {
+            Notice notice = whole("Dentist at ten", NOW);
+            notice.category = category;
+            assertEquals(ClearRules.Why.STAYS, byLists(notice, OwnerLists.NONE));
+            assertEquals(ClearRules.Why.LISTS,
+                    byLists(notice, OwnerLists.NONE.with(OwnerLists.Entry.app("app"), false)));
+            assertEquals(ClearRules.Why.QUIET, why(notice, true, true, OwnerLists.NONE));
+        }
+    }
+
+    /** Whatever the lists say, also the black one. */
+    @Test
+    public void whatMayNeverGoStaysOnTheBlackListToo() throws Exception {
+        OwnerLists black = OwnerLists.NONE.with(OwnerLists.Entry.app("app"), false);
+        for (Consumer<Notice> change : Arrays.<Consumer<Notice>>asList(
+                notice -> notice.kind = Notice.Kind.CALL, notice -> notice.kind = Notice.Kind.MISSED_CALL,
+                notice -> notice.kind = Notice.Kind.ALARM, notice -> notice.lasting = true,
+                notice -> notice.mustStay = true, notice -> notice.clearable = false,
+                notice -> notice.notUnderstood = true, notice -> notice.ownLayout = true,
+                notice -> notice.summary = true, notice -> notice.late = true,
+                notice -> notice.text = "Sensitive notification content hidden")) {
+            for (boolean onQuiet : new boolean[] {false, true}) {
+                Notice notice = whole("Words", NOW);
+                change.accept(notice);
+                assertEquals(ClearRules.Why.STAYS, why(notice, onQuiet, true, black));
+            }
+        }
+        assertEquals(ClearRules.Why.STAYS,
+                ClearRules.decide(whole("Words", NOW), false, HIDDEN, true, true, black));
+        assertEquals(ClearRules.Why.STAYS, ClearRules.decide(whole("Words", NOW), true, null, true, true, black));
+    }
+
+    @Test
+    public void withoutWordsItGoesOnlyFromTheBlackList() throws Exception {
+        OwnerLists black = OwnerLists.NONE.with(OwnerLists.Entry.app("app"), false);
+        Notice secret = whole("Words", NOW);
+        secret.secret = true;
+        assertEquals(ClearRules.Why.LISTS, byLists(secret, black));
+        assertEquals(ClearRules.Why.STAYS, byLists(secret, OwnerLists.NONE));
+        assertEquals("Quiet alone is not enough", ClearRules.Why.STAYS, why(secret, true, false, black));
+        assertFalse(ClearRules.mayGoWithoutWords(secret, true, null));
+        assertFalse(ClearRules.mayGoWithoutWords(secret, false, black));
+        assertFalse("it may be the important chat", ClearRules.mayGoWithoutWords(secret, true,
+                black.with(OwnerLists.Entry.chat("app", 5, "Anna", false), true)));
+        Notice inChat = chat(from("Anna", "Your login code is 482913", NOW - 5));
+        assertFalse("a chat stays as a whole", ClearRules.mayGoWithoutWords(inChat, true,
+                OwnerLists.NONE.with(OwnerLists.Entry.app("chat"), false)));
+
+        for (Notice each : new Notice[] {secret, whole("Your login code is 482913", NOW + 1)}) {
+            NoticeRules.Kept kept = sorter.sort(each, GuardianRules.NONE, NOW);
+            sorter.gone("key");
+            taken = book.take(kept, true, item -> true);
+            assertTrue(ClearRules.allIsThere(kept, taken.found, true));
+            assertFalse(ClearRules.allIsThere(kept, taken.found, false));
+            SummaryItem line = book.newestFirst(NOW, null).stream()
+                    .filter(item -> item.mark == taken.last).findFirst().get();
+            assertEquals("", line.text + line.who);
+            assertTrue(line.waits());
+        }
+        book.tidy(NOW, GuardianRules.NONE, 0);
+        assertEquals("they stay in the Summary", 2, waiting());
+        NoticeRules.Kept leftOut = sorter.sort(secret, GuardianRules.NONE, NOW);
+        assertFalse(ClearRules.allIsThere(leftOut,
+                new SummaryBook(new Nowhere()).take(leftOut, true, item -> false).found, true));
+    }
+
+    // ---- What the owner put away -----------------------------------------------------------
+
+    private boolean isDone(Notice notice) {
+        return book.isDone(NoticeRules.keep(notice, GuardianRules.NONE, NOW));
+    }
+
+    @Test
+    public void onlyWhatIsDoneInFullMayGoAfterDone() {
+        Notice.Message one = from("Anna", "One", NOW - 5);
+        Notice.Message two = from("Anna", "Two", NOW - 4);
+        goes(chat(one, two));
+        assertFalse("it waits", isDone(chat(one, two)));
+        putAway();
+        assertTrue(isDone(chat(one, two)));
+        assertTrue("with the owner's own reply", isDone(chat(one, mine("Yes", NOW - 3))));
+        assertFalse("something new came in", isDone(chat(one, two, from("Anna", "Three", NOW - 3))));
+        assertFalse("a code is not in the Summary in full",
+                isDone(chat(one, from("Anna", "Your login code is 482913", NOW - 3))));
+        assertFalse("nobody else in it", isDone(chat(mine("Yes", NOW - 3))));
+        book.notDone(taken.marks);
+        assertFalse("after Undo", isDone(chat(one, two)));
+        book.later(taken.marks, NOW + 1_000);
+        assertFalse("in Later", isDone(chat(one, two)));
+        book.opened(taken.marks);
+        assertFalse(isDone(chat(one, two)));
+        book.later(taken.marks, NOW + 1_000);
+        book.notLater(taken.marks);
+        book.opened(taken.marks);
+        assertFalse("seen, and nothing done", isDone(chat(one, two)));
+    }
+
+    @Test
+    public void afterDoneAnotherOneWithOtherWordsStays() {
+        goes(whole("50 euro to X", NOW));
+        putAway();
+        assertTrue(isDone(whole("50 euro to X", NOW)));
+        assertFalse(isDone(whole("900 euro to Y", NOW + 1)));
+        Notice other = new Notice("app", "other", NOW);
+        other.title = "Title";
+        other.text = "50 euro to X";
+        assertFalse("in another place", isDone(other));
+        assertEquals(1, book.placesOf(taken.marks).size());
+        assertTrue(book.placesOf(taken.marks).contains(SummaryItem.placeOf("app", "key")));
+        goes(chat(untimed("Hello")));
+        putAway();
+        assertTrue(isDone(chat(untimed("Hello"))));
     }
 }
