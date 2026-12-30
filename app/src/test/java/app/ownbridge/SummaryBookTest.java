@@ -853,7 +853,6 @@ public class SummaryBookTest {
         assertEquals(1, book.done(marks, NOW).size());
         assertEquals(1, lines().seen.size());
         assertEquals(0, book.nextReminder());
-        assertEquals(0, book.later(marks, NOW + HOUR).size()); // It is done, so it is not at hand.
         book.notDone(marks);
         assertEquals("new, and not later", 1, line("chat").fresh);
     }
@@ -893,27 +892,92 @@ public class SummaryBookTest {
         assertEquals("Statement\nof June", line("mail").front().text);
     }
 
-    /** It keeps no words, so two codes look the same. The second one is for now. */
+    /** Without words two of them look the same. The second one is for now, also after a restart. */
     @Test
-    public void anotherLoginCodeIsNewWhileTheFirstIsInLater() {
-        take(whole("bank", "b", "", "Bank", "Your code is 482913", NOW));
-        book.later(line("bank").waiting(), NOW + HOUR);
-        takeAt(whole("bank", "b", "", "Bank", "Your code is 771204", NOW + 120_000), NOW + 120_000);
-        assertEquals(1, line("bank").fresh);
+    public void whatHasNoWordsIsNewWhileTheFirstIsInLater() throws Exception {
+        for (boolean restarted : new boolean[] {false, true}) {
+            for (boolean secret : new boolean[] {false, true}) {
+                setUp();
+                for (int i = 0; i < 2; i++) {
+                    long posted = NOW + i * 600_000L;
+                    Notice each = whole("bank", "b", "", "Bank", secret ? "Words " + i : "Your code is 48291" + i, posted);
+                    each.secret = secret;
+                    takeAt(each, posted);
+                    assertEquals(secret + " " + restarted + " " + i, 1, line("bank").fresh);
+                    book.later(i == 0 ? line("bank").waiting() : Collections.emptyList(), NOW + HOUR);
+                    if (restarted) {
+                        book.save();
+                        restart();
+                    }
+                }
+            }
+        }
+    }
+
+    /** Android puts the same words in the place of any that it hides, so these can be others. */
+    @Test
+    public void theSameMessageWithoutATimeIsNewAfterAPauseAlsoIfItIsInLater() {
+        long[] posted = {NOW, NOW + 10_000, NOW + 90_000};
+        for (int i = 0; i < 3; i++) {
+            Notice anna = new Notice("chat", "anna", posted[i]);
+            anna.category = "msg";
+            anna.title = "Anna";
+            anna.messages.add(untimed("Hidden"));
+            takeAt(anna, posted[i]);
+            assertEquals("at " + i, i == 1 ? 0 : 1, lines().waiting());
+            if (i == 0) {
+                book.later(line("chat").waiting(), NOW + HOUR);
+            }
+        }
+    }
+
+    /** Its app posts it again as another notification, and then it is a line from the future. */
+    @Test
+    public void aReminderStaysWhateverElseChangesAboutItsMessage() throws Exception {
+        take(chat("chat", "anna", false, from("Anna", "One", NOW - 9)));
+        book.later(line("chat").waiting(), NOW + HOUR);
+        Notice moved = chat("chat", "anna", false, from("Anna", "One", NOW - 9));
+        Notice elsewhere = new Notice("chat", "other", NOW);
+        elsewhere.category = "msg";
+        elsewhere.title = moved.title;
+        elsewhere.chatId = moved.chatId;
+        elsewhere.messages.addAll(moved.messages);
+        take(elsewhere);
+        assertEquals(NOW + HOUR, book.nextReminder());
+        assertEquals("it moved", SummaryItem.placeOf("chat", "other"), lines().later.get(0).newest().place);
+        book.tidy(NOW - 3 * DAY, GuardianRules.NONE, 0);
+        assertEquals("the clock was ahead", NOW - 3 * DAY,
+                book.newestFirst(NOW - 3 * DAY, null).get(0).at);
+        assertEquals(NOW + HOUR, book.nextReminder());
     }
 
     @Test
-    public void theSameMessageWithoutATimeIsNotNewWhileItIsInLater() {
-        for (long posted : new long[] {NOW, NOW + 90_000, NOW + 300_000}) {
-            Notice anna = new Notice("chat", "anna", posted);
-            anna.category = "msg";
-            anna.title = "Anna";
-            anna.messages.add(untimed("Call me"));
-            takeAt(anna, posted);
-            book.later(lines().waiting() > 0 ? line("chat").waiting() : Collections.emptyList(), NOW + HOUR);
-            assertEquals(0, lines().waiting());
-            assertEquals(1, lines().later.get(0).messages.size());
-        }
+    public void whatWasSeenWhileTheOwnerChoseWhenIsStillPutInLater() {
+        Notice anna = chat("chat", "anna", false, from("Anna", "One", NOW - 9));
+        take(anna);
+        List<Long> marks = line("chat").waiting();
+        assertTrue(book.waits(marks.get(0)));
+        seen(anna);
+        assertFalse(book.waits(marks.get(0)));
+        assertEquals(1, book.later(marks, NOW + HOUR).size());
+        assertEquals(NOW + HOUR, book.nextReminder());
+        assertFalse(book.waits(marks.get(0)));
+    }
+
+    @Test
+    public void theNumberOfTheLastOneIsThatOfTheNewestLine() {
+        assertEquals(0, book.lastNumber());
+        motion(NOW);
+        assertEquals(line("monitor").newest().number, book.lastNumber());
+    }
+
+    /** What it takes when saved is never more than it says, or a page could grow too big. */
+    @Test
+    public void aLineIsNeverBiggerThanItSays() throws Exception {
+        SummaryItem small = item("", "", 1).asLater(NOW);
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        small.write(new DataOutputStream(bytes));
+        assertTrue(bytes.size() + " " + small.size(), bytes.size() <= small.size());
     }
 
     @Test
@@ -959,7 +1023,15 @@ public class SummaryBookTest {
             take(whole("noise", "n" + i, "", "Title " + i, long1(1900) + "new" + i, NOW + i));
         }
         assertEquals("the oldest of what is wanted went", 0, book.nextReminder());
-        assertTrue(book.mayMissSome());
+
+        setUp();
+        take(whole("noise", "first", "", "Title", "Remind me of this", NOW));
+        int i = 0;
+        for (long when = NOW + HOUR; book.over() == 0; i++) { // All of them are in Later, and then one goes.
+            take(whole("noise", "k" + i, "", "Title " + i, long1(1900) + i, NOW + i));
+            book.later(line("noise").waiting(), when);
+        }
+        assertTrue("a reminder went without a sign", book.mayMissSome());
     }
 
     @Test

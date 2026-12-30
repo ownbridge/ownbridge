@@ -221,10 +221,16 @@ final class GuardianLog {
         });
     }
 
-    /** The owner looks at the Summary, or did until now. */
-    static void ownerLooksAtSummary(Context context) {
+    /** The owner looks at the Summary, or did until now, or swiped the reminders away. */
+    static void remindersAreRead(Context context, Runnable done) {
         Context app = context.getApplicationContext();
-        WORK.execute(() -> NOTICES.ownerLooks(app));
+        WORK.execute(() -> {
+            try {
+                NOTICES.remindersAreRead(app);
+            } finally {
+                done.run();
+            }
+        });
     }
 
     /** The owner changed the switch of the silent notification, or what Android allows. */

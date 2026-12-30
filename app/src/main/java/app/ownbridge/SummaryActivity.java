@@ -138,7 +138,7 @@ public final class SummaryActivity extends LookedActivity {
     @Override
     protected void onResume() {
         super.onResume();
-        GuardianLog.ownerLooksAtSummary(this);
+        GuardianLog.remindersAreRead(this, () -> { });
         GuardianLog.whenReminderIsDue(() -> main.post(this::refreshIfThere));
         refresh();
     }
@@ -146,7 +146,7 @@ public final class SummaryActivity extends LookedActivity {
     @Override
     protected void onPause() {
         GuardianLog.whenReminderIsDue(null);
-        GuardianLog.ownerLooksAtSummary(this); // Also for one that came while the page was open.
+        GuardianLog.remindersAreRead(this, () -> { }); // Also for one that came while the page was open.
         super.onPause();
     }
 
@@ -294,6 +294,7 @@ public final class SummaryActivity extends LookedActivity {
     public void onRequestPermissionsResult(int number, String[] asked, int[] answers) {
         if (answers.length > 0) { // Otherwise the question was cut short.
             OwnNotices.answered(this, answers[0] == PackageManager.PERMISSION_GRANTED);
+            GuardianLog.noticeSettingsChanged(this);
         }
         if (sayReminder != null) {
             sayReminder.run();
@@ -653,8 +654,9 @@ public final class SummaryActivity extends LookedActivity {
                         .append(getString(R.string.summary_messages, line.messages.size()));
             }
             if (line.remindAt() != 0) {
-                counts.append(counts.length() > 0 ? " · " : "").append(getString(R.string.summary_comes_back,
-                        line.later().size(), clock(line.remindAt())));
+                counts.append(counts.length() > 0 ? " · " : "").append(getResources().getQuantityString(
+                        R.plurals.summary_comes_back, line.later().size(), line.later().size(),
+                        clock(line.remindAt())));
             }
             String special = open ? "" : special(front, false);
             counts.append(counts.length() > 0 || special.isEmpty() ? special : special.substring(3));

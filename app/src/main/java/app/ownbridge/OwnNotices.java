@@ -18,7 +18,6 @@ import android.os.SystemClock;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
-import java.util.TreeMap;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.function.LongPredicate;
@@ -31,7 +30,8 @@ import java.util.function.LongPredicate;
  * <p>There are only our own words and numbers in them, never a name or a word of a message, because anyone can read
  * them on the lock screen.
  *
- * <p>For the log's own thread, but for the static methods. Android refusing something here must never stop the log.
+ * <p>{@link NoticePlan} decides, and this does it. For the log's own thread, but for the static methods. Android
+ * refusing something here must never stop the log.
  */
 final class OwnNotices {
     static final int COUNT = 1;
@@ -40,7 +40,6 @@ final class OwnNotices {
     static final String REMINDER_CHANNEL = "reminders";
     /** So that a busy chat does not have it drawn again for each message. */
     private static final long AT_MOST_EVERY_MS = 5_000;
-    private static final long TRY_AGAIN_AFTER_MS = 15 * 60_000;
 
     // In a file of its own, and not in LookStore: a layout file must not switch notifications on.
     private static final String SAVED = "notices";
@@ -49,14 +48,10 @@ final class OwnNotices {
     private static final String REFUSED = "refused";
 
     private final ScheduledExecutorService thread;
-    /** The reminders on the screen: the messages of each, by when it was due. */
-    private final Map<Long, List<Long>> rung = new TreeMap<>();
+    /** Null until it is needed, because it begins with what was saved. */
+    private NoticePlan plan;
     private SummaryCount count = SummaryCount.NOT_KNOWN;
     private long lastNumber;
-    /** The words that are on the screen, or null if they are not or if nobody knows. */
-    private String shown;
-    /** The newest message that those words stand for. They can stay the same while others come in and go. */
-    private long shownNewest;
     private boolean mayBeShown = true;
     private long shownAt = -AT_MOST_EVERY_MS;
     private boolean showIsPlanned;
@@ -79,17 +74,17 @@ final class OwnNotices {
         boolean another = now != count;
         count = now;
         lastNumber = newest;
-        if (now.known) { // Otherwise the store may open later, and what was set stays right until then.
-            setAlarm(app, next);
-        }
-        if (!due.isEmpty()) {
-            rung.putAll(due);
-            ring(app);
-        } else if (another && now.known) {
-            boolean some = !rung.isEmpty();
-            rung.values().removeIf(marks -> marks.stream().noneMatch(waits::test));
-            if (rung.isEmpty() && (some || now.waiting == 0)) {
-                cancel(app, REMINDER);
+        plan(app).storeOpens();
+        setAlarm(app, next);
+        if (another || !due.isEmpty()) {
+            boolean fewer = plan.dropHandled(waits);
+            plan.ring(due);
+            if (plan.reminders() == 0) {
+                if (fewer || now.waiting == 0) { // After a restart nobody knows which it was about.
+                    cancel(app, REMINDER);
+                }
+            } else if (fewer || !due.isEmpty()) {
+                remind(app, !due.isEmpty());
             }
         }
         showCount(app);
@@ -98,10 +93,24 @@ final class OwnNotices {
     /** There is nothing to tell any more, and nothing to remind of. */
     void clear(Context app) {
         count = SummaryCount.NOTHING_KEPT;
-        rung.clear();
+        plan(app).noReminders();
         setAlarm(app, 0);
         cancel(app, REMINDER);
         removeCount(app);
+    }
+
+    private NoticePlan plan(Context app) {
+        if (plan == null) {
+            plan = new NoticePlan(saved(app).getLong(SWIPED, 0));
+        }
+        return plan;
+    }
+
+    /** So that it stays away after a restart too. */
+    private void saveSwipe(Context app) {
+        if (saved(app).getLong(SWIPED, 0) != plan(app).swiped()) {
+            saved(app).edit().putLong(SWIPED, plan.swiped()).apply();
+        }
     }
 
     // ---- How much waits -------------------------------------------------------------------
@@ -120,15 +129,18 @@ final class OwnNotices {
             }, wait, TimeUnit.MILLISECONDS);
             return;
         }
-        switch (CountNotice.what(count, countIsOn(app), saved(app).getLong(SWIPED, 0), lastNumber)) {
+        String words = wordsFor(app, count);
+        NoticePlan.Do what = plan(app).count(count, countIsOn(app), words, lastNumber);
+        saveSwipe(app);
+        switch (what) {
             case SHOW:
-                String words = wordsFor(app, count);
-                if (!words.equals(shown)) {
-                    shownAt = SystemClock.elapsedRealtime();
-                    mayBeShown = true;
-                    shown = post(app, COUNT, countNotice(app, words)) ? words : null;
+                shownAt = SystemClock.elapsedRealtime();
+                mayBeShown = true;
+                if (post(app, COUNT, countNotice(app, words))) {
+                    plan.isShown(words, count.newest);
+                } else {
+                    plan.isNotShown(); // Tried again after the next change.
                 }
-                shownNewest = count.newest;
                 break;
             case REMOVE:
                 removeCount(app);
@@ -144,20 +156,20 @@ final class OwnNotices {
             cancel(app, COUNT);
             mayBeShown = false;
         }
-        shown = null;
+        plan(app).isNotShown();
     }
 
-    /** The owner swiped it away. It stood for this message as the newest when it was last drawn. */
+    /** The owner swiped it away. This was the newest message when it was drawn. */
     void swiped(Context app, long newest) {
-        saved(app).edit().putLong(SWIPED, shown == null ? newest : Math.max(newest, shownNewest)).apply();
-        shown = null;
+        plan(app).isSwiped(newest);
+        saveSwipe(app);
         showCount(app); // Something may have come in meanwhile.
     }
 
     /** The owner changed the switch, or what Android allows. */
     void settingsChanged(Context app) {
-        saved(app).edit().remove(SWIPED).apply();
-        shown = null;
+        plan(app).forgetSwipe();
+        saveSwipe(app);
         mayBeShown = true;
         shownAt = -AT_MOST_EVERY_MS;
         showCount(app);
@@ -179,15 +191,20 @@ final class OwnNotices {
 
     // ---- Reminders ------------------------------------------------------------------------
 
-    private void ring(Context app) {
-        String words = app.getResources().getQuantityString(R.plurals.notice_reminders, rung.size(), rung.size());
-        post(app, REMINDER, builder(app, REMINDER_CHANNEL, words).setAutoCancel(true)
+    /** @param aloud false if there are only fewer than before */
+    private void remind(Context app, boolean aloud) {
+        int many = plan(app).reminders();
+        PendingIntent swiped = PendingIntent.getBroadcast(app, REMINDER, NoticeReceiver.reminderSwiped(app),
+                PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+        post(app, REMINDER, builder(app, REMINDER_CHANNEL,
+                app.getResources().getQuantityString(R.plurals.notice_reminders, many, many)).setAutoCancel(true)
+                .setDeleteIntent(swiped).setOnlyAlertOnce(!aloud)
                 .setCategory(Notification.CATEGORY_REMINDER).build());
     }
 
-    /** The owner is looking at the Summary, so the reminders did their work. */
-    void ownerLooks(Context app) {
-        rung.clear();
+    /** The owner is looking at the Summary or swiped the reminders away, so they did their work. */
+    void remindersAreRead(Context app) {
+        plan(app).noReminders();
         cancel(app, REMINDER);
     }
 
@@ -199,9 +216,9 @@ final class OwnNotices {
         if (next == alarmAt) {
             return;
         }
-        PendingIntent alarm = PendingIntent.getBroadcast(app, REMINDER, NoticeReceiver.due(app),
-                PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
         try {
+            PendingIntent alarm = PendingIntent.getBroadcast(app, REMINDER, NoticeReceiver.due(app),
+                    PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
             AlarmManager alarms = app.getSystemService(AlarmManager.class);
             if (next == 0) {
                 alarms.cancel(alarm);
@@ -215,14 +232,17 @@ final class OwnNotices {
         }
     }
 
-    /** The alarm went off, so it is no longer set. */
+    /** The alarm went off, so whatever is next must be set anew. */
     void alarmWentOff() {
-        alarmAt = 0;
+        alarmAt = -1;
     }
 
-    /** It went off and the store did not open, so nobody knows what was due. */
+    /** It went off and the store did not open, so nobody knows what was due. A few times, and not all night. */
     void tryAgainLater(Context app) {
-        setAlarm(app, System.currentTimeMillis() + TRY_AGAIN_AFTER_MS);
+        long after = plan(app).tryAgainAfter();
+        if (after > 0) {
+            setAlarm(app, System.currentTimeMillis() + after);
+        }
     }
 
     // ---- What the owner and Android allow -------------------------------------------------
@@ -269,10 +289,11 @@ final class OwnNotices {
                 | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
         return new Notification.Builder(app, channel).setSmallIcon(R.drawable.ic_summary).setContentTitle(words)
                 .setVisibility(Notification.VISIBILITY_PUBLIC)
+                .setGroup(channel) // Or Android can put the silent one and the reminder in one bundle.
                 .setContentIntent(PendingIntent.getActivity(app, 0, page, PendingIntent.FLAG_IMMUTABLE));
     }
 
-    /** @return whether Android took it */
+    /** @return whether it shows. If it is not allowed, Android says nothing and drops it */
     private static boolean post(Context app, int id, Notification notice) {
         try {
             NotificationManager notices = app.getSystemService(NotificationManager.class);
@@ -283,7 +304,7 @@ final class OwnNotices {
             notices.createNotificationChannels(Arrays.asList(silent, new NotificationChannel(REMINDER_CHANNEL,
                     app.getString(R.string.notice_reminder_channel), NotificationManager.IMPORTANCE_DEFAULT)));
             notices.notify(id, notice);
-            return true;
+            return mayShow(app, notice.getChannelId());
         } catch (RuntimeException refused) {
             return false;
         }

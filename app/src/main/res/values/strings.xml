@@ -222,7 +222,10 @@
     <string name="summary_more_notifications">Notifications of this app, in Android\'s settings</string>
     <string name="summary_later">Later</string>
     <string name="summary_later_note">You are reminded of these. A reminder can be an hour late, or more while the phone saves battery.</string>
-    <string name="summary_comes_back">Later: %1$d, from %2$s</string>
+    <plurals name="summary_comes_back">
+        <item quantity="one">Comes back at %2$s</item>
+        <item quantity="other">%1$d come back, from %2$s</item>
+    </plurals>
     <string name="summary_is_later">later, %1$s</string>
     <string name="summary_remind">Remind me later</string>
     <string name="summary_remind_other">Remind me at another time</string>
@@ -596,7 +599,7 @@
     </plurals>
     <!-- What stands where in the Summary. It must say what SummaryLines does. -->
     <string name="help_summary">How the Summary is sorted</string>
-    <string name="help_summary_intro">Your two lists and plain rules decide where a line stands. No AI, and nothing leaves your phone. In each part the newest is on top.\n\nNothing is cleared: your phone rings and shows everything as before. Tap a line to read all of it.</string>
+    <string name="help_summary_intro">Your two lists and plain rules decide where a line stands. No AI, and nothing leaves your phone. In each part the newest is on top, and under Later what comes back first.\n\nNothing is cleared: your phone rings and shows everything as before. Tap a line to read all of it.</string>
     <string name="help_summary_for_you">What is on your white list. A chat stands here as long as one new message in it is important by that list.</string>
     <string name="help_summary_people">On neither list: a chat with one person, an email, and every app that does not say that it sends an advert. What looks like a login code, or is marked secret by its app, shows only the app and the time.</string>
     <string name="help_summary_rest">What is on your black list, a group chat, and what its app itself calls an advert. Many apps do not say so. Then the advert stands with the people and apps, until you put it on your black list.</string>
@@ -605,11 +608,7 @@
     <string name="help_summary_seen_title">Seen and done</string>
     <string name="help_summary_seen">Seen: you opened it from here, or you opened its notification or swiped it away, or its app took it back, for example because you read it somewhere else. If a notification went away for another reason, such as a restart of the phone or an update of its app, it stays new. Better one too many than one missed.\n\nDone: you put it away here. If something new comes in, the line is back. If the same words come again within a minute of the last time, they do not count as new.</string>
     <string name="help_summary_later_title">Later</string>
-    <string name="help_summary_later">Under the three dots: Remind me later. Choose 1, 4 or 8 hours. What is new on that line then waits under Later, and comes back as new, with a notification that makes a sound. That says only that there is a reminder, not what it is about.
-
-It can be late. Android gives an ordinary reminder up to an hour, and longer while the phone saves battery. So do not use it as an alarm clock. With Do Not Disturb on it can stay silent.
-
-If something new comes in on that line, the line is back with only that. The same words again are not new until then. Opening or swiping away the notification itself does not end the reminder. Done does, and so does Bring it back now.</string>
+    <string name="help_summary_later">Under the three dots: Remind me later. Choose 1, 4 or 8 hours. What is new on that line then waits under Later, and comes back as new, with a notification that makes a sound. That says only that there is a reminder, not what it is about.\n\nIt can be late. Android gives an ordinary reminder up to an hour, and longer while the phone saves battery. So do not use it as an alarm clock. With Do Not Disturb on it can stay silent.\n\nIf something new comes in on that line, the line is back with only that. The same words again are not new until then. Opening or swiping away the notification itself does not end the reminder. Done does, and so does Bring it back now.</string>
     <string name="help_summary_notice_title">The notification of OwnBridge itself</string>
     <string name="help_summary_notice">You can switch it on in OwnBridge\'s settings. It is one silent line, such as \"3 for you, 12 new\": the lines with something new, 3 of those 12 from your white list. If you swipe it away, it stays away until something newer comes in. Reminders work without it.</string>
     <string name="help_summary_buttons_title">The buttons on a line</string>

@@ -231,7 +231,7 @@ final class SummaryBook {
         // Its app gives no time, so only a pause tells that somebody sent the same words again.
         boolean afterAPause = alone && item.markWithoutTime != 0 && isAfterAPause(item, item.markWithoutTime, before);
         if (alone && item.markWithoutTime != 0 && !item.own && (appeared && isSentAgain(item, before)
-                || afterAPause && before.stream().noneMatch(SummaryItem::isWanted))) {
+                || afterAPause && before.stream().noneMatch(SummaryItem::waits))) {
             SummaryItem anew = item.sentAnew();
             if (!knowsMark(anew.mark)) {
                 remember(anew);
@@ -254,7 +254,8 @@ final class SummaryBook {
             return item.mark;
         }
         SummaryItem same = any(each -> each.waits() && each.saysTheSameAs(item));
-        SummaryItem later = same != null || isAnotherCode(item) ? null
+        // Not without words, because then nobody can tell whether it says the same.
+        SummaryItem later = same != null || item.withheld != LogEntry.Withheld.NOTHING ? null
                 : any(each -> each.isLater() && each.saysExactlyTheSameAs(item));
         if (later != null) {
             return later.mark; // The owner does not want to hear this before then.
@@ -310,13 +311,14 @@ final class SummaryBook {
     }
 
     /**
-     * For words without a time to tell them apart: not if they are here and still wait, or are in Later. What was found on waking can
+     * For words without a time to tell them apart: not if they are here and still wait. Those in
+     * Later do not count: Android puts the same words in the place of any that it hides. What was found on waking can
      * be the old one, unless it was posted later than any that was seen.
      */
     private boolean isSentAgain(SummaryItem item, List<SummaryItem> before) {
         boolean later = !before.isEmpty();
         for (SummaryItem each : before) {
-            if (each.isWanted()) {
+            if (each.waits()) {
                 return false;
             }
             later &= item.sent > each.sent;
@@ -450,13 +452,13 @@ final class SummaryBook {
 
     /**
      * The owner wants to be reminded of these. They are out of the way until then. Also for one that is in Later
-     * already, which then gets another time.
+     * already, which then gets another time, and for one that was seen while the owner chose when.
      *
      * @param when by the phone's clock. All that get the same time are one reminder
-     * @return those that did wait or were in Later, for {@link #notLater}
+     * @return those that are still here, for {@link #notLater}
      */
     List<Long> later(Collection<Long> marks, long when) {
-        return change(marks, SummaryItem::isWanted, each -> each.asLater(when));
+        return change(marks, each -> true, each -> each.asLater(when));
     }
 
     /** Takes that back. They are new again at once. */

@@ -51,8 +51,11 @@ public class OwnNoticesTest {
     public void endEmpty() throws Exception {
         summary.endEmpty();
         forget();
-        assertNull("the store is erased, and it still shows", showing(OwnNotices.COUNT));
-        assertNull(showing(OwnNotices.REMINDER));
+        // As if the Guardian never had access, which the tests of the home screen after this one start from.
+        context.getSharedPreferences("guardian", Context.MODE_PRIVATE).edit().remove("had.access").commit();
+        // Android takes them away a moment later.
+        GuardianLogTest.until("the store is erased, and it still shows",
+                () -> showing(OwnNotices.COUNT) == null && showing(OwnNotices.REMINDER) == null);
         assertFalse("the store is erased, and the alarm is still there", alarmIsSet());
     }
 
@@ -169,6 +172,7 @@ public class OwnNoticesTest {
         SummaryTest.post(summary.chat("anna", false, summary.message("Anna", "Three")));
         assertEquals(2, summary.of(CHAT).size());
         SystemClock.sleep(6_000);
+        untilTitled(OwnNotices.COUNT, "2 new");
         PendingIntent swiped = showing(OwnNotices.COUNT).deleteIntent;
         notices.cancel(OwnNotices.COUNT); // A test cannot swipe, and Android only tells of a swipe.
         swiped.send();
@@ -180,6 +184,12 @@ public class OwnNoticesTest {
         assertNull("nothing came in", showing(OwnNotices.COUNT));
         SummaryTest.post(summary.chat("anna", false, summary.message("Anna", "Four")));
         untilTitled(OwnNotices.COUNT, "1 new");
+        SummaryTest.post(summary.chat("bob", false, summary.message("Bob", "Five")));
+        untilTitled(OwnNotices.COUNT, "2 new");
+        change(book -> book.done(book.newestFirst(System.currentTimeMillis(), null).stream()
+                .filter(each -> each.text.equals("Five")).map(each -> each.mark)
+                .collect(java.util.stream.Collectors.toList()), System.currentTimeMillis()));
+        untilTitled(OwnNotices.COUNT, "1 new"); // It must not stand still because it was swiped away before.
     }
 
     // ---- Reminders ------------------------------------------------------------------------
@@ -193,7 +203,7 @@ public class OwnNoticesTest {
         assertFalse(alarmIsSet());
         change(book -> book.later(summary.everyMark(book), System.currentTimeMillis() + SummaryBook.HOUR_MS));
         assertTrue(alarmIsSet());
-        assertTrue(GuardianLogTest.shell("dumpsys alarm").contains("NoticeReceiver"));
+        assertTrue(GuardianLogTest.shell("dumpsys alarm").contains("*walarm*:due"));
         assertEquals(0, GuardianLog.summaryCount().waiting);
         LockedStorage.restart();
         assertEquals("also after a restart", 1, summary.only(CHAT).later().size());
@@ -261,10 +271,11 @@ public class OwnNoticesTest {
         allow();
         SummaryTest.post(summary.chat("anna", false, summary.message("Anna", "Hello")));
         summary.only(CHAT);
-        change(book -> book.later(summary.everyMark(book), System.currentTimeMillis() + 4_000));
+        change(book -> book.later(summary.everyMark(book), System.currentTimeMillis() + SummaryBook.HOUR_MS));
         try (ActivityScenario<SummaryActivity> page = ActivityScenario.launch(SummaryActivity.class)) {
             assertNotNull(SummaryTest.shows(page, context.getString(R.string.summary_later)));
-            SystemClock.sleep(4_100);
+            change(book -> book.later(summary.everyMark(book), System.currentTimeMillis() + 500));
+            SystemClock.sleep(600);
             context.sendBroadcast(NoticeReceiver.due(context));
             assertNotNull(SummaryTest.shows(page, context.getString(R.string.summary_people)));
         }
