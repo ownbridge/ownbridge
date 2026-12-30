@@ -303,7 +303,9 @@ public class OwnNoticesTest {
                 assertFalse(says, says.contains("Bob") || says.contains("Two") || says.contains("Anna")
                         || says.contains("Hello"));
             });
-            HelpTest.leadsTo(SummaryActivity.class, home, activity -> activity.findViewById(R.id.reminder_icon));
+            assertTrue("it goes to Later", HelpTest.leadsTo(SummaryActivity.class, home,
+                    activity -> activity.findViewById(R.id.reminder_icon))
+                    .getIntent().getBooleanExtra(SummaryActivity.AT_LATER, false));
 
             change(book -> book.notLater(summary.everyMark(book).subList(1, 2)));
             GuardianLogTest.until("it still counts two", () -> "".equals(clock(home)));

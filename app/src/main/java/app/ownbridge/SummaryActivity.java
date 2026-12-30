@@ -203,6 +203,7 @@ public final class SummaryActivity extends LookedActivity {
                     int row = list.firstLater();
                     if (row >= 0) {
                         page.setSelection(page.getHeaderViewsCount() + row);
+                        movedAt = SystemClock.elapsedRealtime(); // A tap was meant for what was there before.
                     }
                 }
                 drawIcons();
