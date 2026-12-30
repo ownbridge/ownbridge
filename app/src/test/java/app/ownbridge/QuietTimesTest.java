@@ -47,6 +47,7 @@ public class QuietTimesTest {
         assertTrue(quiet(CHAT, started));
         assertTrue(quiet(CHAT, later(started, 2 * HOUR)));
         assertFalse(quiet(CHAT, later(started, 3 * HOUR)));
+        assertFalse("on for that long, with a clock that was put back", quiet(CHAT, new Moment(WALL + HOUR, 4 * HOUR)));
     }
 
     @Test

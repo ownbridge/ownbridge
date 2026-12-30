@@ -139,7 +139,7 @@ final class SummaryItem {
         Kind kind = notice.category.equals("msg") ? notice.group ? Kind.GROUP : Kind.PERSON
                 : notice.category.equals("promo") ? Kind.PROMO
                 : notice.category.equals("email") ? Kind.EMAIL : Kind.APP;
-        return new SummaryItem(entry.app, entry.who, "", text, kind, entry.withheld, false, notice.fullIsCut || notice.more,
+        return new SummaryItem(entry.app, entry.who, "", text, kind, entry.withheld, false, notice.fullIsCut || notice.more || notice.toClear && notice.smallText,
                 entry.late, false, 0, 0, entry.at, entry.sent,
                 LogEntry.markOf("whole", "" + entry.mark, "" + place, text), 0,
                 entry.chatId != 0 ? entry.chatId : place, chatNameOf(notice, entry), place, notice.kindId,
@@ -216,6 +216,22 @@ final class SummaryItem {
         return with(seen, done, remindAt, at, chatName, place, next);
     }
 
+    /**
+     * It went from the screen, and nobody saw it there. So whatever happens to the notification that has its name next
+     * says nothing about this one. As its place it gets the opposite number, which no notification finds by itself.
+     */
+    SummaryItem offTheScreen() {
+        return inPlace(offTheScreen(place));
+    }
+
+    private static long offTheScreen(long place) {
+        return ~place;
+    }
+
+    boolean isFrom(long other) {
+        return place == other || place == offTheScreen(other);
+    }
+
     /** The same words, but sent anew. Only for one without a time to trust, or its mark would tell that by itself. */
     SummaryItem sentAnew() {
         return new SummaryItem(app, who, sender, text, kind, withheld, own, cut, late, seen, done,
@@ -225,7 +241,7 @@ final class SummaryItem {
 
     /** A number for exactly these words in this place, whenever they came. */
     long markOfWords() {
-        return LogEntry.markOf("words", "" + place, who, text, "" + withheld);
+        return LogEntry.markOf("words", "" + Math.max(place, offTheScreen(place)), who, text, "" + withheld);
     }
 
     private SummaryItem with(boolean isSeen, long doneAt, long later, long time, String name, long inPlace,
@@ -255,7 +271,7 @@ final class SummaryItem {
 
     /** Whether it says the same as another one in the same place, as far as a first line goes. */
     boolean saysTheSameAs(SummaryItem other) {
-        return thread == other.thread && place == other.place && withheld == other.withheld && own == other.own
+        return thread == other.thread && isFrom(other.place) && withheld == other.withheld && own == other.own
                 && who.equals(other.who)
                 && NoticeRules.firstLine(text).equals(NoticeRules.firstLine(other.text));
     }

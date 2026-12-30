@@ -29,6 +29,9 @@ final class NoticeReader {
     /** Android's own mark for a notification that its app draws. It has no name that apps can use. */
     private static final String HAS_OWN_LAYOUT = "android.contains.customView";
 
+    /** Its app asked for the whole screen and Android refused that. This has no name for apps either. */
+    private static final int WHOLE_SCREEN_REFUSED = 0x00004000;
+
     private NoticeReader() {
     }
 
@@ -113,7 +116,8 @@ final class NoticeReader {
         notice.lasting |= (inside.flags
                 & (Notification.FLAG_ONGOING_EVENT | Notification.FLAG_FOREGROUND_SERVICE)) != 0;
         notice.mustStay = inside.fullScreenIntent != null
-                || (inside.flags & (Notification.FLAG_NO_CLEAR | Notification.FLAG_INSISTENT)) != 0;
+                || (inside.flags & (Notification.FLAG_NO_CLEAR | Notification.FLAG_INSISTENT
+                        | WHOLE_SCREEN_REFUSED)) != 0;
     }
 
     /** @param shortcut what Android knows a conversation by, or null */
@@ -141,6 +145,8 @@ final class NoticeReader {
         notice.mustStay |= isLonger(extras.getCharSequence(Notification.EXTRA_TITLE), LONGEST_NAME)
                 || isLonger(extras.getCharSequence(Notification.EXTRA_TEXT), LONGEST);
         readFull(notice, extras);
+        notice.smallText = !text(extras, Notification.EXTRA_SUB_TEXT).trim().isEmpty()
+                || !text(extras, Notification.EXTRA_SUMMARY_TEXT).trim().isEmpty();
         notice.more = hasPicture(extras, style) || saysMoreThan(notice, extras);
         readBehind(notice, extras);
         notice.chat = cut(extras.getCharSequence(Notification.EXTRA_CONVERSATION_TITLE), LONGEST_NAME);
@@ -175,7 +181,7 @@ final class NoticeReader {
                 || style.endsWith("$BigPictureStyle");
     }
 
-    /** Whether its app put other words beside those in {@link Notice#full}. The small ones above it do not count. */
+    /** Whether its app put other words beside those in {@link Notice#full}. For the small ones above it see {@link Notice#smallText}. */
     private static boolean saysMoreThan(Notice notice, Bundle extras) {
         String all = notice.title + "\n" + notice.full;
         boolean more = !all.contains(text(extras, Notification.EXTRA_TEXT).trim())

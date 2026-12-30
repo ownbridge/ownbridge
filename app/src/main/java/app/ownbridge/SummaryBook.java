@@ -12,9 +12,11 @@ import java.util.Collection;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.function.Predicate;
@@ -109,6 +111,9 @@ final class SummaryBook {
             return size() > MOST_KNOWN;
         }
     };
+
+    /** The marks of what Quiet took from the screen, as far as is known since the start. */
+    private final Set<Long> offTheScreen = new HashSet<>();
 
     /** When the last login code came in each place. */
     private final Map<Long, Long> codes = new LinkedHashMap<Long, Long>() {
@@ -295,7 +300,7 @@ final class SummaryBook {
 
     private long takeWhole(SummaryItem item, boolean again, boolean toClear, Predicate<SummaryItem> may) {
         long words = item.markOfWords();
-        List<SummaryItem> before = those(each -> each.place == item.place && each.markOfWords() == words);
+        List<SummaryItem> before = those(each -> each.isFrom(item.place) && each.markOfWords() == words);
         boolean afterAPause = isAfterAPause(item, words, before);
         if (knows(item)) {
             stillThere(item);
@@ -424,7 +429,7 @@ final class SummaryBook {
         for (int i = 0; i < chat.size() - MOST_IN_A_CHAT; i++) {
             SummaryItem first = chat.get(i);
             remove(first);
-            countOver(1, clearing && first.isWanted() ? 1 : 0, newest.at); // Its chat is still here to see.
+            countOver(1, (clearing || offTheScreen.contains(first.mark)) && first.isWanted() ? 1 : 0, newest.at); // Its chat is still here to see.
         }
         if (bytes > MOST_BYTES_OF_ONE_APP) {
             shrink(those(each -> each.app.equals(newest.app)), MOST_BYTES_OF_ONE_APP, newest.at);
@@ -478,6 +483,14 @@ final class SummaryBook {
     void seen(long place) {
         for (SummaryItem each : those(each -> each.waits() && each.place == place)) {
             replace(where.get(each.mark), each.asSeen());
+        }
+    }
+
+    /** Quiet took these from the screen. They stay as they are, whatever happens there from now on. */
+    void cleared(Collection<Long> marks, long place) {
+        for (SummaryItem each : those(each -> each.place == place && marks.contains(each.mark))) {
+            replace(where.get(each.mark), each.offTheScreen());
+            offTheScreen.add(each.mark);
         }
     }
 
@@ -634,6 +647,7 @@ final class SummaryBook {
         damaged.clear();
         unsaved.clear();
         where.clear();
+        offTheScreen.clear();
         filling = null;
         bytes = 0;
         over = 0;
@@ -715,6 +729,7 @@ final class SummaryBook {
 
     private void remove(SummaryItem item) {
         Page page = where.remove(item.mark);
+        offTheScreen.remove(item.mark);
         page.items.remove(item.mark);
         page.bytes -= item.size();
         bytes -= item.size();

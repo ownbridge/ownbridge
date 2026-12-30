@@ -377,6 +377,7 @@ final class GuardianLog {
             });
             return;
         }
+        book.stopNow(app);
         WORK.execute(() -> {
             QuietBook.Stopped how = book.stop(storeOf(whole), app, moment());
             NOTICES.quietChanged(whole);

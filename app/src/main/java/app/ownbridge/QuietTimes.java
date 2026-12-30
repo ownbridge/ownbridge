@@ -41,7 +41,8 @@ final class QuietTimes {
             return now.wall >= until
                     || now.wall < since.wall - CLOCK_MOVES_MS
                     || now.started() < since.started() - CLOCK_MOVES_MS // The clock was put back meanwhile.
-                    || now.up >= since.up + (until - since.wall); // On for that long, whatever the clock says.
+                    || now.up >= since.up + (until - since.wall) // On for that long, whatever the clock says.
+                    || now.up < since.up && now.up >= until - since.wall; // The same since a restart.
         }
     }
 

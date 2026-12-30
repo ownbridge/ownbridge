@@ -216,6 +216,18 @@ public class QuietBookTest {
     }
 
     @Test
+    public void oneOfTwoStopsAtOnceAndBeforeItIsWrittenDown() throws Exception {
+        start("chat", 8);
+        start("mail", 8);
+        book.stopNow("chat");
+        assertEquals("[mail]", book.known(NOW).apps().toString());
+        assertEquals("[mail]", now().apps().toString());
+        assertEquals(QuietBook.Stopped.THAT_ONE, book.stop(memory::open, "chat", NOW));
+        restart();
+        assertEquals("[mail]", now().apps().toString());
+    }
+
+    @Test
     public void ifNothingCanBeWrittenItStopsNowAndSaysSo() throws Exception {
         start("chat", 1);
         memory.full = true;

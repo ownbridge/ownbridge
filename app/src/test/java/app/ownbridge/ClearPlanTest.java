@@ -51,6 +51,17 @@ public class ClearPlanTest {
         assertEquals("it was still for a while", 0, plan.waitFor("key", NOW + 6_000));
     }
 
+    /** Otherwise only the first three seconds of a long row would have to wait. */
+    @Test
+    public void afterClearingTheWaitBeginsAnew() {
+        plan.posted("key", NOW);
+        plan.posted("key", NOW + 500);
+        plan.cleared("key", "", 1, NOW + 3_500);
+        plan.posted("key", NOW + 3_600);
+        plan.posted("key", NOW + 4_000);
+        assertEquals(1_000, plan.waitFor("key", NOW + 4_000));
+    }
+
     @Test
     public void anAppThatPutsTheSameBackThreeTimesIsLeftAloneForAnHour() {
         long at = NOW;

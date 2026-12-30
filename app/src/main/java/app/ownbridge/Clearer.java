@@ -10,6 +10,7 @@ import android.service.notification.StatusBarNotification;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -58,6 +59,8 @@ final class Clearer {
     private final Predicate<String> isBehind;
     /** Those that wait a moment, by our name for them. */
     private final Map<String, Attempt> waiting = new HashMap<>();
+    /** The chats with something new in them that is not cleared yet, by our name for their notification. */
+    private final Set<String> newsWaits = new HashSet<>();
     /** Those that Android was asked to take away, and that it did not answer yet. */
     private final Map<String, Attempt> asked = new HashMap<>();
 
@@ -118,8 +121,10 @@ final class Clearer {
             return;
         }
         long now = SystemClock.elapsedRealtime();
-        if (plan.leaveAlone(notice.key, notice.said(), notice.oneSound,
-                ClearRules.bringsNews(kept, taken.found), now)) {
+        if (ClearRules.bringsNews(kept, taken.found)) {
+            newsWaits.add(notice.key); // It can be posted once more before it is cleared, and is still news then.
+        }
+        if (plan.leaveAlone(notice.key, notice.said(), notice.oneSound, newsWaits.contains(notice.key), now)) {
             if (plan.insists(notice.key, now)) {
                 insisting.put(notice.app, now + ClearPlan.HOUR_MS);
             }
@@ -193,7 +198,11 @@ final class Clearer {
         plan.cleared(key, notice.pack, notice.said(), SystemClock.elapsedRealtime());
         lastTook = Math.max(0, System.currentTimeMillis() - notice.posted);
         QuietNotes.countCleared(listener, notice.app);
-        log.with(listener, shadow -> shadow.cleared(attempt.logMarks));
+        newsWaits.remove(key);
+        log.with(listener, shadow -> {
+            log.summary().cleared(attempt.marks, SummaryItem.placeOf(notice.app, key));
+            shadow.cleared(attempt.logMarks);
+        });
         log.saveSoon(listener);
         return true;
     }
@@ -202,6 +211,7 @@ final class Clearer {
     void gone(String key) {
         waiting.remove(key);
         asked.remove(key);
+        newsWaits.remove(key);
         plan.gone(key);
     }
 }

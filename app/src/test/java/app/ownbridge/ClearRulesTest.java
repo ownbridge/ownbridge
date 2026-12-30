@@ -264,6 +264,63 @@ public class ClearRulesTest {
         assertFalse(goes(other));
     }
 
+    /** What was cleared was never seen, whatever becomes of the next one with the same name. */
+    @Test
+    public void whatWasClearedStaysNewWhenTheNextOneIsSwipedAway() {
+        long place = SummaryItem.placeOf("app", "key");
+        assertTrue(goes(whole("50 euro to X", NOW)));
+        book.cleared(taken.marks, place);
+        assertTrue(goes(whole("900 euro to Y", NOW + 1)));
+        book.seen(place);
+        assertEquals(1, waiting());
+        assertTrue(book.newestFirst(NOW, null).stream().anyMatch(each -> each.waits() && each.text.startsWith("50")));
+
+        long anna = SummaryItem.placeOf("chat", "anna");
+        Notice.Message one = from("Anna", "Come now", NOW - 5);
+        assertTrue(goes(chat(one)));
+        book.cleared(taken.marks, anna);
+        goes(chat(from("Anna", "ok bye", NOW - 4)));
+        book.seen(anna);
+        assertEquals(2, waiting());
+        goes(chat(one, from("Anna", "ok bye", NOW - 4)));
+        book.seen(anna);
+        assertEquals("shown again, and then swiped away", 1, waiting());
+    }
+
+    /** Or a noisy app would have a message here for each time. */
+    @Test
+    public void theSameWordsAgainAfterClearingAreStillOneLine() {
+        for (int i = 0; i < 5; i++) {
+            assertTrue(goes(whole("Motion", NOW + i)));
+            book.cleared(taken.marks, SummaryItem.placeOf("app", "key"));
+            sorter.gone("key");
+        }
+        assertEquals(1, waiting());
+    }
+
+    @Test
+    public void whoWroteItIsKeptIfTheChatDoesNotSaySo() {
+        Notice family = chat(from("Bob", "I am in hospital", NOW - 5));
+        family.chat = "Family";
+        assertTrue(goes(family));
+        assertEquals("Bob", book.newestFirst(NOW, null).get(0).sender);
+        assertTrue(goes(chat(from("Anna", "Hi", NOW - 4))));
+        assertEquals("it is above it already", "", book.newestFirst(NOW, null).get(0).sender);
+    }
+
+    @Test
+    public void aSmallTextThatIsNotKeptIsToldWhenItGoes() {
+        Notice ride = whole("Ride finished", NOW);
+        ride.smallText = true;
+        assertTrue(goes(ride));
+        assertFalse(book.newestFirst(NOW, null).get(0).cut);
+        Notice next = whole("Ride finished again", NOW + 1);
+        next.smallText = true;
+        next.toClear = true;
+        assertTrue(goes(next));
+        assertTrue(book.newestFirst(NOW, null).get(0).cut);
+    }
+
     @Test
     public void onlyAChatWithSomethingNewBringsNews() {
         ClearRules.Found fresh = new ClearRules.Found(ClearRules.There.NEW, false, true);

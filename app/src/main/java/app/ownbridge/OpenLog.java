@@ -231,7 +231,7 @@ final class OpenLog {
      */
     boolean saveNow(Context context) {
         save(context.getApplicationContext());
-        return saveTrouble.isEmpty() && !hasUnsaved();
+        return shadow != null && trouble.isEmpty() && saveTrouble.isEmpty() && !hasUnsaved();
     }
 
     private void planSave(Context app, long after) {

@@ -195,7 +195,9 @@ final class NoticeRules {
         boolean trusted = usable && !hidden && message.sent <= notice.posted + CLOCKS_DIFFER_MS;
         LogEntry.Level level = message.own ? LogEntry.Level.LEFT_ALONE
                 : chatLevel(notice, group, rules);
-        return new LogEntry(notice.app, chat, group && !message.own ? sender : "", line,
+        // In a chat with one person the name is above it already. If it is not, nobody would know who wrote this.
+        boolean named = group || !chat.contains(sender.trim());
+        return new LogEntry(notice.app, chat, named && !message.own ? sender : "", line,
                 category(notice), level, why, message.own, notice.late, now,
                 trusted ? Math.min(message.sent, notice.posted) : notice.posted, mark, trusted ? 0 : withoutTime)
                 .inChat(chatOf(notice, all), group);

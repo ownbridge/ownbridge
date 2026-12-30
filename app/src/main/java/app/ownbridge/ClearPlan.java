@@ -133,6 +133,7 @@ final class ClearPlan {
     void cleared(String key, String pack, long said, long now) {
         Name name = name(key);
         name.clearedAt = now;
+        name.busySince = NEVER;
         name.said = said;
         name.mayComeBack = true;
         name.aloneWhileItShows = false;

@@ -55,7 +55,8 @@ To run the tests:
 - Reminders from the Summary can be late: Android gives an ordinary one up to an hour, and longer while the phone saves battery. An exact one needs a permission that OwnBridge does not ask for. After a forced stop they come once OwnBridge runs again.
 - Some words are hidden by Android itself, which puts the same text in the place of all of them. So while such a notification waits under Later, the next one from the same place can look the same and not count as new. The original still shows on the phone.
 - **Quiet can take a message that OwnBridge never saw.** Android holds each new version of a notification for a fifth of a second before it tells an app like ours. If two messages come in one chat within that time, the second can be cleared with the first and not be in the Summary. It is still in its own app. No app like ours can close this gap.
-- Quiet does not know a request to approve a sign-in, if there is no login code in it. So that goes to the Summary like the rest. It can also miss a login code that is written in an unusual way.
+- Quiet does not know a request to approve a sign-in, if there is no login code in it. So that goes to the Summary like the rest. It can also miss a login code that is written in an unusual way, and a call or an alarm that its app does not mark as one.
+- The small text that some apps put above a chat, such as the name of an account, is not kept. For anything else the line says that there was more.
 - Android cannot put back a notification that was cleared. It stays in the Summary for 7 days. What is cleared also goes from a watch and from the car.
 - The private store has never been opened by an automatic test, only by hand.
 

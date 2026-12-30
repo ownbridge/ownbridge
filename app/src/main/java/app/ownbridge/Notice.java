@@ -68,6 +68,10 @@ final class Notice {
     boolean ownLayout;
     /** Its app asked for a sound only the first time that it shows. */
     boolean oneSound;
+    /** Its app put a small text above it, which is not kept. */
+    boolean smallText;
+    /** It is to go from the screen, so then the line must say what was not kept. */
+    boolean toClear;
     /** There is more in it than words that are read, such as a picture. */
     boolean more;
     /** Words in it that are not in the log, but that may give away a login code. */

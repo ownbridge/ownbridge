@@ -290,6 +290,7 @@ final class NoticeQueue {
         Notice notice = arrived.notice;
         long now = System.currentTimeMillis();
         boolean toClear = clearer.wants(listener, notice) && !isBehind(notice.app);
+        notice.toClear = toClear;
         NoticeRules.Kept[] read = new NoticeRules.Kept[1];
         SummaryBook.Taken[] taken = new SummaryBook.Taken[1];
         boolean[] opened = new boolean[1];
@@ -305,7 +306,7 @@ final class NoticeQueue {
                 log.links().put(0, arrived.link, notice.summary);
             } else {
                 read[0] = kept;
-                taken[0] = summary.take(kept, toClear, item -> shadow.mayKeep(item, summaryErasedAt, now));
+                taken[0] = summary.take(kept, toClear && !kept.incomplete, item -> shadow.mayKeep(item, summaryErasedAt, now));
                 if (!kept.items.isEmpty() || !notice.summary) { // Else the others in its pack said it all.
                     log.links().put(taken[0].last, arrived.link, notice.summary);
                 }

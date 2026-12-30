@@ -10,7 +10,7 @@ import java.util.Arrays;
  * anything be cleared at all? If that says no, or is missing, nothing is. So Stop always works, also when the store
  * does not open, and nothing that was lost or put back can start Quiet again.
  *
- * <p>Plain Java, so all of it is tested on a computer. {@link #stopAll} and {@link #known} are for any thread, and never
+ * <p>Plain Java, so all of it is tested on a computer. {@link #stopAll}, {@link #stopNow} and {@link #known} are for any thread, and never
  * wait for the store. The rest is for the log's own thread.
  */
 final class QuietBook {
@@ -155,6 +155,14 @@ final class QuietBook {
             }
         }
         return stopAll() | forget(store) ? Stopped.THAT_ONE : Stopped.NOT_WRITTEN;
+    }
+
+    /** Ends it for one app at once, before {@link #stop} writes that down. For any thread. */
+    synchronized void stopNow(String app) {
+        if (times != null) {
+            stops++;
+            times = times.without(app);
+        }
     }
 
     /** Ends it for all, at once. @return whether the phone wrote that down */

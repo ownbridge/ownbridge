@@ -616,7 +616,7 @@
     <string name="quiet_no_sentence">Quiet cannot start on this phone. Android hides some notifications from OwnBridge, such as those with a login code, and does not tell which. So OwnBridge could clear one that you need.</string>
     <string name="quiet_rules_unknown">Quiet cannot start until the Guardian\'s rules are settled. Open its log to see what to do.</string>
     <string name="quiet_ask">Quiet for %1$s</string>
-    <string name="quiet_ask_about">Calls, alarms and login codes still come through.</string>
+    <string name="quiet_ask_about">Calls, alarms and login codes still come through, as far as OwnBridge can tell.</string>
     <string name="quiet_also_white">Also what you put on your white list goes silent.</string>
     <string name="quiet_lists_unknown">OwnBridge cannot read your white list now. What is on it goes silent too.</string>
     <plurals name="quiet_also_chats">
@@ -661,7 +661,7 @@
     <string name="help_quiet_watch_title">Your watch and your car</string>
     <string name="help_quiet_watch">What goes off your screen also goes from a watch and from the car, which read your notifications.</string>
     <string name="help_quiet_limits_title">Known limits</string>
-    <string name="help_quiet_limits">Android tells OwnBridge about a new message a fifth of a second late. If two come in the same chat within that time, the second can go with the first and not be in the Summary. It is still in its own app, and its next notification often repeats it.\n\nOwnBridge does not know a request to approve that you sign in, if there is no code in it. So that goes to the Summary like the rest.\n\nIt can miss a login code that is written in an unusual way.</string>
+    <string name="help_quiet_limits">A call or an alarm that its app does not mark as one is cleared like the rest. The small text that some apps put above a chat is not kept.\n\nAndroid tells OwnBridge about a new message a fifth of a second late. If two come in the same chat within that time, the second can go with the first and not be in the Summary. It is still in its own app, and its next notification often repeats it.\n\nOwnBridge does not know a request to approve that you sign in, if there is no code in it. So that goes to the Summary like the rest.\n\nIt can miss a login code that is written in an unusual way.</string>
     <!-- What stands where in the Summary. It must say what SummaryLines does. -->
     <string name="help_summary">How the Summary is sorted</string>
     <string name="help_summary_intro">Your two lists and plain rules decide where a line stands. No AI, and nothing leaves your phone. In each part the newest is on top, and under Later what comes back first.\n\nYour phone rings and shows everything as before, but for an app that you put on Quiet. Tap a line to read all of it.</string>

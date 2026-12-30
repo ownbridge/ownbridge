@@ -27,9 +27,6 @@ import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
-import java.util.ArrayList;
-import java.util.List;
-
 /**
  * Quiet on a virtual phone, with real notifications that Android really takes away. They come from the phone's own
  * shell. No owner can open that, so here it counts as an app.
@@ -197,24 +194,40 @@ public class QuietTest {
         assertTrue(inSummary("One_").waits() && inSummary("Two_").waits());
     }
 
-    /** Whatever the order in which Android and OwnBridge get to it, one that we could hear of may not be lost. */
+    /**
+     * The second of two that come at once can go with the first before we ever hear of it. That is a known limit, so
+     * nothing is said about it here. But the next one must be there.
+     */
     @Test
-    public void ofManyInARowUnderOneNameNoneIsLostThatWeCouldHearOf() throws Exception {
+    public void afterTwoAtOnceUnderOneNameTheNextIsThere() throws Exception {
         start(SHELL);
-        for (int i = 0; i < 12; i++) {
-            post("same", "Row_" + i + "_");
-            SystemClock.sleep(i % 3 == 0 ? 0 : 400); // More than the fifth of a second that Android holds one.
+        for (int i = 0; i < 3; i++) {
+            post("same", "First_" + i + "_");
+            post("same", "Second_" + i + "_");
+            SystemClock.sleep(4_000);
+            post("same", "Third_" + i + "_");
+            untilInSummary("Third_" + i + "_");
+            untilInSummary("First_" + i + "_");
+            GuardianLogTest.until("it still shows", () -> showing("same") == null);
+            SystemClock.sleep(2_500);
         }
-        List<String> missing = new ArrayList<>();
-        SystemClock.sleep(5_000);
-        for (int i = 0; i < 12; i++) {
-            // Of two that come at once, Android can take one away before we ever hear of it. That is a known limit.
-            if (i % 3 == 2 && inSummary("Row_" + i + "_") == null) {
-                missing.add("" + i);
-            }
-        }
-        assertEquals("[]", missing.toString());
-        assertNull("it was still for long enough", showing("same"));
+        assertTrue(inSummary("First_0_").waits() && inSummary("Third_0_").waits());
+    }
+
+    /** A login code stays under the name that was cleared before. Swiping that away says nothing about the other. */
+    @Test
+    public void whatWasClearedStaysNewWhateverHappensToTheNextOne() throws Exception {
+        start(SHELL);
+        post("bank", "Paid_");
+        untilInSummary("Paid_");
+        GuardianLogTest.until("it still shows", () -> showing("bank") == null);
+        stop(SHELL);
+        post("bank", "Rates_");
+        untilInSummary("Rates_");
+        Guardian.connectedNow().onNotificationRemoved(showing("bank"), null,
+                android.service.notification.NotificationListenerService.REASON_CANCEL);
+        GuardianLogTest.until("it was not seen", () -> !inSummary("Rates_").waits());
+        assertTrue(inSummary("Paid_").waits());
     }
 
     // ---- What Android tells ---------------------------------------------------------------
