@@ -10,7 +10,6 @@ The layout follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
 ### Added
 
 - For the makers, and not part of a release: a test bench, a side app in the repository that tries AIs on made-up lists. For notifications it asks for one of five steps, from junk to act now. It fetches open models in the background, on a page that shows how far each is and why one failed. OwnBridge and Comms do not use it and do not change.
-
 - Buttons on every line of the Summary. The arrow opens the chat or the exact message in its own app, or else the app itself, and says so. The tick is Done: it puts away what is new on that line, with Undo at the bottom of the page and "Not done" later. The three dots put a chat, a kind of notification or an app on a list, and open Android's own page with the notifications of that app. OwnBridge still sends nothing and clears nothing.
 - To open a chat after a restart, the Summary now keeps the id that Android knows the chat by. It can hold a phone number. It is in locked storage with the messages of that chat, is never shown, and goes when they go.
 
@@ -381,7 +380,8 @@ The first public version. It was not put on the Releases page.
 - Locked storage: two encrypted stores on the phone. One opens by itself, the other only with your fingerprint, face or screen lock. Nothing is stored in them yet.
 - No internet permission. The app asks for three permissions, listed in `permissions.txt`.
 
-[Unreleased]: https://github.com/ownbridge/ownbridge/compare/v0.3.183...HEAD
+[Unreleased]: https://github.com/ownbridge/ownbridge/compare/v0.3.186...HEAD
+[0.3.186]: https://github.com/ownbridge/ownbridge/releases/tag/v0.3.186
 [0.3.183]: https://github.com/ownbridge/ownbridge/releases/tag/v0.3.183
 [0.3.176]: https://github.com/ownbridge/ownbridge/releases/tag/v0.3.176
 [0.3.169]: https://github.com/ownbridge/ownbridge/releases/tag/v0.3.169

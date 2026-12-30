@@ -58,8 +58,4 @@ final class LiveLinks {
     synchronized void clear() {
         held.clear();
     }
-
-    synchronized int size() {
-        return held.size();
-    }
 }
