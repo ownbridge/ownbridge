@@ -72,14 +72,17 @@ final class NoticePlan {
         shown = null;
     }
 
-    /** @param newest what the one that was swiped away was drawn for */
-    void isSwiped(long newest) {
-        if (shown == null) { // From before a restart, say.
-            swiped = newest;
-        } else if (newest == drawnFor) {
-            swiped = standsFor;
-            shown = null;
-        } // Otherwise another one was drawn since, and that is on the screen.
+    /**
+     * @param newest what the one that was swiped away was drawn for
+     * @return false if another one was drawn since, and that is on the screen
+     */
+    boolean isSwiped(long newest) {
+        if (shown != null && newest != drawnFor) {
+            return false;
+        }
+        swiped = shown == null ? newest : standsFor; // Null from before a restart, say.
+        shown = null;
+        return true;
     }
 
     /** For after a restart. */

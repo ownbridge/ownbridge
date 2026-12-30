@@ -52,6 +52,7 @@ To run the tests:
 - Tested on one phone (a Pixel). Other phones and screen sizes are untested.
 - Removing your screen lock destroys the private store's key for good (Android's rule).
 - Reminders from the Summary can be late: Android gives an ordinary one up to an hour, and longer while the phone saves battery. An exact one needs a permission that OwnBridge does not ask for. After a forced stop they come once OwnBridge runs again.
+- Some words are hidden by Android itself, which puts the same text in the place of all of them. So while such a notification waits under Later, the next one from the same place can look the same and not count as new. The original still shows on the phone.
 - The private store has never been opened by an automatic test, only by hand.
 
 ## How it is made

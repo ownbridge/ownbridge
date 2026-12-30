@@ -931,6 +931,23 @@ public class SummaryBookTest {
         }
     }
 
+    /** Its app took it back and posts the same again, all within a minute. That was somebody who sent it again. */
+    @Test
+    public void theSameMessageWithoutATimeIsNewIfItCameBackWhileTheFirstIsInLater() {
+        for (int i = 0; i < 2; i++) {
+            Notice anna = new Notice("chat", "anna", NOW + i * 10_000);
+            anna.category = "msg";
+            anna.title = "Anna";
+            anna.messages.add(untimed("Call me"));
+            takeAt(anna, NOW + i * 10_000);
+            assertEquals(1, line("chat").fresh);
+            if (i == 0) {
+                book.later(line("chat").waiting(), NOW + HOUR);
+                seen(anna);
+            }
+        }
+    }
+
     /** Its app posts it again as another notification, and then it is a line from the future. */
     @Test
     public void aReminderStaysWhateverElseChangesAboutItsMessage() throws Exception {
@@ -974,7 +991,9 @@ public class SummaryBookTest {
     /** What it takes when saved is never more than it says, or a page could grow too big. */
     @Test
     public void aLineIsNeverBiggerThanItSays() throws Exception {
-        SummaryItem small = item("", "", 1).asLater(NOW);
+        Notice secret = whole("", "k", "", "Title", "Words", NOW); // So none of its words are in it.
+        secret.secret = true;
+        SummaryItem small = NoticeRules.keep(secret, GuardianRules.NONE, NOW).items.get(0).asLater(NOW);
         ByteArrayOutputStream bytes = new ByteArrayOutputStream();
         small.write(new DataOutputStream(bytes));
         assertTrue(bytes.size() + " " + small.size(), bytes.size() <= small.size());

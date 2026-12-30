@@ -161,7 +161,9 @@ final class OwnNotices {
 
     /** The owner swiped it away. This was the newest message when it was drawn. */
     void swiped(Context app, long newest) {
-        plan(app).isSwiped(newest);
+        if (plan(app).isSwiped(newest)) {
+            cancel(app, COUNT); // Another one for the same message may have been drawn before we heard of it.
+        }
         saveSwipe(app);
         showCount(app); // Something may have come in meanwhile.
     }
