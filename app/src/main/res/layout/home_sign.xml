@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- An app's own icon with a small sign at its top right. See HomeSign. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="56dp"
+    android:layout_height="36dp"
+    android:background="?android:attr/selectableItemBackgroundBorderless"
+    android:visibility="gone">
+
+    <ImageView
+        android:id="@+id/sign_app"
+        android:layout_width="28dp"
+        android:layout_height="28dp"
+        android:layout_gravity="bottom|start"
+        android:layout_marginStart="4dp"
+        android:importantForAccessibility="no" />
+
+    <TextView
+        android:id="@+id/sign_words"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="top|start"
+        android:layout_marginStart="22dp"
+        android:background="@drawable/quiet_sign"
+        android:gravity="center_vertical"
+        android:importantForAccessibility="no"
+        android:paddingHorizontal="4dp"
+        android:textColor="@color/text"
+        android:textSize="11sp"
+        android:textStyle="bold" />
+</FrameLayout>

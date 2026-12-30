@@ -3,6 +3,7 @@
 package app.ownbridge;
 
 import android.Manifest;
+import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.Intent;
 import android.content.pm.PackageManager;
@@ -60,6 +61,7 @@ public final class SummaryActivity extends LookedActivity {
     private static final long NO_TAPS_AFTER_MOVE_MS = 500;
     /** What was opened counts as seen if this page left the screen so soon after the tap. */
     private static final long OPENS_WITHIN_MS = 5_000;
+    static final String AT_LATER = "at.later";
 
     private final Handler main = new Handler(Looper.getMainLooper());
     private final Map<String, String> appNames = new HashMap<>();
@@ -71,6 +73,9 @@ public final class SummaryActivity extends LookedActivity {
     private LinearLayout top;
     private LinearLayout bottom;
     private LinearLayout undoBar;
+    private ListView page;
+    /** The owner came for what is in Later, and has not seen it yet. */
+    private boolean goToLater;
     private final Rows list = new Rows();
     private final SummaryOpener opener = new SummaryOpener(this);
     final ListQuestions questions = new ListQuestions(this,
@@ -98,7 +103,7 @@ public final class SummaryActivity extends LookedActivity {
         top.setOrientation(LinearLayout.VERTICAL);
         bottom = new LinearLayout(this);
         bottom.setOrientation(LinearLayout.VERTICAL);
-        ListView page = new ListView(this);
+        page = new ListView(this);
         page.setId(R.id.summary_content);
         page.setClipToPadding(false);
         page.setDivider(null);
@@ -131,7 +136,13 @@ public final class SummaryActivity extends LookedActivity {
         bottom.addView(rows.action(R.string.summary_erase, getString(R.string.summary_erase_summary),
                 this::confirmErase));
         rows.groupIntoCards(bottom);
+        goToLater = state == null && getIntent().getBooleanExtra(AT_LATER, false);
         render();
+    }
+
+    /** Opens the page at the part with what comes back later. */
+    static void openAtLater(Activity from) {
+        from.startActivity(new Intent(from, SummaryActivity.class).putExtra(AT_LATER, true));
     }
 
     @Override
@@ -187,6 +198,13 @@ public final class SummaryActivity extends LookedActivity {
             if (!isDestroyed()) {
                 look = found;
                 render();
+                if (goToLater) {
+                    goToLater = false;
+                    int row = list.firstLater();
+                    if (row >= 0) {
+                        page.setSelection(page.getHeaderViewsCount() + row);
+                    }
+                }
                 drawIcons();
             }
         }));
@@ -579,6 +597,22 @@ public final class SummaryActivity extends LookedActivity {
             if (opened.contains(line.key)) {
                 line.messages.forEach(each -> shown.add(Row.of(line, each)));
             }
+        }
+
+        /**
+         * Where the part for later begins, or else the first line with something that comes back, or -1. If something new
+         * came in on that line it stands higher up.
+         */
+        int firstLater() {
+            int line = -1;
+            for (int i = 0; i < shown.size(); i++) {
+                Row row = shown.get(i);
+                if (getString(R.string.summary_later).equals(row.heading)) {
+                    return i;
+                }
+                line = line < 0 && row.line != null && row.line.remindAt() != 0 ? i : line;
+            }
+            return line;
         }
 
         @Override

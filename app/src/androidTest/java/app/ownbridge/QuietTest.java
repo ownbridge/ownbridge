@@ -296,7 +296,7 @@ public class QuietTest {
     private static String sign(ActivityScenario<HomeActivity> home) {
         String[] says = new String[1];
         home.onActivity(activity -> says[0] = activity.findViewById(R.id.quiet_icon).getVisibility() != View.VISIBLE
-                ? "" : ((TextView) activity.findViewById(R.id.quiet_icon_sign)).getText().toString());
+                ? "" : ((TextView) activity.findViewById(R.id.quiet_icon).findViewById(R.id.sign_words)).getText().toString());
         return says[0];
     }
 

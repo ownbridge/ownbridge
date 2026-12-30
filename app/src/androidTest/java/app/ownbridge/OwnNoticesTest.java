@@ -12,9 +12,12 @@ import android.app.Notification;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.content.Context;
+import android.content.Intent;
 import android.os.SystemClock;
 import android.service.notification.StatusBarNotification;
+import android.view.View;
 import android.widget.ListView;
+import android.widget.TextView;
 
 import androidx.test.core.app.ActivityScenario;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
@@ -279,6 +282,79 @@ public class OwnNoticesTest {
             context.sendBroadcast(NoticeReceiver.due(context));
             assertNotNull(SummaryTest.shows(page, context.getString(R.string.summary_people)));
         }
+    }
+
+    @Test
+    public void homeShowsAClockUntilTheReminderHasCome() throws Exception {
+        allow();
+        SummaryTest.post(summary.chat("anna", false, summary.message("Anna", "Hello")));
+        SummaryTest.post(SummaryTest.as("com.somebody.mail", "m",
+                summary.builder().setContentTitle("Bob").setContentText("Two")));
+        assertEquals(1, summary.of("com.somebody.mail").size());
+        try (ActivityScenario<HomeActivity> home = ActivityScenario.launch(HomeActivity.class)) {
+            assertNull("nothing is in Later", clock(home));
+            long now = System.currentTimeMillis();
+            change(book -> book.later(summary.everyMark(book).subList(0, 1), now + SummaryBook.HOUR_MS));
+            GuardianLogTest.until("there is no clock", () -> "".equals(clock(home)));
+            change(book -> book.later(summary.everyMark(book).subList(1, 2), now + 2 * SummaryBook.HOUR_MS));
+            GuardianLogTest.until("it does not say how many", () -> "2".equals(clock(home)));
+            home.onActivity(activity -> {
+                String says = activity.findViewById(R.id.reminder_icon).getContentDescription().toString();
+                assertFalse(says, says.contains("Bob") || says.contains("Two") || says.contains("Anna")
+                        || says.contains("Hello"));
+            });
+            HelpTest.leadsTo(SummaryActivity.class, home, activity -> activity.findViewById(R.id.reminder_icon));
+
+            change(book -> book.notLater(summary.everyMark(book).subList(1, 2)));
+            GuardianLogTest.until("it still counts two", () -> "".equals(clock(home)));
+            change(book -> book.later(summary.everyMark(book).subList(0, 1), System.currentTimeMillis() + 500));
+            SystemClock.sleep(600);
+            context.sendBroadcast(NoticeReceiver.due(context));
+            GuardianLogTest.until("it has come, and the clock is still there", () -> clock(home) == null);
+        }
+    }
+
+    /** What stands beside the clock on the home screen, or null if there is none. */
+    private static String clock(ActivityScenario<HomeActivity> home) {
+        String[] says = new String[1];
+        home.onActivity(activity -> {
+            View sign = activity.findViewById(R.id.reminder_icon);
+            says[0] = sign.getVisibility() != View.VISIBLE ? null
+                    : ((TextView) sign.findViewById(R.id.sign_words)).getText().toString();
+        });
+        return says[0];
+    }
+
+    @Test
+    public void fromTheClockThePageOpensAtLater() throws Exception {
+        for (int i = 0; i < 20; i++) { // More than fits on the screen.
+            SummaryTest.post(SummaryTest.as("com.somebody.app" + i, "m",
+                    summary.builder().setContentTitle("Title").setContentText("Words " + i)));
+        }
+        SummaryTest.post(summary.chat("anna", false, summary.message("Anna", "Hello")));
+        summary.only(CHAT);
+        change(book -> book.later(summary.everyMark(book).subList(0, 1),
+                System.currentTimeMillis() + SummaryBook.HOUR_MS));
+        assertEquals(1, summary.only(CHAT).later().size());
+        String later = context.getString(R.string.summary_later);
+        try (ActivityScenario<SummaryActivity> page = ActivityScenario.launch(SummaryActivity.class)) {
+            assertNotNull(SummaryTest.shows(page, context.getString(R.string.summary_people)));
+            page.onActivity(activity -> ((ListView) activity.findViewById(R.id.summary_content)).setSelection(0));
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+            assertFalse("the test needs more lines", seesNow(page, later));
+        }
+        try (ActivityScenario<SummaryActivity> page = ActivityScenario.launch(
+                new Intent(context, SummaryActivity.class).putExtra(SummaryActivity.AT_LATER, true))) {
+            GuardianLogTest.until("it is not at Later", () -> seesNow(page, later));
+        }
+    }
+
+    /** Without scrolling to it. */
+    private static boolean seesNow(ActivityScenario<SummaryActivity> page, String words) {
+        boolean[] seen = new boolean[1];
+        page.onActivity(activity -> seen[0] =
+                GuardianLogTest.saying(activity.findViewById(R.id.summary_content), words) != null);
+        return seen[0];
     }
 
     private void remindInAnHour(ActivityScenario<SummaryActivity> page) throws Exception {

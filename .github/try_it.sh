@@ -271,7 +271,11 @@ guardian() {
   adb shell uiautomator dump /sdcard/ui.xml >/dev/null
   adb shell cat /sdcard/ui.xml | grep -oE 'text="[^"]+"' | head -40
   tap_what "What does this mean?"; shot 8-help-summary 2; back
-  adb shell input keyevent KEYCODE_HOME; sleep 2; back
+  # A reminder, and the clock that the home screen then shows beside the sign of Quiet.
+  if scroll_to "“Some words”"; then
+    tap_what "More"; sleep 2; tap_text "Remind me later"; sleep 2; tap_start "In 1 hour"; sleep 3
+  fi
+  adb shell input keyevent KEYCODE_HOME; shot 8-reminder-home 4; back
   # The log blocks pictures, so this one must come out black. What it says is printed instead.
   tap_id tab_guardian; sleep 2; tap_id drawer_more; sleep 2; tap_id guardian_log; shot 8-guardian-log-must-be-black 3
   adb shell uiautomator dump /sdcard/ui.xml >/dev/null
