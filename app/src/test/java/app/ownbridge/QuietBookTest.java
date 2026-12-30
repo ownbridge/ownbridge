@@ -241,7 +241,7 @@ public class QuietBookTest {
             }
             return memory;
         }, "chat", NOW);
-        assertEquals("[bank]", book.known(NOW).without("chat").apps().toString());
+        assertEquals("[bank]", book.known(NOW).apps().toString());
         book.stop(memory::open, "mail", NOW);
         book.stop(memory::open, "chat", NOW);
         restart();

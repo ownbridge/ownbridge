@@ -488,7 +488,7 @@ final class SummaryBook {
 
     /**
      * Quiet took these from the screen. They stay as they are, whatever happens there from now on. The same goes for all
-     * else that waits in that place: it was replaced before anybody can have looked at it.
+     * else that waits in that place: it was replaced, mostly before anybody can have looked at it.
      */
     void cleared(Collection<Long> marks, long place) {
         for (SummaryItem each : those(each -> each.place == place && (each.waits() || marks.contains(each.mark)))) {

@@ -144,6 +144,7 @@ final class QuietBook {
 
     /** Ends Quiet for one app. If that cannot be written down it ends for all. */
     Stopped stop(Store store, String app, Moment now) {
+        stopNow(app);
         int asOf = stops(); // Before the writing, in which the owner can stop another one.
         QuietTimes left = now(store, now).without(app);
         if (!left.isEmpty()) {
