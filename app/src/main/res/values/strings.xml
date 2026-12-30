@@ -72,7 +72,7 @@
     <string name="store_again">Start the working store again</string>
     <string name="store_again_summary">Erases what cannot be opened and makes a new, empty one. The private store stays as it is.</string>
     <string name="store_again_title">Start the working store again?</string>
-    <string name="store_again_message">Its key is gone, so nobody can read what was in it. You lose the Summary, your two lists, the Guardian\'s log and its rules, with the apps you left out of the log.\n\nAfter this the Guardian logs again, but without any words. Open its log to start the rules again.</string>
+    <string name="store_again_message">Its key is gone, so nobody can read what was in it. You lose the Summary, your two lists, the Guardian\'s log and its rules, with the apps you left out of the log. Clearing stops.\n\nAfter this the Guardian logs again, but without any words. Open its log to start the rules again.</string>
     <string name="store_again_not_sure_message">Restart the phone first. OwnBridge cannot tell whether the key is really gone, and the store may still open later.\n\nIf you go on, you lose the Summary, your two lists, the Guardian\'s log and its rules, with the apps you left out of the log, for good. After this the Guardian logs again, but without any words. Open its log to start the rules again.</string>
     <string name="store_again_button">Start again</string>
     <string name="store_again_done">Started again. Now open the Guardian\'s log to start its rules again.</string>
@@ -116,7 +116,7 @@
     <string name="storage_erase">Erase all locked storage</string>
     <string name="storage_erase_summary">Erases both stores and their keys for good, with the Summary, your two lists, the Guardian\'s log and its rules. Nothing can bring them back.</string>
     <string name="storage_erase_title">Erase all locked storage?</string>
-    <string name="storage_erase_message">Both stores and their keys are erased for good, with the Summary, your two lists, the Guardian\'s log and its rules. Apps you left out of the log are logged again from then on. Nothing can bring them back.</string>
+    <string name="storage_erase_message">Both stores and their keys are erased for good, with the Summary, your two lists, the Guardian\'s log and its rules. Clearing stops. Apps you left out of the log are logged again from then on. Nothing can bring them back.</string>
     <string name="storage_erase_button">Erase</string>
     <string name="storage_erased">Locked storage erased</string>
     <string name="icon_labels">Icon names in the app lists</string>
@@ -495,7 +495,7 @@
     <string name="lists_white_note">At the top of the Summary. While clearing is on this still rings.</string>
     <string name="lists_white_none">Empty. Tap something below to put it here.</string>
     <string name="lists_black">Black list</string>
-    <string name="lists_black_note">At the bottom of the Summary. While clearing is on it is cleared, also a reminder of such an app, and also a login code. Of a code the Summary says only that there was one.</string>
+    <string name="lists_black_note">At the bottom of the Summary. While clearing is on it is cleared, also a reminder of such an app, and mostly also a login code, unless that comes in a chat. Of a code the Summary says only that there was one.</string>
     <string name="lists_black_none">Empty. Tap an app or a kind below to put it here.</string>
     <string name="lists_neither">On no list</string>
     <string name="lists_chats">Chats</string>
@@ -571,6 +571,7 @@
     <!-- %1$s is what is wrong, as above. -->
     <string name="news_with_clearing">Clearing is paused, everything rings. %1$s</string>
     <string name="news_clearing_paused">Clearing is paused, everything rings. Android no longer tells how it hides login codes, so OwnBridge could clear one. Tap to look.</string>
+    <string name="news_clearing_without_access">Clearing is paused, everything rings. The Guardian does not have access to your notifications. Tap to look.</string>
     <string name="log_summary_summary">The log in numbers, without any words or names of people. You can share it.</string>
     <string name="log_summary_intro">Only numbers, counted from the log. No words from messages, and no names of people or chats. It does name the apps you get messages from, so look it over before you share it.\n\nIt cannot show that one message got the wrong level. Look in the log for that.</string>
     <string name="log_summary_share">Share this text</string>
@@ -676,7 +677,7 @@
     <string name="clearing_stop">Stop clearing now</string>
     <string name="clearing_stop_summary">Everything rings again. This ends Quiet too, and it stays off until you switch it on again.</string>
     <string name="clearing_stop_not_written">Clearing has stopped, but the phone could not write that down and may be full. After a restart it can go on. Make room and stop it again</string>
-    <string name="clearing_ended">Clearing is off now, because your white list became empty or was started again. Everything rings.</string>
+    <string name="clearing_ended">Clearing is off now. Your white list became empty, or your lists, rules or storage were started again or put back. Everything rings.</string>
     <string name="clearing_would">What it would have done</string>
     <!-- %1$s and %2$s are the two numbers below. -->
     <string name="clearing_would_note">In the last 7 days, as far as OwnBridge kept them: %1$s, and %2$s. With your lists as they are now. These numbers are only about right.</string>
@@ -692,7 +693,7 @@
     <string name="clearing_suggest_note">Tap one to put all of that app on your white list, and it goes on ringing. OwnBridge goes by the name of an app and by what it sent, and can be wrong or miss one.</string>
     <string name="clearing_bank">May be a bank.</string>
     <string name="clearing_sign_in">May be for signing in. A request to approve that you sign in has no code in it, so OwnBridge does not know it as one, and it would be cleared.</string>
-    <string name="clearing_sent_code">Sent what looks like a login code this week. The code stays on your screen in any case, but its other messages would not.</string>
+    <string name="clearing_sent_code">Sent what looks like a login code this week. The code itself stays on your screen, unless you put the app on your black list. Its other messages would go.</string>
     <string name="clearing_think_of">OwnBridge cannot recognise these, so think of them yourself: your calendar, a doorbell, a baby monitor, a smoke or water alarm, and anything else at home that must be heard. You find them below or under Lists.</string>
     <string name="clearing_by_app">What would go, by app</string>
     <string name="clearing_by_app_note">Tap one to put all of that app on your white list. For only a chat or one kind of notification, use Lists.</string>
@@ -710,13 +711,13 @@
     <!-- Help about clearing. It must say what ClearRules does. -->
     <string name="help_clearing_intro">For when you want to be disturbed only by what matters. You say what that is, with your white list. Plain rules do the rest, without AI, and nothing leaves your phone.</string>
     <string name="help_clearing_stays_title">What still rings and stays</string>
-    <string name="help_clearing_stays">1. Calls, missed calls and alarms, and what belongs to the phone itself.\n\n2. What is going on, such as music or a route, and what OwnBridge cannot read or save in full. A chat with a message that is not in the Summary stays until you open it.\n\n3. What looks like a login code, and what its app or Android hides from OwnBridge. Only if that app is on your black list it goes, and then the Summary says that there was one, without the words.\n\n4. What is on your white list, unless its app is on Quiet. If an app hides which chat it is, and you have a chat of that app on your white list, it stays too.\n\n5. Reminders and appointments, if their app says that they are, and it is not on your black list.\n\nWhat was on your screen before you switched it on stays as well.</string>
+    <string name="help_clearing_stays">1. Calls, missed calls and alarms, and what belongs to the phone itself.\n\n2. What is going on, such as music or a route, and what OwnBridge cannot read or save in full. A chat with a message that is not in the Summary stays until you open it.\n\n3. What looks like a login code, and what its app or Android hides from OwnBridge. Only if its app is on your black list it goes, and then the Summary says that there was one, without the words. Not if it comes in a chat, if you have a chat of that app on your white list, or if Android itself hides it.\n\n4. What is on your white list, unless its app is on Quiet. If an app hides which chat it is, and you have a chat of that app on your white list, it stays too.\n\n5. Reminders and appointments, if their app says that they are, and it is not on your black list.\n\nWhat was on your screen before you switched it on stays as well.</string>
     <string name="help_clearing_goes_title">What goes</string>
     <string name="help_clearing_goes">All the rest: every email, every app, and every message from a chat that is not on your white list. First it is saved in the Summary, and only then does it go. At any doubt it stays. There it is new until you open it or put it away. If you read it in its own app, OwnBridge does not hear of that.</string>
     <string name="help_clearing_stop_title">How to stop it</string>
     <string name="help_clearing_stop">Tap Stop clearing now, here, on the Guardian\'s page or at the top of the Summary. It works at once, also if the locked storage does not open, and never asks for anything. It ends Quiet too. What was cleared does not come back on your screen. It is in the Summary.</string>
     <string name="help_clearing_off_title">When it stops or pauses by itself</string>
-    <string name="help_clearing_off">It stops if your white list becomes empty, for example because you took the last thing off it, or because you started your lists again. Otherwise nothing would ring any more by accident. OwnBridge says so, and you switch it on again.\n\nIt pauses while something is wrong with the storage, the log, the rules or the lists. The box above your pinned apps then says that everything rings.</string>
+    <string name="help_clearing_off">It stops if your white list becomes empty, for example because you took the last thing off it, or because you started your lists, the rules or the storage again. Otherwise nothing would ring any more by accident. OwnBridge says so, and you switch it on again.\n\nIt pauses while the Guardian is asleep or has no access to your notifications, and while something is wrong with the storage, the log, the rules or the lists. The box above your pinned apps then says that everything rings.</string>
     <string name="help_clearing_sound">Android starts the sound a moment before it tells OwnBridge. So you may hear or feel a short tick. The page about Quiet says how long the last one took.\n\nIf an app puts the same thing back within 10 seconds, three times in a row, OwnBridge leaves that on your screen for an hour. If it asks for one sound only and comes back within the hour, it is left there too, because after that it is silent by itself.</string>
     <string name="help_clearing_limits">A call or an alarm that its app does not mark as one is cleared like the rest. The small text that some apps put above a chat is not kept.\n\nAndroid tells OwnBridge about a new message a fifth of a second late. If two come in the same chat within that time, the second can go with the first and not be in the Summary. It is still in its own app, and its next notification often repeats it.\n\nA request to approve that you sign in goes to the Summary like the rest, if there is no code in it and its app is not on your white list. And a login code that is written in an unusual way can be missed.</string>
 
@@ -751,7 +752,7 @@
     <string name="help_summary_count_title">The number above your pinned apps</string>
     <string name="help_summary_count">How many lines have something new. A chat with five new messages counts as one, and so does an app. If there is anything new from your white list, it counts only that: \"3 for you\". \"Not known\" means that OwnBridge cannot tell whether it has seen everything.</string>
     <string name="help_summary_not_title">What is not here</string>
-    <string name="help_summary_not">Calls, missed calls and alarms. What is still going on, such as music, a download or a route. Notifications of which OwnBridge keeps no words, because they look like a login code or their app marks them as secret: those stay on your screen, and in a chat they do have a line. If you put such an app on your black list and clearing is on, they are cleared, and then there is a line without the words. Apps that you switched off under Apps to log, and your work profile.</string>
+    <string name="help_summary_not">Calls, missed calls and alarms. What is still going on, such as music, a download or a route. Notifications of which OwnBridge keeps no words, because they look like a login code or their app marks them as secret: those stay on your screen, and in a chat they do have a line. If you put such an app on your black list and clearing is on, most of them are cleared, and then there is a line without the words. Apps that you switched off under Apps to log, and your work profile.</string>
     <string name="help_summary_kept_title">How long it is kept</string>
     <string name="help_summary_kept">Seven days, in locked storage on this phone. Of a very long message only the start is kept, and of a very busy chat only the newest messages. Pictures are not kept. The line then says that there was more. A message that its sender deletes or changes stays here as it first came in.\n\nA reminder is kept with its message.\n\nWith a chat goes the id that Android knows it by, to open it with. It can hold a phone number. It is never shown, and it is gone when the last message of that chat is.</string>
     <!-- How the lists work. It must say what OwnerLists does, and what the lists are for today. -->

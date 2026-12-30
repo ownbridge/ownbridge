@@ -423,7 +423,10 @@ final class GuardianLog {
     /** Goes up each time that the owner stops it, so that a start that was slow does not undo that. */
     private static final AtomicInteger CLEARING_STOPS = new AtomicInteger();
 
-    /** How clearing stands, as far as is known. Quick, and for any thread. */
+    /**
+     * How clearing stands by the two words for it, as far as is known. Quick, and for any thread. Whether the Guardian
+     * can work now is not in it. For what the owner gets to see there is {@link InfoStrip#clearingNow}.
+     */
     static ClearingState clearingNow(Context context) {
         return ClearingState.of(QuietNotes.mayClearByLists(context), LOG.clearingWorks());
     }
@@ -520,8 +523,9 @@ final class GuardianLog {
         });
     }
 
-    /** A change of the lists switched it off, and then the owner must hear why everything rings again. */
-    private static void tellThatClearingEnded(Context app) {
+    /** It was not the owner who stopped it, and then the owner must hear why everything rings again. */
+    static void tellThatClearingEnded(Context context) {
+        Context app = context.getApplicationContext();
         new Handler(Looper.getMainLooper()).post(() ->
                 Toast.makeText(app, R.string.clearing_ended, Toast.LENGTH_LONG).show());
     }
@@ -617,18 +621,23 @@ final class GuardianLog {
 
     /** For rules that are lost. If they are known after all, they stay as they are. */
     static void startRulesAgain(Context context, Consumer<String> done) {
-        change(context, log -> log.book().startAgain(), done);
+        change(context, log -> {
+            if (log.book().rules() == null && QuietNotes.mayClearByLists(context)) {
+                // Before anything else, or it could go on without the apps that were left out.
+                QuietNotes.writeByLists(context, false);
+                tellThatClearingEnded(context);
+            }
+            log.book().startAgain();
+        }, done);
     }
 
     private static void change(Context context, OpenLog.Work work, Consumer<String> done) {
         Context app = context.getApplicationContext();
         WORK.execute(() -> {
-            boolean clearing = QuietNotes.mayClearByLists(app);
-            int stops = CLEARING_STOPS.get();
             LOG.forTheOwner(app, work);
             String trouble = LOG.trouble();
-            if (clearing && !QuietNotes.mayClearByLists(app) && stops == CLEARING_STOPS.get()) {
-                tellThatClearingEnded(app);
+            if (!trouble.isEmpty() && QuietNotes.mayClearByLists(app)) {
+                LOG.withCare(app, log -> { }); // The first half can be done, and then the switch may be off.
             }
             done.accept(trouble);
         });
@@ -753,11 +762,11 @@ final class GuardianLog {
                 throw new StoreException("Nothing is erased. The phone cannot write, and may be full");
             }
             quiet(app).stopAll();
-            stopClearingNow(app);
             if (!LockedStorage.working(app).startAgain()) {
                 LogNotes.rulesAreLost(app, lostBefore);
                 return false;
             }
+            stopClearingNow(app); // If this does not come to pass, the switch is gone with the store all the same.
             LOG.letGo(app);
             try {
                 LogNotes.rememberErased(app);

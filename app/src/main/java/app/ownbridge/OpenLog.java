@@ -377,6 +377,9 @@ final class OpenLog {
 
     /** @param second whether it was planned because of a doubt. Another look can come too soon to settle that */
     private void check(Context app, boolean second) {
+        if (QuietNotes.stopIsNotWritten()) {
+            QuietNotes.writeByLists(app, false); // There may be room by now.
+        }
         // If the very first line could not be kept there is no log yet, but there is trouble.
         if (LogNotes.wasStarted(app) || couldNotOpen) {
             lookForRulesNow();
@@ -441,6 +444,7 @@ final class OpenLog {
         } else if (!book.clearing().worksWith(book.lists())) {
             QuietNotes.writeByLists(context, false);
             clearingWorks = null;
+            GuardianLog.tellThatClearingEnded(context);
         } else {
             clearingWorks = HiddenWords.now(context) != null;
         }

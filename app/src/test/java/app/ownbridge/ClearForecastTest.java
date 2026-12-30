@@ -80,6 +80,18 @@ public class ClearForecastTest {
     }
 
     @Test
+    public void codesCountAsTheyWouldGo() throws Exception {
+        came("shop", "", "Your login code is 482913");
+        cameInChat("chat", "Anna", "One", "Your login code is 604518", "Two");
+        assertEquals("the chat stays as a whole", 0, with(OwnerLists.NONE).cleared);
+        assertEquals(4, with(OwnerLists.NONE).stays);
+        ClearForecast black = with(OwnerLists.NONE.with(OwnerLists.Entry.app("shop"), false)
+                .with(OwnerLists.Entry.app("chat"), false));
+        assertEquals("only the one from the shop", 1, black.cleared);
+        assertEquals("shop", black.apps.get(0).app);
+    }
+
+    @Test
     public void ofNothingItSaysNothing() {
         ClearForecast nothing = with(OwnerLists.NONE);
         assertEquals(0, nothing.cleared + nothing.stays + nothing.apps.size() + nothing.sentCodes.size());

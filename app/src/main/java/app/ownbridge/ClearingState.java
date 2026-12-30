@@ -18,4 +18,16 @@ enum ClearingState {
     static ClearingState of(boolean may, Boolean works) {
         return !may ? OFF : works == null ? NOT_KNOWN : works ? ON : PAUSED;
     }
+
+    /**
+     * The same, once it is also known how the Guardian is. This is what the owner gets to see. It must never say that it
+     * is on while nothing can be cleared.
+     */
+    ClearingState with(GuardianState.Status guardian, News news) {
+        if (this == OFF) {
+            return OFF;
+        }
+        boolean cannotSee = guardian != GuardianState.Status.AWAKE && guardian != GuardianState.Status.WAKING;
+        return cannotSee || news.isTrouble() ? PAUSED : guardian == GuardianState.Status.WAKING ? NOT_KNOWN : this;
+    }
 }

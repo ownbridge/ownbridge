@@ -7,6 +7,7 @@ import android.graphics.Insets;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
 import android.view.View;
 import android.view.WindowInsets;
 import android.widget.LinearLayout;
@@ -26,6 +27,8 @@ import java.util.Set;
  */
 public final class ClearingActivity extends LookedActivity {
     private static final long NO_ANSWER_AFTER_MS = 5_000;
+    /** After a change the rows can stand elsewhere, and a second tap can land on another one. */
+    private static final long NO_TAPS_AFTER_MOVE_MS = 500;
 
     private final Handler main = new Handler(Looper.getMainLooper());
     private final Runnable noAnswer = this::sayNoAnswer;
@@ -35,6 +38,7 @@ public final class ClearingActivity extends LookedActivity {
     /** Null until there was an answer. */
     private GuardianLog.ClearingLook look;
     private boolean unanswered;
+    private long movedAt = -NO_TAPS_AFTER_MOVE_MS;
     final ListQuestions questions = new ListQuestions(this, this::nameOf, this::refresh);
 
     @Override
@@ -95,6 +99,9 @@ public final class ClearingActivity extends LookedActivity {
             GuardianAppsActivity.findNames(this, apps, named -> main.post(() -> {
                 main.removeCallbacks(noAnswer);
                 unanswered = false;
+                if (look != null) {
+                    movedAt = SystemClock.elapsedRealtime();
+                }
                 look = found;
                 names = named;
                 renderIfThere();
@@ -131,18 +138,26 @@ public final class ClearingActivity extends LookedActivity {
         }
     }
 
-    /** The row to stop it, for every page that has one. */
+    /** Also if it has stopped, and the phone could not write that down. Then the owner can try again. */
+    static boolean canBeStopped(LookedActivity page) {
+        return GuardianLog.clearingNow(page) != ClearingState.OFF || QuietNotes.stopIsNotWritten();
+    }
+
+    /**
+     * The row to stop it, for every page that has one. Not guarded against a window that covers it, unlike the switch:
+     * to stop must always work, and whoever tricks the owner into it only makes the phone ring.
+     */
     static View stopRow(LookedActivity page, SettingsRows rows, Runnable after) {
         return rows.action(R.string.clearing_stop, page.getString(R.string.clearing_stop_summary),
                 () -> GuardianLog.stopClearing(page, GuardianLogActivity.told(page, after)));
     }
 
     private void render() {
-        ClearingState state = GuardianLog.clearingNow(this);
+        ClearingState state = InfoStrip.clearingNow(this);
         content.removeAllViews();
         content.addView(rows.withHelp(rows.title(R.string.clearing, this::finish),
                 () -> HelpActivity.open(this, HelpActivity.Subject.CLEARING)));
-        if (state != ClearingState.OFF) {
+        if (canBeStopped(this)) {
             content.addView(rows.headline(getString(wordsFor(state))));
             content.addView(stopRow(this, rows, this::refresh));
         }
@@ -221,8 +236,11 @@ public final class ClearingActivity extends LookedActivity {
     private void addSwitchFor(String app, String about) {
         OwnerLists.Entry entry = OwnerLists.Entry.app(app);
         boolean white = look.lists.of(entry) == OwnerLists.Verdict.WHITE;
-        View row = rows.toggle(nameOf(app), about, white, on ->
-                questions.change(lists -> on ? lists.with(entry, true) : lists.without(entry)));
+        View row = rows.toggle(nameOf(app), about, white, on -> {
+            if (SystemClock.elapsedRealtime() - movedAt >= NO_TAPS_AFTER_MOVE_MS) { // Else it may be for another one.
+                questions.change(lists -> on ? lists.with(entry, true) : lists.without(entry));
+            }
+        });
         CoveredTaps.guard(row);
         content.addView(row);
     }

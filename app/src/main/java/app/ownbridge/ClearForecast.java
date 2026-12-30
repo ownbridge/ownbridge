@@ -38,12 +38,21 @@ final class ClearForecast {
         Predicate<String> isAnApp = app -> openable.computeIfAbsent(app, canBeOpened::test);
         Map<String, App> byApp = new HashMap<>();
         Set<String> reminders = new HashSet<>();
+        Set<String> chatsThatStay = new HashSet<>();
         for (LogEntry each : log) {
             if (each.withheld == LogEntry.Withheld.CODE) {
                 sentCodes.add(each.app);
             }
             if (each.withheld != LogEntry.Withheld.NOTHING && !each.own) {
-                stays++; // A call, an alarm, or one without words. The Summary has no line for most of those.
+                // A call, an alarm, or one without words. The Summary has no line for most of those.
+                if (goesWithoutWords(each, lists) && isAnApp.test(each.app)) {
+                    cleared++;
+                    byApp.computeIfAbsent(each.app, App::new).cleared++;
+                } else {
+                    stays++;
+                    // A chat with one like that in it stays as a whole.
+                    chatsThatStay.add(nameOf(each.app, each.at, each.chatId));
+                }
             }
             if (ClearRules.isReminder(each.category)) {
                 reminders.add(nameOf(each.app, each.at, each.sent)); // The Summary does not keep what its app calls it.
@@ -55,7 +64,8 @@ final class ClearForecast {
             }
             boolean isChat = each.kind == SummaryItem.Kind.PERSON || each.kind == SummaryItem.Kind.GROUP;
             String category = reminders.contains(nameOf(each.app, each.at, each.sent)) ? "reminder" : "";
-            if (!isAnApp.test(each.app) || ClearRules.isWanted(each.app, each.kindId,
+            if (!isAnApp.test(each.app)
+                    || isChat && chatsThatStay.contains(nameOf(each.app, each.at, each.thread)) || ClearRules.isWanted(each.app, each.kindId,
                     each.chatName.isEmpty() ? 0 : each.thread, isChat, category, lists)) {
                 stays++;
             } else {
@@ -67,7 +77,14 @@ final class ClearForecast {
         apps.sort((a, b) -> a.cleared != b.cleared ? Integer.compare(b.cleared, a.cleared) : a.app.compareTo(b.app));
     }
 
-    private static String nameOf(String app, long at, long sent) {
-        return app + " " + at + " " + sent;
+    /** As {@link ClearRules#mayGoWithoutWords}, as far as the log can tell. It does not know the kind. */
+    private static boolean goesWithoutWords(LogEntry entry, OwnerLists lists) {
+        return (entry.withheld == LogEntry.Withheld.CODE || entry.withheld == LogEntry.Withheld.SECRET)
+                && entry.chatId == 0 && !entry.category.equals("msg") && !lists.hasChatOf(entry.app)
+                && lists.say(entry.app, 0, 0) == OwnerLists.Verdict.BLACK;
+    }
+
+    private static String nameOf(String app, long at, long number) {
+        return app + " " + at + " " + number;
     }
 }

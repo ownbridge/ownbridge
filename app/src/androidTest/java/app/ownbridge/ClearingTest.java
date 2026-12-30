@@ -57,9 +57,11 @@ public class ClearingTest {
     @After
     public void endEmpty() throws Exception {
         GuardianListener listener = Guardian.connectedNow();
-        for (StatusBarNotification each : listener.getActiveNotifications()) {
-            if (posted.contains(each.getTag())) {
-                listener.cancelNotification(each.getKey());
+        if (listener != null) {
+            for (StatusBarNotification each : listener.getActiveNotifications()) {
+                if (posted.contains(each.getTag())) {
+                    listener.cancelNotification(each.getKey());
+                }
             }
         }
         Clearer.countsAsAnApp = "";
@@ -205,6 +207,27 @@ public class ClearingTest {
         assertEquals("", GuardianLogTest.change(done -> GuardianLog.startListsAgain(context, done)));
         assertEquals("with new lists the owner has to say so again", ClearingState.OFF,
                 GuardianLog.clearingNow(context));
+    }
+
+    @Test
+    public void withoutAccessEveryPageSaysThatItIsPaused() throws Exception {
+        start(ANOTHER);
+        assertEquals(ClearingState.ON, InfoStrip.clearingNow(context));
+        GuardianLogTest.shell("cmd notification disallow_listener "
+                + Guardian.listenerName(context).flattenToString());
+        GuardianLogTest.until("it still has access", () -> !Guardian.hasAccess(context));
+        assertEquals(ClearingState.PAUSED, InfoStrip.clearingNow(context));
+        assertEquals(News.CLEARING_WITHOUT_ACCESS, InfoStrip.newsNow(context, Guardian.status(context)));
+        try (ActivityScenario<ClearingActivity> page = ActivityScenario.launch(ClearingActivity.class)) {
+            page.onActivity(activity -> {
+                View content = activity.findViewById(R.id.clearing_content);
+                assertNotNull(GuardianLogTest.saying(content, context.getString(R.string.clearing_paused)));
+                assertNotNull("it can still be stopped",
+                        GuardianLogTest.saying(content, context.getString(R.string.clearing_stop)));
+            });
+        }
+        stop();
+        assertEquals(ClearingState.OFF, InfoStrip.clearingNow(context));
     }
 
     /** The word outside the store alone, or the switch in it alone, does nothing. */

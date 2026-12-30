@@ -467,8 +467,8 @@ public final class SummaryActivity extends LookedActivity {
         top.removeAllViews();
         top.addView(rows.withHelp(rows.title(R.string.summary, this::finish),
                 () -> HelpActivity.open(this, HelpActivity.Subject.SUMMARY)));
-        ClearingState clearing = GuardianLog.clearingNow(this);
-        if (clearing != ClearingState.OFF) {
+        ClearingState clearing = InfoStrip.clearingNow(this);
+        if (ClearingActivity.canBeStopped(this)) {
             top.addView(ClearingActivity.stopRow(this, rows, this::refresh));
         }
         int waiting = look == null ? 0 : look.lines.waiting();

@@ -35,6 +35,33 @@ public class NewsTest {
     }
 
     @Test
+    public void withoutAccessClearingIsPausedAndHomeSaysSo() {
+        for (GuardianState.Status each : new GuardianState.Status[] {OFF, GuardianState.Status.NOT_SET_UP}) {
+            for (ClearingState state : new ClearingState[] {ClearingState.ON, ClearingState.PAUSED,
+                    ClearingState.NOT_KNOWN}) {
+                assertEquals(News.CLEARING_WITHOUT_ACCESS, News.of(each, GOOD, true, WORKS, KNOWN, state, true));
+            }
+            assertEquals(News.NONE, News.of(each, GOOD, true, WORKS, KNOWN, ClearingState.OFF, true));
+        }
+    }
+
+    /** Whatever is wrong, no page may say that clearing is on. */
+    @Test
+    public void clearingIsOnlyOnWhileTheGuardianCanWork() {
+        for (GuardianState.Status guardian : GuardianState.Status.values()) {
+            for (News news : News.values()) {
+                ClearingState shown = ClearingState.ON.with(guardian, news);
+                assertEquals(guardian == AWAKE && !news.isTrouble(), shown == ClearingState.ON);
+                assertTrue(shown != ClearingState.OFF);
+                assertEquals(ClearingState.OFF, ClearingState.OFF.with(guardian, news));
+            }
+        }
+        assertEquals("for some seconds after a start", ClearingState.NOT_KNOWN,
+                ClearingState.ON.with(GuardianState.Status.WAKING, News.NONE));
+        assertEquals(ClearingState.NOT_KNOWN, ClearingState.NOT_KNOWN.with(AWAKE, News.NONE));
+    }
+
+    @Test
     public void onlyAGuardianThatIsAwakeCanSayThatAllIsQuiet() {
         for (GuardianState.Status each : GuardianState.Status.values()) {
             News expected = each == AWAKE ? News.ALL_QUIET

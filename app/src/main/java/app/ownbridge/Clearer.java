@@ -47,15 +47,18 @@ final class Clearer {
         final List<Long> logMarks;
         /** The owner put away all that is in it. So it was seen, and does not count as cleared. */
         final boolean isDone;
+        /** None of its words are kept, so it may only go while its app is on the black list. */
+        final boolean withoutWords;
 
         Attempt(GuardianListener listener, Notice notice, String name, List<Long> marks, List<Long> logMarks,
-                boolean isDone) {
+                boolean isDone, boolean withoutWords) {
             this.listener = listener;
             this.notice = notice;
             this.name = name;
             this.marks = marks;
             this.logMarks = logMarks;
             this.isDone = isDone;
+            this.withoutWords = withoutWords;
         }
     }
 
@@ -164,7 +167,7 @@ final class Clearer {
                 logMarks.add(kept.entries.get(i).mark);
             }
         }
-        Attempt attempt = new Attempt(listener, notice, name, new ArrayList<>(taken.marks), logMarks, false);
+        Attempt attempt = new Attempt(listener, notice, name, new ArrayList<>(taken.marks), logMarks, false, withoutWords);
         long wait = plan.waitFor(notice.key, now);
         if (wait == 0) {
             clear(attempt);
@@ -204,7 +207,9 @@ final class Clearer {
     private boolean isStillWanted(Attempt attempt) {
         boolean[] wanted = new boolean[1];
         log.with(attempt.listener, shadow -> wanted[0] =
-                decide(attempt.listener, attempt.notice, shadow.book()) != ClearRules.Why.STAYS);
+                decide(attempt.listener, attempt.notice, shadow.book()) != ClearRules.Why.STAYS
+                        && (!attempt.withoutWords
+                        || mayGoWithoutWords(attempt.listener, attempt.notice, shadow.book())));
         return wanted[0];
     }
 
@@ -238,7 +243,8 @@ final class Clearer {
                 if (ClearRules.mayGo(notice, canBeOpened(listener, app), hidden) && !isBehind.test(app)
                         && log.summary().isDone(NoticeRules.keep(notice, shadow.book().rules(),
                         System.currentTimeMillis()))) {
-                    done.add(new Attempt(listener, notice, each.getKey(), new ArrayList<>(), new ArrayList<>(), true));
+                    done.add(new Attempt(listener, notice, each.getKey(), new ArrayList<>(), new ArrayList<>(), true,
+                            false));
                 }
             }
         });
@@ -281,6 +287,9 @@ final class Clearer {
         if (attempt.isDone) {
             waiting.remove(key);
             newsWaits.remove(key);
+            // Something new can have come in at the last moment and have gone with it, and nobody saw that.
+            log.with(listener, shadow -> log.summary().cleared(attempt.marks, SummaryItem.placeOf(notice.app, key)));
+            log.saveSoon(listener);
             return true;
         }
         lastTook = Math.max(0, System.currentTimeMillis() - notice.posted);

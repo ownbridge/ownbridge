@@ -287,6 +287,20 @@ public class ClearRulesTest {
         assertEquals("shown again, and then swiped away", 1, waiting());
     }
 
+    /** Done took the notification away, and at that very moment one more came in and went with it. */
+    @Test
+    public void whatCameInWhileDoneTookItAwayStaysNew() {
+        long anna = SummaryItem.placeOf("chat", "anna");
+        goes(chat(from("Anna", "One", NOW - 5)));
+        putAway();
+        goes(chat(from("Anna", "One", NOW - 5), from("Anna", "Come now", NOW - 4)));
+        book.cleared(Collections.emptyList(), anna);
+        goes(chat(from("Anna", "Three", NOW - 3)));
+        book.seen(anna);
+        assertEquals(1, waiting());
+        assertTrue(book.newestFirst(NOW, null).stream().anyMatch(each -> each.waits() && each.text.equals("Come now")));
+    }
+
     /** Three in two seconds: the second waits its turn, and the third takes its place before that comes. */
     @Test
     public void whatWasReplacedWhileItWaitedStaysNewToo() {

@@ -72,7 +72,7 @@ public final class GuardianActivity extends LookedActivity {
         GuardianState.Status status = Guardian.status(this);
         String now = status + " " + Guardian.hasGivenUp() + " " + StoreWatch.last()
                 + " " + StoreWatch.allWell() + " " + newsNow(status) + " " + quietNow()
-                + " " + GuardianLog.clearingNow(this);
+                + " " + InfoStrip.clearingNow(this) + " " + ClearingActivity.canBeStopped(this);
         if (!now.equals(drawn)) {
             drawn = now;
             render(status);
@@ -92,8 +92,8 @@ public final class GuardianActivity extends LookedActivity {
         seen = null;
         content.addView(rows.title(R.string.guardian, this::finish));
         content.addView(rows.note(getString(R.string.guardian_intro)));
-        ClearingState clearing = GuardianLog.clearingNow(this);
-        if (clearing != ClearingState.OFF) {
+        ClearingState clearing = InfoStrip.clearingNow(this);
+        if (ClearingActivity.canBeStopped(this)) {
             content.addView(ClearingActivity.stopRow(this, rows, this::follow));
         }
         content.addView(rows.action(R.string.guardian_log, getString(R.string.guardian_log_summary),

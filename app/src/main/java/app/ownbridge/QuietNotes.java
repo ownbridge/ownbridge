@@ -4,6 +4,7 @@ package app.ownbridge;
 
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.os.SystemClock;
 
 import java.util.Map;
 import java.util.TreeMap;
@@ -17,7 +18,10 @@ final class QuietNotes implements QuietBook.Outside {
     private static final String SAVED = "quiet";
     private static final String MAY_CLEAR = "may.clear";
     private static final String MAY_CLEAR_BY_LISTS = "may.clear.lists";
+    private static final String WRITTEN_AT = "may.clear.lists.written";
     private static final String CLEARED = "cleared.";
+
+    private static volatile boolean stopIsNotWritten;
 
     private final Context app;
 
@@ -41,9 +45,19 @@ final class QuietNotes implements QuietBook.Outside {
     }
 
     /** @return whether the phone really wrote it down. Either way it counts until the app stops */
-    static boolean writeByLists(Context context, boolean may) {
-        return mayClearByLists(context) == may
-                || saved(context).edit().putBoolean(MAY_CLEAR_BY_LISTS, may).commit();
+    static synchronized boolean writeByLists(Context context, boolean may) {
+        if (mayClearByLists(context) == may && !stopIsNotWritten) {
+            return true;
+        }
+        boolean written = saved(context).edit().putBoolean(MAY_CLEAR_BY_LISTS, may)
+                .putLong(WRITTEN_AT, SystemClock.elapsedRealtime()).commit(); // Something new, or Android writes nothing.
+        stopIsNotWritten = !written && !may;
+        return written;
+    }
+
+    /** The owner stopped it and the phone could not write that down, so after a restart it can go on. */
+    static boolean stopIsNotWritten() {
+        return stopIsNotWritten;
     }
 
     // ---- How much was cleared, for when the Summary cannot be read --------------------------
