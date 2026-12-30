@@ -8,7 +8,7 @@ import org.junit.Test;
 
 public class NoticeSorterTest {
     private static final long NOW = NoticeRulesTest.NOW;
-    private final NoticeSorter sorter = new NoticeSorter();
+    private final NoticeSorter sorter = new NoticeSorter(new ClearPlan());
 
     private int lines(Notice notice) {
         return sorter.sort(notice, GuardianRules.NONE, NOW).entries.size();
@@ -54,6 +54,21 @@ public class NoticeSorterTest {
         assertEquals(0, lines(NoticeRulesTest.notice("", "Mail", "One new")));
         sorter.keepOnly(java.util.Collections.emptySet());
         assertEquals(1, lines(NoticeRulesTest.notice("", "Mail", "One new")));
+    }
+
+    /** Without its chats, "5 messages from 3 chats" would look like something new. */
+    @Test
+    public void aSummaryIsLeftOutAfterTheOthersWereCleared() {
+        ClearPlan plan = new ClearPlan();
+        NoticeSorter after = new NoticeSorter(plan);
+        plan.cleared("child", "pack", 1, NOW);
+        Notice summary = NoticeRulesTest.notice("msg", "WhatsApp", "3 messages");
+        summary.summary = true;
+        summary.pack = "pack";
+        NoticeRules.Kept kept = after.sort(summary, GuardianRules.NONE, NOW);
+        assertEquals(0, kept.entries.size() + kept.items.size());
+        summary.pack = "other";
+        assertEquals(1, after.sort(summary, GuardianRules.NONE, NOW).entries.size());
     }
 
     @Test

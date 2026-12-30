@@ -224,6 +224,16 @@ final class OpenLog {
         }
     }
 
+    /**
+     * Saves all of it at once, because something may only go from the screen once it is written down.
+     *
+     * @return whether that worked
+     */
+    boolean saveNow(Context context) {
+        save(context.getApplicationContext());
+        return shadow != null && trouble.isEmpty() && saveTrouble.isEmpty() && !hasUnsaved();
+    }
+
     private void planSave(Context app, long after) {
         if (saveIsPlanned) {
             return;

@@ -19,17 +19,24 @@ final class Notice {
         final boolean own;
         /** Its text was longer than what was read. */
         final boolean cut;
+        /** There is something else with it, such as a picture. */
+        final boolean more;
 
         Message(String sender, String text, long sent, boolean own) {
             this(sender, text, sent, own, false);
         }
 
         Message(String sender, String text, long sent, boolean own, boolean cut) {
+            this(sender, text, sent, own, cut, false);
+        }
+
+        Message(String sender, String text, long sent, boolean own, boolean cut, boolean more) {
             this.sender = sender;
             this.text = text;
             this.sent = sent;
             this.own = own;
             this.cut = cut;
+            this.more = more;
         }
     }
 
@@ -55,6 +62,18 @@ final class Notice {
     boolean notUnderstood;
     /** Not all of it was read, or it asks for attention in a special way. So it must not be hidden. */
     boolean mustStay;
+    /** Android lets another app take it away. */
+    boolean clearable = true;
+    /** Its app draws it itself, so nobody can tell what is in it. */
+    boolean ownLayout;
+    /** Its app asked for a sound only the first time that it shows. */
+    boolean oneSound;
+    /** Its app put a small text above it, which is not kept. */
+    boolean smallText;
+    /** It is to go from the screen, so then the line must say what was not kept. */
+    boolean toClear;
+    /** There is more in it than words that are read, such as a picture. */
+    boolean more;
     /** Words in it that are not in the log, but that may give away a login code. */
     String behind = "";
     /** It was already there when the Guardian woke. */
@@ -99,6 +118,16 @@ final class Notice {
 
     String fullest() {
         return ManyLines.longer(text, full);
+    }
+
+    /** One number for all of its words, to know whether it still says the same. */
+    long said() {
+        StringBuilder all = new StringBuilder();
+        for (Message each : messages) {
+            all.append(each.sent).append(' ').append(each.own).append(each.more).append('\n')
+                    .append(LogEntry.markOf(each.sender, each.text)).append('\n');
+        }
+        return LogEntry.markOf(title, text, full, behind, chat, all.toString(), "" + more);
     }
 
     Notice(String app, String key, long posted) {

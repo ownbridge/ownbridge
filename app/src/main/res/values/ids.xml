@@ -32,6 +32,8 @@
     <item name="guardian_summary_text" type="id" />
     <!-- The rows of a page that says what words mean. -->
     <item name="help_content" type="id" />
+    <!-- The rows of the page about Quiet. -->
+    <item name="quiet_content" type="id" />
     <!-- The rows of the page about Comms. -->
     <item name="comms_content" type="id" />
     <!-- The row that loads the file the owner has just looked at. -->

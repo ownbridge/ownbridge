@@ -110,10 +110,12 @@ public class SummaryTest {
                 .setStyle(new Notification.BigTextStyle().bigText("Hello\nYour login code is 482913"))));
         post(as(CHAT, "call", builder().setContentTitle("Anna").setCategory(Notification.CATEGORY_CALL)));
         post(as(CHAT, "music", builder().setContentTitle("Song").setCategory(Notification.CATEGORY_TRANSPORT)));
-        SummaryItem code = only(MAIL).newest();
-        assertEquals(LogEntry.Withheld.CODE, code.withheld);
-        assertEquals("", code.text + code.who + code.sender);
+        assertEquals("it stays on the screen, and there is nothing to read here", 0, of(MAIL).size());
         assertEquals(0, of(CHAT).size());
+        post(chat("anna", false, message("Anna", "Hi"), message("Anna", "Your login code is 482913")));
+        SummaryItem code = only(CHAT).newest();
+        assertEquals("in a chat it has a line", LogEntry.Withheld.CODE, code.withheld);
+        assertEquals("", code.text + code.who + code.sender);
     }
 
     // ---- Seen -----------------------------------------------------------------------------

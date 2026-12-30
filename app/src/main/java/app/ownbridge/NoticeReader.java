@@ -26,6 +26,12 @@ final class NoticeReader {
     /** For all the messages in one notification together. The newest come first. */
     private static final int MOST_SIGNS = 20_000;
 
+    /** Android's own mark for a notification that its app draws. It has no name that apps can use. */
+    private static final String HAS_OWN_LAYOUT = "android.contains.customView";
+
+    /** Its app asked for the whole screen and Android refused that. This has no name for apps either. */
+    private static final int WHOLE_SCREEN_REFUSED = 0x00004000;
+
     private NoticeReader() {
     }
 
@@ -47,6 +53,10 @@ final class NoticeReader {
             notice.pack = brief(posted.getGroupKey());
             notice.summary = (inside.flags & Notification.FLAG_GROUP_SUMMARY) != 0;
             notice.secret = inside.visibility == Notification.VISIBILITY_SECRET;
+            notice.clearable = posted.isClearable();
+            notice.oneSound = (inside.flags & Notification.FLAG_ONLY_ALERT_ONCE) != 0;
+            notice.ownLayout = inside.contentView != null || inside.bigContentView != null
+                    || inside.headsUpContentView != null;
             if (inside.extras != null) {
                 readWords(notice, inside.extras, inside.getShortcutId());
             }
@@ -106,7 +116,8 @@ final class NoticeReader {
         notice.lasting |= (inside.flags
                 & (Notification.FLAG_ONGOING_EVENT | Notification.FLAG_FOREGROUND_SERVICE)) != 0;
         notice.mustStay = inside.fullScreenIntent != null
-                || (inside.flags & (Notification.FLAG_NO_CLEAR | Notification.FLAG_INSISTENT)) != 0;
+                || (inside.flags & (Notification.FLAG_NO_CLEAR | Notification.FLAG_INSISTENT
+                        | WHOLE_SCREEN_REFUSED)) != 0;
     }
 
     /** @param shortcut what Android knows a conversation by, or null */
@@ -118,6 +129,7 @@ final class NoticeReader {
         notice.lasting |= style.endsWith("MediaStyle") || style.endsWith("MediaCustomViewStyle")
                 || extras.getInt(Notification.EXTRA_PROGRESS_MAX) > 0;
         notice.mustStay |= extras.getBoolean(Notification.EXTRA_PROGRESS_INDETERMINATE);
+        notice.ownLayout |= extras.getBoolean(HAS_OWN_LAYOUT) || style.contains("CustomViewStyle");
         if (notice.kind != Notice.Kind.OTHER) {
             return; // Its words are not kept, so they are not read either.
         }
@@ -133,6 +145,9 @@ final class NoticeReader {
         notice.mustStay |= isLonger(extras.getCharSequence(Notification.EXTRA_TITLE), LONGEST_NAME)
                 || isLonger(extras.getCharSequence(Notification.EXTRA_TEXT), LONGEST);
         readFull(notice, extras);
+        notice.smallText = !text(extras, Notification.EXTRA_SUB_TEXT).trim().isEmpty()
+                || !text(extras, Notification.EXTRA_SUMMARY_TEXT).trim().isEmpty();
+        notice.more = hasPicture(extras, style) || saysMoreThan(notice, extras);
         readBehind(notice, extras);
         notice.chat = cut(extras.getCharSequence(Notification.EXTRA_CONVERSATION_TITLE), LONGEST_NAME);
         notice.group = extras.getBoolean(Notification.EXTRA_IS_GROUP_CONVERSATION);
@@ -158,6 +173,25 @@ final class NoticeReader {
             }
             takeIfLonger(notice, all);
         }
+    }
+
+    /** Not the small picture beside the words, because nearly all have one. */
+    private static boolean hasPicture(Bundle extras, String style) {
+        return extras.containsKey(Notification.EXTRA_PICTURE) || extras.containsKey(Notification.EXTRA_PICTURE_ICON)
+                || style.endsWith("$BigPictureStyle");
+    }
+
+    /** Whether its app put other words beside those in {@link Notice#full}. For the small ones above it see {@link Notice#smallText}. */
+    private static boolean saysMoreThan(Notice notice, Bundle extras) {
+        String all = notice.title + "\n" + notice.full;
+        boolean more = !all.contains(text(extras, Notification.EXTRA_TEXT).trim())
+                || !all.contains(text(extras, Notification.EXTRA_BIG_TEXT).trim())
+                || !all.contains(text(extras, Notification.EXTRA_TITLE_BIG).trim());
+        CharSequence[] lines = extras.getCharSequenceArray(Notification.EXTRA_TEXT_LINES);
+        for (int i = 0; lines != null && i < Math.min(lines.length, MOST_MESSAGES); i++) {
+            more |= !all.contains(cut(lines[i], LONGEST).trim());
+        }
+        return more;
     }
 
     private static void takeIfLonger(Notice notice, CharSequence words) {
@@ -205,7 +239,7 @@ final class NoticeReader {
             Notice.Message message = new Notice.Message(
                     sender == null ? "" : cut(sender.getName(), LONGEST_NAME),
                     cut(each.getText(), LONGEST), each.getTimestamp(), isOwner(sender, owner),
-                    isLonger(each.getText(), LONGEST));
+                    isLonger(each.getText(), LONGEST), each.getDataUri() != null || each.getDataMimeType() != null);
             signs += message.sender.length() + message.text.length();
             notice.messages.add(0, message);
             notice.mustStay |= isLonger(each.getText(), LONGEST);

@@ -190,6 +190,27 @@ public class ShadowLogTest {
         assertEquals(kept, lines(log, NOW));
     }
 
+    /** Also if a new page was begun in the middle of it, and after a restart. */
+    @Test
+    public void whatWasClearedIsMarkedAndNothingElse() throws Exception {
+        for (int i = 0; i < ShadowLog.LINES_A_PAGE + 2; i++) {
+            log.add(entry("a", "line " + i, NOW + i));
+        }
+        log.save();
+        List<Long> marks = new ArrayList<>();
+        for (LogEntry each : log.newestFirst(NOW).subList(0, 4)) {
+            marks.add(each.mark);
+        }
+        log.cleared(marks);
+        log.cleared(Collections.emptyList());
+        log.save();
+        restart();
+        List<LogEntry> all = log.newestFirst(NOW);
+        for (int i = 0; i < all.size(); i++) {
+            assertEquals("" + i, i < 4 ? LogEntry.Hiding.HIDDEN : LogEntry.Hiding.NO, all.get(i).hiding);
+        }
+    }
+
     @Test
     public void aWeekLaterItIsGone() throws Exception {
         log.add(entry("a", "old", NOW));
@@ -770,7 +791,7 @@ public class ShadowLogTest {
     @Test
     public void hostileNotificationsCannotBreakItOrGetPastItsLimits() throws Exception {
         Random random = new Random(11);
-        NoticeSorter sorter = new NoticeSorter();
+        NoticeSorter sorter = new NoticeSorter(new ClearPlan());
         int marked = 0;
         GuardianRules rules = GuardianRules.NONE.withMayHide("app1", true).withMayHide("app2", true)
                 .withChat(new GuardianRules.Chat("app1", 1, "a", true, LogEntry.Level.BUZZ));

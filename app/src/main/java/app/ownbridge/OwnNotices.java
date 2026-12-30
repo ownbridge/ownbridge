@@ -20,6 +20,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Function;
 import java.util.function.LongPredicate;
 
 /**
@@ -48,6 +49,8 @@ final class OwnNotices {
     private static final String REFUSED = "refused";
 
     private final ScheduledExecutorService thread;
+    /** What to say about Quiet, or empty. */
+    private final Function<Context, String> quiet;
     /** Null until it is needed, because it begins with what was saved. */
     private NoticePlan plan;
     private SummaryCount count = SummaryCount.NOT_KNOWN;
@@ -58,8 +61,9 @@ final class OwnNotices {
     /** When the alarm goes off, 0 if there is none, or -1 if nobody knows, as after a start. */
     private long alarmAt = -1;
 
-    OwnNotices(ScheduledExecutorService thread) {
+    OwnNotices(ScheduledExecutorService thread, Function<Context, String> quiet) {
         this.thread = thread;
+        this.quiet = quiet;
     }
 
     // ---- After every change ---------------------------------------------------------------
@@ -130,14 +134,16 @@ final class OwnNotices {
             return;
         }
         String words = wordsFor(app, count);
-        NoticePlan.Do what = plan(app).count(count, countIsOn(app), words, lastNumber);
+        String under = quiet.apply(app);
+        String all = words + "\n" + under;
+        NoticePlan.Do what = plan(app).count(count, countIsOn(app), all, lastNumber);
         saveSwipe(app);
         switch (what) {
             case SHOW:
                 shownAt = SystemClock.elapsedRealtime();
                 mayBeShown = true;
-                if (post(app, COUNT, countNotice(app, words))) {
-                    plan.isShown(words, count.newest);
+                if (post(app, COUNT, countNotice(app, words, under))) {
+                    plan.isShown(all, count.newest);
                 } else {
                     plan.isNotShown(); // Tried again after the next change.
                 }
@@ -183,11 +189,18 @@ final class OwnNotices {
         return count.mayBeMore ? context.getString(R.string.notice_maybe_more, words) : words;
     }
 
-    private Notification countNotice(Context app, String words) {
+    /** Quiet started or was stopped, so what it says about that must be right at once. */
+    void quietChanged(Context app) {
+        shownAt = -AT_MOST_EVERY_MS;
+        showCount(app);
+    }
+
+    private Notification countNotice(Context app, String words, String under) {
         // What Android sends us when it is swiped away. It has only a number in it, the same one as in "newest".
         PendingIntent swiped = PendingIntent.getBroadcast(app, COUNT, NoticeReceiver.swiped(app, count.newest),
                 PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
         return builder(app, COUNT_CHANNEL, words).setDeleteIntent(swiped).setOnlyAlertOnce(true).setShowWhen(false)
+                .setContentText(under.isEmpty() ? null : under)
                 .setCategory(Notification.CATEGORY_STATUS).build();
     }
 

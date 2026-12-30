@@ -33,6 +33,10 @@ final class NoticeRules {
         boolean whole;
         /** It says what it said before, and never went away meanwhile. Only the {@link NoticeSorter} can tell. */
         boolean again;
+        /** Not all of it is in {@link #items}, or not in full. A picture does not count, because its line says so. */
+        boolean incomplete;
+        /** No words of it may be kept, so there is nothing to read later. It stays on the screen. */
+        boolean withoutWords;
         /** It was not showing a moment ago. Only the {@link NoticeSorter} can tell. */
         boolean appeared;
     }
@@ -75,6 +79,9 @@ final class NoticeRules {
                     kept.items.add(SummaryItem.ofWhole(notice, entry));
                 }
             }
+            kept.withoutWords = why != LogEntry.Withheld.NOTHING;
+            kept.incomplete = entries.isEmpty() || notice.fullIsCut || !holdsAll(notice.fullest(), notice.more)
+                    || isCut(notice.title);
             kept.whole = true;
             kept.entries = marked(notice, entries, rules, entries.isEmpty());
             return kept;
@@ -92,12 +99,24 @@ final class NoticeRules {
                 if (toReadLater) {
                     kept.items.add(SummaryItem.ofMessage(notice, each, entry));
                 }
+                kept.incomplete |= each.cut || !holdsAll(each.text, each.more);
             } else {
                 somethingIsMissing = true;
             }
         }
+        kept.incomplete |= somethingIsMissing;
         kept.entries = marked(notice, entries, rules, somethingIsMissing);
         return kept;
+    }
+
+    /** Whether the Summary can hold all of this text. Without any words there must be a picture instead. */
+    private static boolean holdsAll(String text, boolean more) {
+        ManyLines kept = new ManyLines(text, SummaryItem.LONGEST_TEXT);
+        return !kept.cut && (more || !kept.words.isEmpty());
+    }
+
+    private static boolean isCut(String title) {
+        return !OneLine.fromFile(title, Integer.MAX_VALUE).equals(OneLine.fromFile(title, LogEntry.LONGEST_NAME));
     }
 
     /**
@@ -176,10 +195,22 @@ final class NoticeRules {
         boolean trusted = usable && !hidden && message.sent <= notice.posted + CLOCKS_DIFFER_MS;
         LogEntry.Level level = message.own ? LogEntry.Level.LEFT_ALONE
                 : chatLevel(notice, group, rules);
-        return new LogEntry(notice.app, chat, group && !message.own ? sender : "", line,
+        // In a chat with one person the name is above it already. If it is not, nobody would know who wrote this.
+        boolean named = group || !isNameOf(chat, sender.trim());
+        return new LogEntry(notice.app, chat, named && !message.own ? sender : "", line,
                 category(notice), level, why, message.own, notice.late, now,
                 trusted ? Math.min(message.sent, notice.posted) : notice.posted, mark, trusted ? 0 : withoutTime)
                 .inChat(chatOf(notice, all), group);
+    }
+
+    /** Whether the chat is called after this person. Some apps put a count behind that, such as "Anna (2 messages)". */
+    private static boolean isNameOf(String chat, String person) {
+        String title = chat.trim();
+        if (!title.startsWith(person)) {
+            return false;
+        }
+        String rest = title.substring(person.length()).trim();
+        return rest.isEmpty() || rest.startsWith("(");
     }
 
     /** What the owner chose for this chat, or else what is usual. */

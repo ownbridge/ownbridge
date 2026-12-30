@@ -28,6 +28,13 @@ final class NoticeSorter {
         }
     }
 
+    private final ClearPlan plan;
+
+    /** @param plan knows of which packs something was cleared */
+    NoticeSorter(ClearPlan plan) {
+        this.plan = plan;
+    }
+
     private final Map<String, Showing> showing =
             new LinkedHashMap<String, Showing>() {
                 @Override
@@ -44,7 +51,7 @@ final class NoticeSorter {
      * @param rules what the owner decided, or null if that is not known
      */
     NoticeRules.Kept sort(Notice notice, GuardianRules rules, long now) {
-        if (notice.summary && othersInPack(notice)) {
+        if (notice.summary && (othersInPack(notice) || plan.clearedIn(notice.pack))) {
             return new NoticeRules.Kept(); // The others in the pack say it all.
         }
         NoticeRules.Kept kept = NoticeRules.keep(notice, rules, now);

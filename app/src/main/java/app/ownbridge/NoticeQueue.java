@@ -4,6 +4,7 @@ package app.ownbridge;
 
 import android.app.Notification;
 import android.app.PendingIntent;
+import android.os.SystemClock;
 import android.service.notification.NotificationListenerService;
 import android.service.notification.StatusBarNotification;
 
@@ -16,6 +17,7 @@ import java.util.Set;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Predicate;
 
 /**
  * What the listener tells, on its way to the log. Android's calls end here as soon as the notification is
@@ -31,6 +33,29 @@ final class NoticeQueue {
     /** Some apps take a notification back and post it again, only to change it. */
     private static final long BACK_WITHIN_MS = 3_000;
 
+    /** What came in too fast to be read is looked for on the screen, once the rest is done. */
+    private static final long CATCH_UP_AFTER_MS = 1_000;
+    /** Each time twice as long. After that the next notification of the app that can be kept begins it anew. */
+    private static final long CATCH_UP_AGAIN_AFTER_MS = 10_000;
+    private static final int MOST_CATCH_UPS = 5;
+
+    /** A notification as it is handed on: what was read of it, and what only Android understands. */
+    private static final class Arrived {
+        final Notice notice;
+        /** Android's own name for it, which can be longer than ours. */
+        final String name;
+        /** Where a tap on it goes, or null. */
+        final PendingIntent link;
+        final long when = SystemClock.elapsedRealtime();
+
+        Arrived(StatusBarNotification posted, Notice notice) {
+            this.notice = notice;
+            Notification inside = posted.getNotification();
+            name = posted.getKey();
+            link = inside == null ? null : inside.contentIntent;
+        }
+    }
+
     private final ScheduledExecutorService thread;
     private final OpenLog log;
 
@@ -38,9 +63,15 @@ final class NoticeQueue {
     /** How many notifications of each app are waiting to be looked at. */
     private final Map<String, Integer> waiting = new HashMap<>();
     private final AtomicInteger turnedAway = new AtomicInteger();
+    /** The apps of which something was turned away, and how often. Nothing of them is cleared until that is read. */
+    private final Map<String, Integer> behind = new HashMap<>();
 
     // Only for the log's own thread.
-    private final NoticeSorter sorter = new NoticeSorter();
+    private final ClearPlan plan = new ClearPlan();
+    private final NoticeSorter sorter = new NoticeSorter(plan);
+    private final Clearer clearer;
+    private boolean catchUpIsPlanned;
+    private int catchUps;
     /** The keys of summaries that wait, with how often, and those that went away meanwhile, with by whom. */
     private final Map<String, Integer> summaries = new HashMap<>();
     private final Map<String, WentAway.By> gone = new HashMap<>();
@@ -51,6 +82,12 @@ final class NoticeQueue {
     NoticeQueue(ScheduledExecutorService thread, OpenLog log) {
         this.thread = thread;
         this.log = log;
+        this.clearer = new Clearer(thread, log, plan, this::isBehind);
+    }
+
+    /** What the pages ask about it. */
+    Clearer clearer() {
+        return clearer;
     }
 
     /** How many were not looked at since the log last counted them. */
@@ -65,20 +102,14 @@ final class NoticeQueue {
         String app = posted.getPackageName();
         if (!mayWait(app)) {
             turnedAway.incrementAndGet();
+            fallsBehind(listener, app);
             return;
         }
-        Notice notice = NoticeReader.read(posted, false, listener.getCurrentRanking());
-        PendingIntent link = linkOf(posted);
+        Arrived arrived = new Arrived(posted, NoticeReader.read(posted, false, listener.getCurrentRanking()));
         thread.execute(() -> {
             noLongerWaits(app);
-            listener.carefully(() -> handle(listener, notice, link));
+            listener.carefully(() -> handle(listener, arrived));
         });
-    }
-
-    /** Where a tap on it goes, or null. It is an Android thing, so it stays beside the plain {@link Notice}. */
-    private static PendingIntent linkOf(StatusBarNotification posted) {
-        Notification inside = posted.getNotification();
-        return inside == null ? null : inside.contentIntent;
     }
 
     /** @param reason Android's own number for why */
@@ -90,6 +121,10 @@ final class NoticeQueue {
         thread.execute(() -> listener.carefully(() -> {
             sorter.gone(key);
             WentAway.By by = wentAway.of(reason, pack, summary);
+            if (reason == NotificationListenerService.REASON_LISTENER_CANCEL && clearer.isCleared(listener, key)) {
+                return; // Nobody saw it, so it stays new.
+            }
+            clearer.gone(key);
             if (summaries.containsKey(key)) {
                 gone.put(key, by);
             } else if (by == WentAway.By.OWNER) {
@@ -106,28 +141,96 @@ final class NoticeQueue {
             if (LogNotes.wasStarted(listener)) {
                 log.withCare(listener, shadow -> { }); // Sets the reminders again, also if nothing is showing.
             }
-            StatusBarNotification[] showing;
-            try {
-                showing = listener.getActiveNotifications();
-            } catch (RuntimeException noAnswer) { // Too much for one answer, or it was let go again.
-                return;
-            }
-            if (showing == null) {
-                return;
-            }
-            Set<String> keys = new HashSet<>();
-            for (StatusBarNotification each : showing) {
-                keys.add(NoticeReader.brief(each.getKey()));
-            }
-            sorter.keepOnly(keys);
-            NotificationListenerService.RankingMap ranking = listener.getCurrentRanking();
-            Arrays.sort(showing, Comparator.comparingLong(StatusBarNotification::getPostTime));
-            for (StatusBarNotification each : showing) {
-                if (listener.isForTheOwner(each)) {
-                    handle(listener, NoticeReader.read(each, true, ranking), linkOf(each));
-                }
-            }
+            readWhatShows(listener, app -> true);
         }));
+    }
+
+    /**
+     * Reads what is on the screen, all of it as late. So nothing of it is cleared.
+     *
+     * @return false if Android did not answer or it could not be saved
+     */
+    private boolean readWhatShows(GuardianListener listener, Predicate<String> which) {
+        Map<String, Integer> before = copyOfBehind();
+        StatusBarNotification[] showing;
+        try {
+            showing = listener.getActiveNotifications();
+        } catch (RuntimeException noAnswer) { // Too much for one answer, or it was let go again.
+            return false;
+        }
+        if (showing == null) {
+            return false;
+        }
+        Set<String> keys = new HashSet<>();
+        for (StatusBarNotification each : showing) {
+            keys.add(NoticeReader.brief(each.getKey()));
+        }
+        sorter.keepOnly(keys);
+        NotificationListenerService.RankingMap ranking = listener.getCurrentRanking();
+        Arrays.sort(showing, Comparator.comparingLong(StatusBarNotification::getPostTime));
+        for (StatusBarNotification each : showing) {
+            if (listener.isForTheOwner(each) && which.test(each.getPackageName())) {
+                handle(listener, new Arrived(each, NoticeReader.read(each, true, ranking)));
+            }
+        }
+        if (before.isEmpty()) {
+            return true;
+        }
+        if (!log.saveNow(listener)) {
+            return false;
+        }
+        synchronized (waiting) { // Unless more was turned away meanwhile.
+            before.forEach((app, many) -> behind.computeIfPresent(app, (name, now) ->
+                    now.equals(many) && which.test(app) ? null : now));
+        }
+        return true;
+    }
+
+    // ---- Behind ---------------------------------------------------------------------------
+
+    private boolean isBehind(String app) {
+        synchronized (waiting) {
+            return behind.containsKey(app);
+        }
+    }
+
+    private Map<String, Integer> copyOfBehind() {
+        synchronized (waiting) {
+            return new HashMap<>(behind);
+        }
+    }
+
+    private void fallsBehind(GuardianListener listener, String app) {
+        synchronized (waiting) {
+            behind.merge(app, 1, Integer::sum);
+        }
+        planToCatchUp(listener, CATCH_UP_AFTER_MS);
+    }
+
+    private void planToCatchUp(GuardianListener listener, long after) {
+        synchronized (waiting) {
+            if (catchUpIsPlanned) {
+                return;
+            }
+            catchUpIsPlanned = true;
+        }
+        thread.schedule(() -> {
+            synchronized (waiting) {
+                catchUpIsPlanned = false;
+            }
+            listener.carefully(() -> {
+                Set<String> apps = copyOfBehind().keySet();
+                // If this listener is no longer the one, the next one reads all when it wakes.
+                if (!apps.isEmpty() && Guardian.connectedNow() == listener) {
+                    readWhatShows(listener, apps::contains);
+                    if (copyOfBehind().isEmpty()) {
+                        catchUps = 0;
+                    } else if (catchUps < MOST_CATCH_UPS) {
+                        planToCatchUp(listener, CATCH_UP_AGAIN_AFTER_MS << catchUps++);
+                    }
+                }
+            });
+        }, after, TimeUnit.MILLISECONDS);
     }
 
     // ---- Waiting --------------------------------------------------------------------------
@@ -155,15 +258,17 @@ final class NoticeQueue {
 
     // ---- On the log's own thread ----------------------------------------------------------
 
-    private void handle(GuardianListener listener, Notice notice, PendingIntent link) {
+    private void handle(GuardianListener listener, Arrived arrived) {
+        Notice notice = arrived.notice;
         takenBack.remove(notice.key);
+        clearer.posted(notice, arrived.when);
         if (!notice.summary) {
-            putInLog(listener, notice, link);
+            putInLog(listener, arrived);
             return;
         }
         if (!mayWait(notice.app)) {
             turnedAway.incrementAndGet();
-            return;
+            return; // It always stays on the screen, and what it sums up is read by itself.
         }
         summaries.merge(notice.key, 1, Integer::sum);
         gone.remove(notice.key);
@@ -175,7 +280,7 @@ final class NoticeQueue {
             }
             WentAway.By goneBy = last ? gone.remove(notice.key) : null;
             listener.carefully(() -> {
-                putInLog(listener, notice, link);
+                putInLog(listener, arrived);
                 if (goneBy != null) {
                     sorter.gone(notice.key);
                     if (goneBy != WentAway.By.SOMETHING_ELSE) {
@@ -186,8 +291,13 @@ final class NoticeQueue {
         }, SUMMARY_WAITS_MS, TimeUnit.MILLISECONDS);
     }
 
-    private void putInLog(GuardianListener listener, Notice notice, PendingIntent link) {
+    private void putInLog(GuardianListener listener, Arrived arrived) {
+        Notice notice = arrived.notice;
         long now = System.currentTimeMillis();
+        boolean toClear = clearer.wants(listener, notice) && !isBehind(notice.app);
+        notice.toClear = toClear;
+        NoticeRules.Kept[] read = new NoticeRules.Kept[1];
+        SummaryBook.Taken[] taken = new SummaryBook.Taken[1];
         boolean[] opened = new boolean[1];
         log.with(listener, shadow -> {
             opened[0] = true;
@@ -197,15 +307,25 @@ final class NoticeQueue {
             SummaryBook summary = log.summary();
             long summaryErasedAt = LogNotes.summaryErasedAt(listener, now);
             summary.countOver(missed, now);
-            long newest = summary.take(kept, item -> shadow.mayKeep(item, summaryErasedAt, now));
-            if (!kept.items.isEmpty() || !notice.summary) { // Else the others in its pack said it all.
-                log.links().put(newest, link, notice.summary);
+            if (kept.withoutWords) { // It stays on the screen, and a line without words is of no use to anybody.
+                log.links().put(0, arrived.link, notice.summary);
+            } else {
+                read[0] = kept;
+                taken[0] = summary.take(kept, toClear && !kept.incomplete, item -> shadow.mayKeep(item, summaryErasedAt, now));
+                if (!kept.items.isEmpty() || !notice.summary) { // Else the others in its pack said it all.
+                    log.links().put(taken[0].last, arrived.link, notice.summary);
+                }
             }
             shadow.countOver(missed);
             shadow.addAll(kept.entries, LogNotes.erasedAt(listener, now), now);
         });
         if (!opened[0]) {
             turnedAway.incrementAndGet(); // It is lost, and counted once the store opens again.
+        } else if (!notice.late && isBehind(notice.app)) {
+            catchUps = 0;
+            planToCatchUp(listener, CATCH_UP_AFTER_MS);
+        } else if (toClear && taken[0] != null) {
+            clearer.saveAndClear(listener, notice, arrived.name, read[0], taken[0]);
         }
         log.saveSoon(listener);
         log.tidy(listener);
