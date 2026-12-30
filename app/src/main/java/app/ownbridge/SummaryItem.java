@@ -5,7 +5,10 @@ package app.ownbridge;
 import java.io.DataInputStream;
 import java.io.DataOutputStream;
 import java.io.IOException;
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Comparator;
+import java.util.List;
 
 /**
  * One message or other notification in the Summary, with its words in full. Those come from strangers, unless
@@ -38,7 +41,7 @@ final class SummaryItem {
     final Kind kind;
     final LogEntry.Withheld withheld;
     final boolean own;
-    /** It was longer than what is kept. */
+    /** There was more in it than these words: it was longer than what is kept, or there was a picture. */
     final boolean cut;
     /** It was already there when the Guardian woke. */
     final boolean late;
@@ -123,7 +126,7 @@ final class SummaryItem {
         long withoutTime = entry.hasTime() ? 0
                 : more ? LogEntry.markOf("full", "" + entry.markWithoutTime, message.text) : entry.markWithoutTime;
         return new SummaryItem(entry.app, entry.who, entry.sender, message.text,
-                entry.group ? Kind.GROUP : Kind.PERSON, entry.withheld, entry.own, message.cut, entry.late,
+                entry.group ? Kind.GROUP : Kind.PERSON, entry.withheld, entry.own, message.cut || message.more, entry.late,
                 entry.own, 0, 0, entry.at, entry.sent, mark, withoutTime,
                 entry.chatId != 0 ? entry.chatId : place, chatNameOf(notice, entry), place, notice.kindId,
                 notice.kindName, 0);
@@ -136,7 +139,7 @@ final class SummaryItem {
         Kind kind = notice.category.equals("msg") ? notice.group ? Kind.GROUP : Kind.PERSON
                 : notice.category.equals("promo") ? Kind.PROMO
                 : notice.category.equals("email") ? Kind.EMAIL : Kind.APP;
-        return new SummaryItem(entry.app, entry.who, "", text, kind, entry.withheld, false, notice.fullIsCut,
+        return new SummaryItem(entry.app, entry.who, "", text, kind, entry.withheld, false, notice.fullIsCut || notice.more,
                 entry.late, false, 0, 0, entry.at, entry.sent,
                 LogEntry.markOf("whole", "" + entry.mark, "" + place, text), 0,
                 entry.chatId != 0 ? entry.chatId : place, chatNameOf(notice, entry), place, notice.kindId,
@@ -233,7 +236,21 @@ final class SummaryItem {
 
     /** The same, and to the last letter. */
     boolean saysExactlyTheSameAs(SummaryItem other) {
-        return saysTheSameAs(other) && text.equals(other.text);
+        return saysTheSameAs(other) && text.equals(other.text) && cut == other.cut;
+    }
+
+    /**
+     * Whether nothing is lost if this one takes the place of that one: the same first line, and all of its other lines
+     * too. If there was more in that one than words, this one must say so as well.
+     */
+    boolean holdsAllOf(SummaryItem other) {
+        List<String> lines = new ArrayList<>(Arrays.asList(text.split("\n")));
+        for (String each : other.text.split("\n")) {
+            if (!lines.remove(each)) {
+                return false;
+            }
+        }
+        return saysTheSameAs(other) && (cut || !other.cut);
     }
 
     /** Whether it says the same as another one in the same place, as far as a first line goes. */

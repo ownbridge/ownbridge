@@ -45,6 +45,7 @@ public class HomeActivity extends LookedActivity {
     private BottomBar bar;
     private AppMenu appMenu;
     private TabDrawers drawers;
+    private QuietIcon quietIcon;
     private WidgetDesk desk;
     private Desktop desktop;
     private PanelCarry carry;
@@ -147,6 +148,7 @@ public class HomeActivity extends LookedActivity {
         bar.useCarry(carry);
         panel.start(carry);
         setUpGestures();
+        quietIcon = new QuietIcon(this);
         findViewById(R.id.make_default).setOnClickListener(view -> askToBeHome());
         keepClearOfSystemBars(findViewById(R.id.screen));
     }
@@ -185,6 +187,7 @@ public class HomeActivity extends LookedActivity {
         }
         shownChoice = lookChoice();
         resumed = true;
+        quietIcon.show();
         followTheTime();
         Guardian.check(this);
         if (drawnWithApps) {
@@ -280,6 +283,7 @@ public class HomeActivity extends LookedActivity {
         resumed = false;
         inFront = false;
         main.removeCallbacks(lookChanged);
+        quietIcon.stop();
         super.onPause();
     }
 

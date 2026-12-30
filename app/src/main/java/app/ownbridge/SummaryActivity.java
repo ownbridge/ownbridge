@@ -16,7 +16,6 @@ import android.os.PowerManager;
 import android.os.SystemClock;
 import android.text.SpannableString;
 import android.text.Spanned;
-import android.text.format.DateUtils;
 import android.text.style.QuoteSpan;
 import android.view.Gravity;
 import android.view.MotionEvent;
@@ -407,6 +406,15 @@ public final class SummaryActivity extends LookedActivity {
             words.add(getString(R.string.summary_more_app, OneLine.inQuotes(nameOf(line.app))));
             actions.add(() -> questions.askWhere(OwnerLists.Entry.app(line.app), lists));
         }
+        if (Clearer.canBeOpened(this, line.app) && QuietWords.whyNot(this) == 0) {
+            QuietTimes known = GuardianLog.quietNow(this);
+            QuietTimes now = known == null ? QuietTimes.NONE : known;
+            words.add(getString(now.has(line.app) ? R.string.summary_more_quiet_on : R.string.summary_more_quiet,
+                    OneLine.inQuotes(nameOf(line.app))));
+            actions.add(now.has(line.app) ? () -> startActivity(new Intent(this, QuietActivity.class))
+                    : () -> QuietWords.ask(this, line.app, OneLine.inQuotes(nameOf(line.app)), now, lists,
+                            questions::ask, GuardianLogActivity.told(this, this::refresh)));
+        }
         words.add(getString(R.string.summary_more_notifications));
         actions.add(() -> {
             if (!opener.openNotificationsOf(line.app)) {
@@ -421,8 +429,7 @@ public final class SummaryActivity extends LookedActivity {
 
     /** Only the time if it is today. */
     private String clock(long time) {
-        return DateUtils.formatDateTime(this, time, DateUtils.FORMAT_SHOW_TIME | (DateUtils.isToday(time) ? 0
-                : DateUtils.FORMAT_SHOW_DATE | DateUtils.FORMAT_SHOW_WEEKDAY | DateUtils.FORMAT_ABBREV_ALL));
+        return QuietWords.clock(this, time);
     }
 
     private String nameOf(String app) {
@@ -471,6 +478,12 @@ public final class SummaryActivity extends LookedActivity {
             }
             if (look.damagedPages > 0) {
                 top.addView(rows.note(getString(R.string.summary_damaged, look.damagedPages)));
+            }
+            if (!look.cleared.isEmpty()) {
+                List<String> each = new ArrayList<>();
+                look.cleared.forEach((app, many) -> each.add(getString(R.string.log_summary_count,
+                        OneLine.inQuotes(nameOf(app)), many)));
+                top.addView(rows.note(getString(R.string.summary_cleared_meanwhile, String.join(", ", each))));
             }
             if (look.over > 0) {
                 top.addView(rows.note(getString(R.string.summary_over, look.over)));
@@ -722,7 +735,7 @@ public final class SummaryActivity extends LookedActivity {
             if (item.own) {
                 about.append(" · ").append(getString(R.string.log_sent_by_you));
             }
-            if (inFull && item.cut) {
+            if (item.cut) {
                 about.append(" · ").append(getString(R.string.summary_cut));
             }
             if (item.withheld != LogEntry.Withheld.NOTHING) {

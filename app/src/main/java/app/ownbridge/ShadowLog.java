@@ -8,6 +8,7 @@ import java.io.DataInputStream;
 import java.io.DataOutputStream;
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -17,6 +18,7 @@ import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.function.Predicate;
+import java.util.function.UnaryOperator;
 
 /**
  * The Guardian's log of what it would have done, kept in the working store. It holds strangers' words,
@@ -248,6 +250,30 @@ final class ShadowLog {
             } catch (StoreException lost) {
                 takeTheMarkOff(entries); // Those before it are in the log, and this one is not.
                 throw lost;
+            }
+        }
+    }
+
+    /**
+     * Android took these from the screen because the Guardian asked. That is known a moment after they came in, so only
+     * the last two pages are looked at.
+     */
+    void cleared(Collection<Long> marks) throws StoreException {
+        UnaryOperator<LogEntry> gone = each -> marks.contains(each.mark) && !each.own
+                ? each.with(LogEntry.Hiding.HIDDEN) : each;
+        if (marks.isEmpty() || newest == null) {
+            return;
+        }
+        if (lines.stream().anyMatch(each -> marks.contains(each.mark))) {
+            lines.replaceAll(gone);
+            unsaved = true;
+        }
+        Map.Entry<Long, Page> before = pages.lowerEntry(newest.number);
+        if (before != null && lines.size() <= marks.size()) { // The newest page was begun a moment ago.
+            List<LogEntry> older = linesOf(before.getValue());
+            if (older.stream().anyMatch(each -> marks.contains(each.mark))) {
+                older.replaceAll(gone);
+                write(before.getValue(), older);
             }
         }
     }

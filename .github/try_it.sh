@@ -175,6 +175,16 @@ l, t, r, d = map(int, b.groups())
 print((l + r) // 2, (t + d) // 2)' "$1")
   adb shell input tap "$ix" "$iy"
 }
+# Taps the first line that begins with this.
+tap_start() {
+  adb shell uiautomator dump /sdcard/ui.xml >/dev/null
+  read -r ix iy < <(adb shell cat /sdcard/ui.xml | python3 -c '
+import re, sys
+b = re.search(r"text=\"" + re.escape(sys.argv[1]) + r"[^\"]*\"[^>]*bounds=\"\[(\d+),(\d+)\]\[(\d+),(\d+)\]\"", sys.stdin.read())
+l, t, r, d = map(int, b.groups())
+print((l + r) // 2, (t + d) // 2)' "$1")
+  adb shell input tap "$ix" "$iy"
+}
 # Taps the first thing that is read out like this, such as a button with only a drawing on it.
 tap_what() {
   adb shell uiautomator dump /sdcard/ui.xml >/dev/null
@@ -246,6 +256,16 @@ guardian() {
   adb shell cmd notification post -t "A title" tag "Some words" >/dev/null; shot 8-guardian-awake 3
   adb shell input keyevent KEYCODE_HOME; sleep 2; back
   tap_id app_button; shot 8-guardian-place 3
+  # Quiet: its page, the question, and the sign on the home screen.
+  adb shell input keyevent KEYCODE_HOME; sleep 2; back
+  tap_id tab_guardian; sleep 2; tap_id drawer_more; sleep 2; tap_id guardian_page; sleep 2
+  tap_text "Quiet"; shot 8-quiet 4
+  if scroll_to "Settings"; then
+    tap_text "Settings"; shot 8-quiet-question 2
+    tap_start "1 hour, until"; sleep 4; adb shell input swipe $(at 50 30) $(at 50 90) 200; shot 8-quiet-on 3
+  fi
+  adb shell input keyevent KEYCODE_HOME; shot 8-quiet-home 4; back
+  tap_id app_button; sleep 2
   # The Summary's page has strangers' words too, so it must come out black. What it says is printed.
   tap_id place_summary; shot 8-summary-must-be-black 3
   adb shell uiautomator dump /sdcard/ui.xml >/dev/null

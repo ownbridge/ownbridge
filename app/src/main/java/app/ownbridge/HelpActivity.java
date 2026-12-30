@@ -51,6 +51,13 @@ public final class HelpActivity extends LookedActivity {
                 R.string.help_summary_count_title, R.string.help_summary_count,
                 R.string.help_summary_not_title, R.string.help_summary_not,
                 R.string.help_summary_kept_title, R.string.help_summary_kept),
+        /** What still comes through must be what {@link ClearRules} says. */
+        QUIET(R.string.quiet, R.string.help_quiet_intro,
+                R.string.help_quiet_through_title, R.string.help_quiet_through,
+                R.string.help_quiet_sound_title, R.string.help_quiet_sound,
+                R.string.help_quiet_end_title, R.string.help_quiet_end,
+                R.string.help_quiet_watch_title, R.string.help_quiet_watch,
+                R.string.help_quiet_limits_title, R.string.help_quiet_limits),
         /** Its order is the same words as in {@link #SUMMARY}, so the two cannot say different things. */
         LISTS(R.string.help_lists, R.string.help_lists_intro,
                 R.string.help_order_title, R.string.help_order,

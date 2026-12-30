@@ -73,7 +73,7 @@ public class SummaryBookTest {
 
     private void restart() {
         book = new SummaryBook(memory);
-        sorter = new NoticeSorter();
+        sorter = new NoticeSorter(new ClearPlan());
     }
 
     // ---- Made-up notifications ------------------------------------------------------------
@@ -169,10 +169,61 @@ public class SummaryBookTest {
         take(mail);
         assertEquals("Lunch\nShall we meet at one?", lines().peopleAndApps.get(0).newest().text);
 
-        mail.full = "Lunch\nShall we meet at one? Or later?";
+        mail.full = "Lunch\nShall we meet at one?\nOr later?";
         take(mail); // The log's line stays the same, and there is more under it.
-        assertEquals(Collections.singletonList("Lunch\nShall we meet at one? Or later?"),
+        assertEquals(Collections.singletonList("Lunch\nShall we meet at one?\nOr later?"),
                 texts(lines().peopleAndApps.get(0)));
+    }
+
+    /** The same first line is not enough: the one before would go unseen. */
+    @Test
+    public void aNewerOneTakesThePlaceOnlyIfAllLinesOfTheOldOneAreInIt() {
+        Notice bank = whole("bank", "b", "", "Bank", "Payment", NOW);
+        bank.full = "Payment\n50 euro to X";
+        take(bank);
+        bank.full = "Payment\n900 euro to Y";
+        take(bank);
+        assertEquals(2, lines().peopleAndApps.get(0).fresh);
+        bank.full = "Payment\n900 euro to Y\n50 euro to X\nThat is all";
+        take(bank);
+        assertEquals("one of the two it stands for", 2, lines().peopleAndApps.get(0).fresh);
+
+        Notice photo = whole("photo", "p", "", "Camera", "Look", NOW);
+        photo.more = true;
+        take(photo);
+        photo.more = false;
+        take(photo);
+        assertTrue("that there was a picture is not lost", lines().peopleAndApps.stream()
+                .filter(line -> line.app.equals("photo")).anyMatch(line -> line.messages.stream().anyMatch(each -> each.cut)));
+    }
+
+    @Test
+    public void whatHasNoWordsGoesWhenItIsTidiedButNotFromAChatOrLater() {
+        Notice play = whole("play", "p", "", "", "", NOW);
+        play.secret = true;
+        take(play);
+        Notice other = whole("play", "q", "", "", "", NOW);
+        other.secret = true;
+        take(other);
+        book.later(Collections.singletonList(book.newestFirst(NOW, null).get(0).mark), NOW + DAY / 24);
+        take(chat("chat", "anna", false, from("Anna", "Hi", NOW - 5), from("Anna", "Your login code is 482913", NOW - 4)));
+        assertEquals(4, book.newestFirst(NOW, null).size());
+        book.tidy(NOW, GuardianRules.NONE, 0);
+        List<SummaryItem> left = book.newestFirst(NOW, null);
+        assertEquals(3, left.size());
+        assertEquals(1, left.stream().filter(each -> each.app.equals("play") && each.isLater()).count());
+    }
+
+    /** Nobody sees on the screen what was cleared, so what does not fit in a busy chat counts as missed. */
+    @Test
+    public void whatIsPushedOutOfABusyChatIsMissedOnlyIfItWasCleared() {
+        for (boolean clears : new boolean[] {false, true}) {
+            for (int i = 0; i <= SummaryBook.MOST_IN_A_CHAT; i++) {
+                book.take(sorter.sort(chat("chat" + clears, "anna", true, from("Anna", "m" + i, NOW - 500 + i)),
+                        GuardianRules.NONE, NOW), clears, item -> true);
+            }
+            assertEquals(clears, book.mayMissSome());
+        }
     }
 
     @Test

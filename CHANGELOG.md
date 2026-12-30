@@ -10,6 +10,21 @@ The layout follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
 ### Added
 
 - For the makers, and not part of a release: a test bench, a side app in the repository that tries AIs on made-up lists. For notifications it asks for one of five steps, from junk to act now. It fetches open models in the background, on a page that shows how far each is and why one failed. OwnBridge and Comms do not use it and do not change.
+- Quiet: silence one app for 1, 4 or 8 hours. What it sends goes off your screen and waits in the Summary. You may still hear the very start of a sound, and the page says how long the last one took. Calls, alarms, login codes and what is going on still come through. You find it on the Guardian's page and under the three dots of a line in the Summary.
+- Quiet goes over your white list, and OwnBridge says so when you choose. It ends by itself, also after a restart. Stop never asks for anything.
+- "Zzz" on the home screen, at the top left, as long as an app is on Quiet. A tap shows the time that is left, and Stop.
+
+### Changed
+
+- **For the first time OwnBridge takes something off your screen,** only of an app that you put on Quiet, and only after all of it is saved in the Summary. At any doubt it stays. Android cannot put back what was cleared.
+- A notification of which OwnBridge keeps no words, such as a login code, no longer has a line in the Summary. It stays on your screen. In a chat it still has a line.
+- A line in the Summary now says so when there was a picture, or more words than are kept.
+- A newer notification takes the place of an older one in the Summary only if all lines of the older one are in it. Before, the same first line was enough.
+
+## [0.3.199] - 2026-12-30
+
+### Added
+
 - Remind me later, under the three dots of a line in the Summary. Choose 1, 4 or 8 hours. The line waits under "Later" and comes back as new, with a notification that makes a sound and says only "One reminder". **It can be an hour late, or more while the phone saves battery,** so it is no alarm clock.
 - A notification of OwnBridge itself: one silent line that says how much is new in the Summary, such as "3 for you, 12 new". It has only numbers, no words or names, so also on the lock screen. It is off until you switch it on in OwnBridge's settings.
 - **A new permission: to post notifications.** Android asks you, and only once you switch that line on or choose your first reminder. Without it all else works, and a reminder comes back in the Summary without a sound.
@@ -392,7 +407,8 @@ The first public version. It was not put on the Releases page.
 - Locked storage: two encrypted stores on the phone. One opens by itself, the other only with your fingerprint, face or screen lock. Nothing is stored in them yet.
 - No internet permission. The app asks for three permissions, listed in `permissions.txt`.
 
-[Unreleased]: https://github.com/ownbridge/ownbridge/compare/v0.3.192...HEAD
+[Unreleased]: https://github.com/ownbridge/ownbridge/compare/v0.3.199...HEAD
+[0.3.199]: https://github.com/ownbridge/ownbridge/releases/tag/v0.3.199
 [0.3.192]: https://github.com/ownbridge/ownbridge/releases/tag/v0.3.192
 [0.3.186]: https://github.com/ownbridge/ownbridge/releases/tag/v0.3.186
 [0.3.183]: https://github.com/ownbridge/ownbridge/releases/tag/v0.3.183

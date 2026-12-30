@@ -8,7 +8,10 @@ import android.service.notification.StatusBarNotification;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Executors;
@@ -29,9 +32,11 @@ final class GuardianLog {
     private static final ScheduledExecutorService WORK = Executors.newSingleThreadScheduledExecutor();
     private static final RulesSeen RULES_SEEN = new RulesSeen();
     private static final LogWatch WATCH = new LogWatch();
-    private static final OwnNotices NOTICES = new OwnNotices(WORK);
+    private static final OwnNotices NOTICES = new OwnNotices(WORK, GuardianLog::quietWords);
     private static final OpenLog LOG = new OpenLog(WORK, RULES_SEEN, WATCH, NOTICES);
     private static final NoticeQueue QUEUE = new NoticeQueue(WORK, LOG);
+    /** Made at the first use, because it needs a context. See {@link #quiet}. */
+    private static QuietBook quiet;
 
     /** What the page shows. */
     static final class Look {
@@ -53,6 +58,8 @@ final class GuardianLog {
         /** Something may have come in that is not here. */
         boolean mayMissSome;
         String trouble = "";
+        /** How much was cleared of each app since the owner last saw all of this. Only if there is trouble now. */
+        Map<String, Integer> cleared = Collections.emptyMap();
         /** Null if nobody can tell now what is on them. */
         OwnerLists lists = OwnerLists.NONE;
         /** False if nobody can tell now what is on the owner's lists. */
@@ -72,6 +79,20 @@ final class GuardianLog {
         List<OwnerLists.Entry> chats = Collections.emptyList();
         List<OwnerLists.Entry> kinds = Collections.emptyList();
         List<ListChoices.Offer> offers = Collections.emptyList();
+        String trouble = "";
+    }
+
+    /** What the page about Quiet shows. */
+    static final class QuietLook {
+        QuietTimes times = QuietTimes.NONE;
+        /** The owner's lists, or null if nobody can tell now what is on them. */
+        OwnerLists lists = OwnerLists.NONE;
+        /** Null if nobody can tell now what the owner decided. Then Quiet cannot start. */
+        GuardianRules rules = GuardianRules.NONE;
+        /** How long the last one that was cleared could be heard, in milliseconds, or -1. */
+        long lastTook;
+        /** The apps on Quiet that keep putting back what is cleared. */
+        Set<String> insisting = Collections.emptySet();
         String trouble = "";
     }
 
@@ -167,6 +188,11 @@ final class GuardianLog {
                 });
             }
             look.trouble = LOG.troubleToTell();
+            if (look.trouble.isEmpty() && look.damagedPages == 0) {
+                QuietNotes.forgetCleared(app);
+            } else {
+                look.cleared = QuietNotes.cleared(app);
+            }
             shown.accept(look);
         });
     }
@@ -244,6 +270,121 @@ final class GuardianLog {
         LOG.whenDue(told);
     }
 
+    // ---- Quiet ----------------------------------------------------------------------------
+
+    private static synchronized QuietBook quiet(Context context) {
+        if (quiet == null) {
+            quiet = new QuietBook(new QuietNotes(context.getApplicationContext()));
+        }
+        return quiet;
+    }
+
+    private static QuietBook.Store storeOf(Context context) {
+        return () -> LockedStorage.working(context).records();
+    }
+
+    static Moment moment() {
+        return new Moment(System.currentTimeMillis(), SystemClock.elapsedRealtime());
+    }
+
+    /** Which apps are on Quiet, as far as is known without the store. Null if somebody has to look first. Quick. */
+    static QuietTimes quietNow(Context context) {
+        return quiet(context).known(moment());
+    }
+
+    /** The same, and looks in the store if need be. Only for the log's own thread. */
+    static QuietTimes quietAsKept(Context context) {
+        return quiet(context).now(storeOf(context), moment());
+    }
+
+    /** Has somebody look in the store, and then calls {@code done} on the log's own thread. */
+    static void wakeQuiet(Context context, Runnable done) {
+        Context app = context.getApplicationContext();
+        WORK.execute(() -> {
+            quietAsKept(app);
+            done.run();
+        });
+    }
+
+    /** For our own silent notification. */
+    private static String quietWords(Context context) {
+        QuietTimes times = quietNow(context);
+        return times == null || times.isEmpty() ? "" : QuietWords.brief(context, times);
+    }
+
+    static void lookAtQuiet(Context context, Consumer<QuietLook> shown) {
+        Context app = context.getApplicationContext();
+        WORK.execute(() -> {
+            QuietLook look = new QuietLook();
+            look.times = quietAsKept(app);
+            look.lastTook = QUEUE.clearer().lastTook();
+            look.insisting = new HashSet<>(look.times.apps());
+            look.insisting.removeIf(each -> !QUEUE.clearer().insists(each));
+            if (LogNotes.wasStarted(app) || LogNotes.rulesWereLost(app)) {
+                look.rules = null; // Until they were seen. The store may not open.
+                look.lists = null;
+            }
+            if (LogNotes.wasStarted(app)) {
+                LOG.lookForRulesNow(); // The owner is looking.
+                LOG.forTheOwner(app, log -> {
+                    look.rules = log.book().rules();
+                    look.lists = log.book().lists();
+                });
+            }
+            look.trouble = LOG.trouble();
+            shown.accept(look);
+        });
+    }
+
+    /**
+     * Puts an app on Quiet for so many hours, or gives it so many more. It ends by itself, so nobody is asked for a
+     * fingerprint. {@code done} gets what went wrong, or an empty text.
+     */
+    static void startQuiet(Context context, String app, int hours, Consumer<String> done) {
+        int asked = quiet(context).stops();
+        change(context, log -> {
+            if (known(log.book()).leavesOut(app)) {
+                throw new StoreException("This app is left out of the log, so nothing of it can be cleared");
+            }
+            if (HiddenWords.now(context) == null || !Clearer.canBeOpened(context, app)) {
+                throw new StoreException("Quiet does not work for this app on this phone");
+            }
+            log.book().keep(); // Always before something else goes in the store, or the rules would look lost.
+            quiet(context).start(storeOf(context), app, hours, moment(), asked);
+            NOTICES.quietChanged(context.getApplicationContext());
+        }, done);
+    }
+
+    /**
+     * Ends Quiet, for one app or for all if {@code app} is null. If that leaves none it is done at once, also while the
+     * store does not open or the log's own thread waits for it. {@code done} gets what went wrong, or an empty text.
+     */
+    static void stopQuiet(Context context, String app, Consumer<String> done) {
+        Context whole = context.getApplicationContext();
+        QuietBook book = quiet(whole);
+        QuietTimes now = book.known(moment());
+        if (app == null || now != null && now.without(app).isEmpty()) {
+            boolean written = book.stopAll();
+            if (written) {
+                done.accept("");
+            }
+            WORK.execute(() -> {
+                boolean cleaned = book.clean(storeOf(whole));
+                NOTICES.quietChanged(whole);
+                if (!written) {
+                    done.accept(cleaned ? "" : whole.getString(R.string.quiet_stop_not_written));
+                }
+            });
+            return;
+        }
+        WORK.execute(() -> {
+            QuietBook.Stopped how = book.stop(storeOf(whole), app, moment());
+            NOTICES.quietChanged(whole);
+            done.accept(how == QuietBook.Stopped.THAT_ONE ? "" : whole.getString(
+                    how == QuietBook.Stopped.ALL_OF_THEM ? R.string.quiet_stopped_all : R.string.quiet_stop_not_written));
+        });
+    }
+
     // ---- The owner's lists and rules ------------------------------------------------------
 
     /** Reads the owner's lists and what could go on them, and hands that over on the log's own thread. */
@@ -291,6 +432,10 @@ final class GuardianLog {
                 }
             } finally { // Whatever went wrong with the log, this must not be left.
                 if (out) {
+                    if (quietAsKept(context).has(app)) { // Nothing of it can be cleared any more.
+                        quiet(context).stop(storeOf(context), app, moment());
+                        NOTICES.quietChanged(context.getApplicationContext());
+                    }
                     try {
                         LOG.summary().eraseApp(app);
                     } finally {
@@ -431,6 +576,7 @@ final class GuardianLog {
     static void whileStill(Context context, StoreWork erasing) throws StoreException {
         Context app = context.getApplicationContext();
         waitFor(() -> {
+            quiet(app).stopAll();
             LOG.letGo(app);
             erasing.run(); // First of all, also if the phone is too full to write anything down.
             try {
@@ -458,6 +604,7 @@ final class GuardianLog {
             if (!LogNotes.rulesAreLost(app, true)) {
                 throw new StoreException("Nothing is erased. The phone cannot write, and may be full");
             }
+            quiet(app).stopAll();
             if (!LockedStorage.working(app).startAgain()) {
                 LogNotes.rulesAreLost(app, lostBefore);
                 return false;

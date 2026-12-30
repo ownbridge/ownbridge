@@ -1,0 +1,64 @@
+// Copyright 2026 Benjamin Sanchez and the OwnBridge contributors.
+// SPDX-License-Identifier: Apache-2.0
+package app.ownbridge;
+
+import android.content.Context;
+import android.content.SharedPreferences;
+
+import java.util.Map;
+import java.util.TreeMap;
+
+/**
+ * What is written down about Quiet outside the locked store, because it must work also when that does not open: whether
+ * anything may be cleared, and how much was cleared of each app. Names of apps and numbers, and nobody's words. It is
+ * not in the layout file.
+ */
+final class QuietNotes implements QuietBook.Outside {
+    private static final String SAVED = "quiet";
+    private static final String MAY_CLEAR = "may.clear";
+    private static final String CLEARED = "cleared.";
+
+    private final Context app;
+
+    QuietNotes(Context app) {
+        this.app = app;
+    }
+
+    @Override
+    public boolean mayClear() {
+        return saved(app).getBoolean(MAY_CLEAR, false);
+    }
+
+    @Override
+    public boolean write(boolean may) {
+        return mayClear() == may || saved(app).edit().putBoolean(MAY_CLEAR, may).commit();
+    }
+
+    // ---- How much was cleared, for when the Summary cannot be read --------------------------
+
+    static void countCleared(Context context, String app) {
+        SharedPreferences saved = saved(context);
+        saved.edit().putInt(CLEARED + app, saved.getInt(CLEARED + app, 0) + 1).apply();
+    }
+
+    /** By app, since the owner last saw the Summary as it should be. */
+    static Map<String, Integer> cleared(Context context) {
+        Map<String, Integer> found = new TreeMap<>();
+        saved(context).getAll().forEach((name, many) -> {
+            if (name.startsWith(CLEARED) && many instanceof Integer) {
+                found.put(name.substring(CLEARED.length()), (Integer) many);
+            }
+        });
+        return found;
+    }
+
+    static void forgetCleared(Context context) {
+        SharedPreferences.Editor change = saved(context).edit();
+        cleared(context).keySet().forEach(app -> change.remove(CLEARED + app));
+        change.apply();
+    }
+
+    private static SharedPreferences saved(Context context) {
+        return context.getSharedPreferences(SAVED, Context.MODE_PRIVATE);
+    }
+}

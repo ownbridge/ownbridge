@@ -30,9 +30,9 @@ final class LogEntry {
     /** Whether it was hidden. It is saved as its place in this list, so only add at the end. */
     enum Hiding {
         NO,
-        /** The owner's rules would have it hidden. Nothing was done, as OwnBridge hides nothing yet. */
+        /** The owner's rules would have it hidden. Nothing was done, as those rules hide nothing yet. */
         WOULD_BE,
-        /** For when it does. */
+        /** Its app was on Quiet, and Android took it off the screen because the Guardian asked. */
         HIDDEN
     }
 

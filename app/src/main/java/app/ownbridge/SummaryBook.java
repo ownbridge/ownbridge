@@ -100,6 +100,8 @@ final class SummaryBook {
     private long overAt;
     private boolean overUnsaved;
     private int changes;
+    /** What comes in now goes from the screen. So nobody sees there what does not fit here. */
+    private boolean clearing;
     /** The messages that were here, or were kept out, by their mark. The one not seen for longest goes first. */
     private final Map<Long, Boolean> known = new LinkedHashMap<Long, Boolean>(16, 0.75f, true) {
         @Override
@@ -199,26 +201,72 @@ final class SummaryBook {
 
     // ---- Adding ---------------------------------------------------------------------------
 
+    /** What became of the messages in one notification. */
+    static final class Taken {
+        /** The marks of the lines here that now stand for them, in the same order. 0 if there is none. */
+        final List<Long> marks = new ArrayList<>();
+        final List<ClearRules.Found> found = new ArrayList<>();
+        /** The mark for the last one. */
+        long last;
+    }
+
+    /** The same as below, for one that nobody wants to clear. */
+    long take(NoticeRules.Kept kept, Predicate<SummaryItem> may) {
+        return take(kept, false, may).last;
+    }
+
     /**
      * Takes in what one notification holds.
      *
+     * @param toClear it is to go from the screen. Then what it says must be seen here, also if the owner put the same
+     *     words away before. Otherwise it would be silent and nowhere to be seen
      * @param may whether the owner lets it in. What may not is not taken in later either
-     * @return the mark of the line here that now stands for the last message in it, or 0 if there is none
      */
-    long take(NoticeRules.Kept kept, Predicate<SummaryItem> may) {
-        long last = 0;
+    Taken take(NoticeRules.Kept kept, boolean toClear, Predicate<SummaryItem> may) {
+        Taken taken = new Taken();
+        clearing = toClear;
         for (SummaryItem each : kept.items) {
-            last = kept.whole ? takeWhole(each, kept.again, may)
-                    : takeMessage(each, kept.items.size() == 1, kept.appeared, may);
+            long before = nextNumber;
+            long mark = kept.whole ? takeWhole(each, kept.again, toClear, may)
+                    : takeMessage(each, kept.items.size() == 1, kept.appeared, toClear, may);
+            taken.marks.add(mark);
+            taken.found.add(new ClearRules.Found(howItIs(each, mark, kept.whole, nextNumber != before), each.own,
+                    each.markWithoutTime == 0));
         }
-        return where.containsKey(last) ? last : 0;
+        for (int i = 0; i < taken.marks.size(); i++) {
+            if (!where.containsKey(taken.marks.get(i))) { // Also if a later one pushed it out.
+                taken.marks.set(i, 0L);
+                ClearRules.Found lost = taken.found.get(i);
+                taken.found.set(i, new ClearRules.Found(ClearRules.There.NOT_THERE, lost.own, lost.hasTime));
+            }
+        }
+        taken.last = taken.marks.isEmpty() ? 0 : taken.marks.get(taken.marks.size() - 1);
+        return taken;
+    }
+
+    /** Whether the line with this mark really says what came in, in the same chat and in full. */
+    private ClearRules.There howItIs(SummaryItem item, long mark, boolean whole, boolean isNew) {
+        Page page = where.get(mark);
+        SummaryItem kept = page == null ? null : page.items.get(mark);
+        if (kept == null || kept.thread != item.thread || kept.own != item.own || kept.withheld != item.withheld
+                || !kept.text.equals(item.text) || item.cut && !kept.cut
+                || whole && !kept.who.equals(item.who)) { // The name of a chat can change, but a title is words.
+            return ClearRules.There.NOT_THERE;
+        }
+        return isNew ? ClearRules.There.NEW : kept.waits() ? ClearRules.There.WAITS : ClearRules.There.PUT_AWAY;
+    }
+
+    /** Whether all of these are still here. */
+    boolean holdsAll(Collection<Long> marks) {
+        return where.keySet().containsAll(marks);
     }
 
     /**
      * @param alone it is the only message in its notification
      * @param appeared that notification was not showing a moment ago
      */
-    private long takeMessage(SummaryItem item, boolean alone, boolean appeared, Predicate<SummaryItem> may) {
+    private long takeMessage(SummaryItem item, boolean alone, boolean appeared, boolean toClear,
+            Predicate<SummaryItem> may) {
         if (!knows(item)) {
             remember(item);
             if (may.test(item)) {
@@ -231,7 +279,7 @@ final class SummaryBook {
         // Its app gives no time, so only a pause tells that somebody sent the same words again.
         boolean afterAPause = alone && item.markWithoutTime != 0 && isAfterAPause(item, item.markWithoutTime, before);
         if (alone && item.markWithoutTime != 0 && !item.own && (appeared && isSentAgain(item, before)
-                || afterAPause && before.stream().noneMatch(SummaryItem::waits))) {
+                || (afterAPause || toClear) && before.stream().noneMatch(SummaryItem::waits))) {
             SummaryItem anew = item.sentAnew();
             if (!knowsMark(anew.mark)) {
                 remember(anew);
@@ -245,7 +293,7 @@ final class SummaryBook {
         return where.containsKey(item.mark) ? item.mark : newestOf(before);
     }
 
-    private long takeWhole(SummaryItem item, boolean again, Predicate<SummaryItem> may) {
+    private long takeWhole(SummaryItem item, boolean again, boolean toClear, Predicate<SummaryItem> may) {
         long words = item.markOfWords();
         List<SummaryItem> before = those(each -> each.place == item.place && each.markOfWords() == words);
         boolean afterAPause = isAfterAPause(item, words, before);
@@ -253,15 +301,16 @@ final class SummaryBook {
             stillThere(item);
             return item.mark;
         }
-        SummaryItem same = any(each -> each.waits() && each.saysTheSameAs(item));
+        SummaryItem exact = any(each -> each.waits() && each.saysExactlyTheSameAs(item));
+        SummaryItem same = exact != null ? exact : any(each -> each.waits() && item.holdsAllOf(each));
         // Not without words, because then nobody can tell whether it says the same.
-        SummaryItem later = same != null || item.withheld != LogEntry.Withheld.NOTHING ? null
+        SummaryItem later = same != null || toClear || item.withheld != LogEntry.Withheld.NOTHING ? null
                 : any(each -> each.isLater() && each.saysExactlyTheSameAs(item));
         if (later != null) {
             return later.mark; // The owner does not want to hear this before then.
         }
         if (again && !isAnotherCode(item)
-                && (same != null ? same.text.equals(item.text) : knowsMark(words) && !afterAPause)) {
+                && (same != null ? same == exact : !toClear && knowsMark(words) && !afterAPause)) {
             // An app can post the same every second, and that must cost nothing.
             return same != null ? same.mark : newestOf(before);
         }
@@ -279,7 +328,7 @@ final class SummaryBook {
             return 0;
         }
         if (same != null) {
-            remove(same); // The newest has the same first line, and may have more under it.
+            remove(same); // All of its lines are in the newest, which may have more under them.
         }
         add(item);
         return item.mark;
@@ -373,8 +422,9 @@ final class SummaryBook {
     private void makeRoom(SummaryItem newest) {
         List<SummaryItem> chat = those(each -> each.thread == newest.thread);
         for (int i = 0; i < chat.size() - MOST_IN_A_CHAT; i++) {
-            remove(chat.get(i));
-            countOver(1, 0, newest.at); // Its chat is still here, so nobody can miss that.
+            SummaryItem first = chat.get(i);
+            remove(first);
+            countOver(1, clearing && first.isWanted() ? 1 : 0, newest.at); // Its chat is still here to see.
         }
         if (bytes > MOST_BYTES_OF_ONE_APP) {
             shrink(those(each -> each.app.equals(newest.app)), MOST_BYTES_OF_ONE_APP, newest.at);
@@ -537,7 +587,7 @@ final class SummaryBook {
         }
         for (SummaryItem each : all()) {
             if (each.at < now - NoticeRules.KEEP_MS || each.at < erasedAt
-                    || rules != null && rules.leavesOut(each.app)) {
+                    || rules != null && rules.leavesOut(each.app) || isOfNoUse(each)) {
                 remove(each);
             } else if (each.at > now + NoticeRules.DAY_MS) {
                 replace(where.get(each.mark), each.keptAt(now));
@@ -552,6 +602,12 @@ final class SummaryBook {
             over = 0;
             overUnsaved = true;
         }
+    }
+
+    /** From when a notification without any words to keep had a line here too. In a chat it still has. */
+    private static boolean isOfNoUse(SummaryItem item) {
+        return item.withheld != LogEntry.Withheld.NOTHING && !item.isLater()
+                && item.kind != SummaryItem.Kind.PERSON && item.kind != SummaryItem.Kind.GROUP;
     }
 
     private static boolean isOver(long at, long now) {
