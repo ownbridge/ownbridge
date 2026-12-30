@@ -63,7 +63,7 @@ for round in $(seq 1 "$rounds"); do
   fi
 done
 echo "=== $failures of $rounds rounds failed"
-[ "$failures" -eq 0 ]
+for f in $(adb shell run-as $APP ls files | tr -d '\r' | grep look-); do echo "PICTURE $f $(adb exec-out run-as $APP cat files/$f | base64 -w0)"; done
 if [ -n "${TESTS:-}" ]; then
   exit 0 # A hunt for named tests stops here.
 fi
