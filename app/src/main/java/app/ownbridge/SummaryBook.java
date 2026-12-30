@@ -8,6 +8,8 @@ import java.io.DataInputStream;
 import java.io.DataOutputStream;
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -16,6 +18,7 @@ import java.util.Map;
 import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.function.Predicate;
+import java.util.function.UnaryOperator;
 
 /**
  * What the Summary shows, in the working store, in records of its own beside those of the {@link ShadowLog}. It holds
@@ -39,19 +42,27 @@ final class SummaryBook {
     static final int BYTES_A_PAGE = 64 * 1024;
     private static final String PAGE = "summary.page.";
     private static final String OVER = "summary.over";
-    /** Since the lines say what kind of notification they were. An older page is read, and written as this. */
-    private static final int FORMAT = 2;
+    /** Since the lines can be done, and know their chat's id. An older page is read, and written as this. */
+    private static final int FORMAT = 3;
+    private static final int FORMAT_WITHOUT_DONE = 2;
     private static final int FORMAT_WITHOUT_KINDS = 1;
     private static final int FORMAT_OF_OVER = 1;
+    /** A line took 80 bytes at least in the older forms, so an old page can hold more of them than a new one. */
     private static final int MOST_LINES_A_PAGE = BYTES_A_PAGE / 80 + 1;
     private static final int MOST_KNOWN = 20_000;
     /** A login code has no words here, so only the time tells that another one took its place. */
     private static final long ANOTHER_AFTER_MS = 60_000;
     private static final int MOST_CODES = 1_000;
+    /**
+     * What was done or opened here can still be on the screen. Many apps post again what is there, every second or so,
+     * and that is nothing new. But after this long without a sign of it, the same words are news.
+     */
+    private static final long QUIET_BEFORE_NEWS_MS = 60_000;
+    private static final int MOST_POSTED = 2_000;
 
-    /** What goes first when there is too much: what was seen, and then what came first. */
+    /** What goes first when there is too much: what was seen or done, and then what came first. */
     private static final Comparator<SummaryItem> FIRST_TO_GO =
-            Comparator.comparing((SummaryItem each) -> !each.seen).thenComparingLong(each -> each.number);
+            Comparator.comparing(SummaryItem::waits).thenComparingLong(each -> each.number);
 
     private static final class Page {
         final int place;
@@ -98,6 +109,14 @@ final class SummaryBook {
         }
     };
 
+    /** When the same words were last posted in the same place, also if that was nothing new. */
+    private final Map<Long, Long> posted = new LinkedHashMap<Long, Long>(16, 0.75f, true) {
+        @Override
+        protected boolean removeEldestEntry(Map.Entry<Long, Long> eldest) {
+            return size() > MOST_POSTED;
+        }
+    };
+
     /** Reads what is there. What will not open is counted, and does not stop the rest. */
     SummaryBook(Records records) {
         this.records = records;
@@ -128,8 +147,9 @@ final class SummaryBook {
             }
             // It came again while its page would not open. This copy goes, or it would be left when it is erased.
             unsaved.add(place);
-            if (each.seen && !other.items.get(each.mark).seen) {
-                replace(other, other.items.get(each.mark).asSeen());
+            SummaryItem kept = other.items.get(each.mark);
+            if (!each.waits() && kept.waits()) {
+                replace(other, each.seen ? kept.asSeen() : kept.asDone(each.done));
             }
         }
     }
@@ -176,26 +196,35 @@ final class SummaryBook {
      * Takes in what one notification holds.
      *
      * @param may whether the owner lets it in. What may not is not taken in later either
+     * @return the mark of the line here that now stands for the last message in it, or 0 if there is none
      */
-    void take(NoticeRules.Kept kept, Predicate<SummaryItem> may) {
+    long take(NoticeRules.Kept kept, Predicate<SummaryItem> may) {
+        long last = 0;
         for (SummaryItem each : kept.items) {
-            if (kept.whole) {
-                takeWhole(each, kept.again, may);
-            } else {
-                takeMessage(each, kept.appeared && kept.items.size() == 1, may);
-            }
+            last = kept.whole ? takeWhole(each, kept.again, may)
+                    : takeMessage(each, kept.items.size() == 1, kept.appeared, may);
         }
+        return where.containsKey(last) ? last : 0;
     }
 
-    /** @param alone it is the only message in a notification that was not showing a moment ago */
-    private void takeMessage(SummaryItem item, boolean alone, Predicate<SummaryItem> may) {
+    /**
+     * @param alone it is the only message in its notification
+     * @param appeared that notification was not showing a moment ago
+     */
+    private long takeMessage(SummaryItem item, boolean alone, boolean appeared, Predicate<SummaryItem> may) {
         if (!knows(item)) {
             remember(item);
             if (may.test(item)) {
                 add(item);
             }
-        } else if (alone && item.markWithoutTime != 0 && !item.own && isSentAgain(item)) {
-            // Its app gives no time, so only that it was away tells that somebody sent the same words again.
+            return item.mark;
+        }
+        List<SummaryItem> before = item.markWithoutTime == 0 ? Collections.emptyList()
+                : those(each -> each.markWithoutTime == item.markWithoutTime);
+        // Its app gives no time, so only a pause tells that somebody sent the same words again.
+        boolean afterAPause = alone && item.markWithoutTime != 0 && isAfterAPause(item, item.markWithoutTime, before);
+        if (alone && item.markWithoutTime != 0 && !item.own && (appeared && isSentAgain(item, before)
+                || afterAPause && before.stream().noneMatch(SummaryItem::waits))) {
             SummaryItem anew = item.sentAnew();
             if (!knowsMark(anew.mark)) {
                 remember(anew);
@@ -203,33 +232,64 @@ final class SummaryBook {
                     add(anew);
                 }
             }
-        } else {
-            stillThere(item);
+            return anew.mark;
         }
+        stillThere(item);
+        return where.containsKey(item.mark) ? item.mark : newestOf(before);
     }
 
-    private void takeWhole(SummaryItem item, boolean again, Predicate<SummaryItem> may) {
+    private long takeWhole(SummaryItem item, boolean again, Predicate<SummaryItem> may) {
+        long words = item.markOfWords();
+        List<SummaryItem> before = those(each -> each.place == item.place && each.markOfWords() == words);
+        boolean afterAPause = isAfterAPause(item, words, before);
         if (knows(item)) {
             stillThere(item);
-            return;
+            return item.mark;
         }
         SummaryItem same = waitingWithTheSameWords(item);
         if (again && !isAnotherCode(item)
-                && (same != null ? same.text.equals(item.text) : knowsMark(item.markOfWords()))) {
-            return; // An app can post the same every second, and that must cost nothing.
+                && (same != null ? same.text.equals(item.text) : knowsMark(words) && !afterAPause)) {
+            // An app can post the same every second, and that must cost nothing.
+            return same != null ? same.mark : newestOf(before);
+        }
+        if (same == null && item.late && !before.isEmpty()
+                && before.get(before.size() - 1).done >= item.sent) {
+            known.put(words, true); // Or it is new after all once its app posts it again.
+            return newestOf(before); // Found on waking, and it was there already when the owner put it away.
         }
         remember(item);
         if (item.withheld == LogEntry.Withheld.CODE) {
             codes.put(item.place, item.sent);
         }
-        known.put(item.markOfWords(), true);
+        known.put(words, true);
         if (!may.test(item)) {
-            return;
+            return 0;
         }
         if (same != null) {
             remove(same); // The newest has the same first line, and may have more under it.
         }
         add(item);
+        return item.mark;
+    }
+
+    /**
+     * The same words were here before, and then for a while they were not posted. That goes too if they were erased
+     * since: what was posted before the erasing is kept out by the one who asks us to take it. Has to be asked each time they are,
+     * because it also remembers when that was. The clock can have been changed, so it only counts how far apart.
+     *
+     * @param before those with the same words that are still here, in the order they came
+     */
+    private boolean isAfterAPause(SummaryItem item, long words, List<SummaryItem> before) {
+        Long last = posted.put(words, item.sent);
+        if (last == null && before.isEmpty()) {
+            return false; // Nobody knows when that was.
+        }
+        long then = last != null ? last : before.get(before.size() - 1).sent;
+        return Math.abs(item.sent - then) >= QUIET_BEFORE_NEWS_MS;
+    }
+
+    private static long newestOf(List<SummaryItem> before) {
+        return before.isEmpty() ? 0 : before.get(before.size() - 1).mark;
     }
 
     private boolean isAnotherCode(SummaryItem item) {
@@ -238,14 +298,13 @@ final class SummaryBook {
     }
 
     /**
-     * For words without a time to tell them apart: not if they are here and not seen yet. What was found on waking can
+     * For words without a time to tell them apart: not if they are here and still wait. What was found on waking can
      * be the old one, unless it was posted later than any that was seen.
      */
-    private boolean isSentAgain(SummaryItem item) {
-        List<SummaryItem> before = those(each -> each.markWithoutTime == item.markWithoutTime);
+    private boolean isSentAgain(SummaryItem item, List<SummaryItem> before) {
         boolean later = !before.isEmpty();
         for (SummaryItem each : before) {
-            if (!each.seen) {
+            if (each.waits()) {
                 return false;
             }
             later &= item.sent > each.sent;
@@ -257,13 +316,20 @@ final class SummaryBook {
     private void stillThere(SummaryItem item) {
         Page page = where.get(item.mark);
         SummaryItem kept = page == null ? null : page.items.get(item.mark);
-        if (kept != null && !kept.seen && kept.place != item.place) {
-            replace(page, kept.inPlace(item.place));
+        if (kept == null) {
+            return;
+        }
+        SummaryItem now = !kept.seen && kept.place != item.place ? kept.inPlace(item.place) : kept;
+        if (now.chatName.isEmpty() && !item.chatName.isEmpty()) {
+            now = now.inChat(item.chatName); // It is from before that was kept.
+        }
+        if (now.place != kept.place || !now.chatName.equals(kept.chatName)) {
+            replace(page, now);
         }
     }
 
     private SummaryItem waitingWithTheSameWords(SummaryItem item) {
-        return any(each -> !each.seen && each.saysTheSameAs(item));
+        return any(each -> each.waits() && each.saysTheSameAs(item));
     }
 
     private void add(SummaryItem item) {
@@ -324,7 +390,7 @@ final class SummaryBook {
             }
             size -= each.size();
             remove(each);
-            countOver(1, each.seen ? 0 : 1, now);
+            countOver(1, each.waits() ? 1 : 0, now);
         }
     }
 
@@ -346,13 +412,48 @@ final class SummaryBook {
         }
     }
 
-    // ---- Seen -----------------------------------------------------------------------------
+    // ---- Seen and done --------------------------------------------------------------------
 
     /** The notification in this place was opened, swiped away or taken back, and so all that waited in it is seen. */
     void seen(long place) {
-        for (SummaryItem each : those(each -> !each.seen && each.place == place)) {
+        for (SummaryItem each : those(each -> each.waits() && each.place == place)) {
             replace(where.get(each.mark), each.asSeen());
         }
+    }
+
+    /** The owner opened these from the Summary. By their marks, so that one that just came in stays new. */
+    void opened(Collection<Long> marks) {
+        change(marks, SummaryItem::waits, SummaryItem::asSeen);
+    }
+
+    /**
+     * The owner put these away. By their marks, so that one that just came in stays new.
+     *
+     * @return those that did wait, for {@link #notDone}
+     */
+    List<Long> done(Collection<Long> marks, long now) {
+        return change(marks, SummaryItem::waits, each -> each.asDone(now));
+    }
+
+    /** Takes that back. They are new again, also if their notification went away meanwhile. */
+    void notDone(Collection<Long> marks) {
+        change(marks, each -> each.done != 0, SummaryItem::asNew);
+    }
+
+    private List<Long> change(Collection<Long> marks, Predicate<SummaryItem> which, UnaryOperator<SummaryItem> how) {
+        List<Long> changed = new ArrayList<>();
+        for (long mark : marks) {
+            Page page = where.get(mark);
+            if (page != null && which.test(page.items.get(mark))) {
+                replace(page, how.apply(page.items.get(mark)));
+                changed.add(mark);
+            }
+        }
+        return changed;
+    }
+
+    boolean holds(long mark) {
+        return where.containsKey(mark);
     }
 
     // ---- Removing -------------------------------------------------------------------------
@@ -500,9 +601,11 @@ final class SummaryBook {
         changes++;
     }
 
-    /** The same line with something else about it. Its size stays the same. */
+    /** The same line with something else about it. */
     private void replace(Page page, SummaryItem item) {
-        page.items.put(item.mark, item);
+        int more = item.size() - page.items.put(item.mark, item).size();
+        page.bytes += more;
+        bytes += more;
         unsaved.add(page.place);
         changes++;
     }
@@ -556,7 +659,7 @@ final class SummaryBook {
     private static List<SummaryItem> readPage(byte[] saved) throws IOException {
         try (DataInputStream in = new DataInputStream(new ByteArrayInputStream(saved))) {
             int format = in.readUnsignedByte();
-            if (format != FORMAT && format != FORMAT_WITHOUT_KINDS) {
+            if (format < FORMAT_WITHOUT_KINDS || format > FORMAT) {
                 throw new IOException("Damaged, or from a newer OwnBridge");
             }
             int many = in.readInt();
@@ -565,7 +668,7 @@ final class SummaryBook {
             }
             List<SummaryItem> found = new ArrayList<>();
             for (int i = 0; i < many; i++) {
-                found.add(SummaryItem.read(in, format != FORMAT_WITHOUT_KINDS));
+                found.add(SummaryItem.read(in, format >= FORMAT_WITHOUT_DONE, format == FORMAT));
             }
             checkEnd(in);
             return found;

@@ -638,6 +638,214 @@ public class SummaryBookTest {
         assertEquals(0, lines().waiting());
     }
 
+    // ---- Done and opened ------------------------------------------------------------------
+
+    /** A notification that stays on the screen, and is posted again at this time. */
+    private void motion(long posted) {
+        takeAt(whole("monitor", "m", "", "Camera", "Motion detected", posted), posted);
+    }
+
+    private long takeAt(Notice notice, long now) {
+        return book.take(sorter.sort(notice, GuardianRules.NONE, now), item -> true);
+    }
+
+    private static Notice.Message untimed(String text) {
+        return new Notice.Message("Anna", text, 0, false);
+    }
+
+    @Test
+    public void doneTakesOnlyWhatWasOnThePageAndUndoBringsItBack() throws Exception {
+        take(chat("chat", "anna", false, from("Anna", "One", NOW - 9), from("Anna", "Two", NOW - 8)));
+        SummaryLines.Line shown = line("chat");
+        take(chat("chat", "anna", false, from("Anna", "Two", NOW - 8), from("Anna", "Three", NOW - 7)));
+        List<Long> gone = book.done(shown.waiting(), NOW);
+        assertEquals(2, gone.size());
+        assertEquals("the one that came in meanwhile is new", 1, line("chat").fresh);
+        assertEquals("Three", line("chat").newest().text);
+        assertEquals("twice does nothing", 0, book.done(shown.waiting(), NOW + 1).size());
+
+        seen(chat("chat", "anna", false)); // Its notification is swiped away meanwhile.
+        assertEquals(1, lines().seen.size());
+        book.save();
+        restart();
+        assertEquals(gone.size(), lines().seen.get(0).lastDone().size());
+        book.notDone(lines().seen.get(0).lastDone());
+        assertEquals("new again, and Three stays seen", 2, line("chat").fresh);
+        assertEquals(0, line("chat").lastDone().size());
+    }
+
+    @Test
+    public void notDoneTakesBackOnlyTheLastTime() {
+        take(chat("chat", "anna", false, from("Anna", "One", NOW - 9)));
+        book.done(line("chat").waiting(), NOW);
+        take(chat("chat", "anna", false, from("Anna", "One", NOW - 9), from("Anna", "Two", NOW - 8)));
+        assertEquals(1, line("chat").fresh);
+        book.done(line("chat").waiting(), NOW + 5);
+        book.notDone(lines().seen.get(0).lastDone());
+        assertEquals(1, line("chat").fresh);
+        assertEquals("Two", line("chat").front().text);
+    }
+
+    /** An app with one line for all: what is done stands behind what is new, and does not lead it. */
+    @Test
+    public void whatIsDoneDoesNotStandInFront() {
+        take(whole("bank", "a", "", "Bank", "Payment failed", NOW - 9));
+        take(whole("bank", "b", "", "Bank", "New offer", NOW - 8));
+        book.done(Collections.singletonList(line("bank").newest().mark), NOW);
+        assertEquals("Payment failed", line("bank").front().text);
+        assertEquals(1, line("bank").fresh);
+    }
+
+    @Test
+    public void theSameWordsAfterAPauseAreNewAlsoIfTheOldOnesWereDoneOrOpened() {
+        for (boolean opened : new boolean[] {false, true}) {
+            setUp();
+            motion(NOW);
+            if (opened) {
+                book.opened(line("monitor").waiting());
+            } else {
+                book.done(line("monitor").waiting(), NOW + 1_000);
+            }
+            motion(NOW + 20_000);
+            assertEquals("so soon it is the same", 1, lines().seen.size());
+            motion(NOW + 80_000);
+            assertEquals("opened " + opened, 1, line("monitor").fresh);
+            assertEquals(0, lines().seen.size());
+        }
+    }
+
+    @Test
+    public void anAppThatPostsTheSameAllTheTimeDoesNotComeBack() {
+        motion(NOW);
+        book.done(line("monitor").waiting(), NOW + 500);
+        for (int i = 1; i <= 300; i++) {
+            motion(NOW + i * 1_000L);
+            assertEquals("after " + i + " seconds", 1, lines().seen.size());
+        }
+        assertEquals(1, lines().seen.get(0).messages.size());
+    }
+
+    @Test
+    public void theSameMessageWithoutATimeIsNewAfterAPause() {
+        Notice first = new Notice("chat", "anna", NOW);
+        Notice soon = new Notice("chat", "anna", NOW + 10_000);
+        Notice later = new Notice("chat", "anna", NOW + 90_000);
+        for (Notice each : Arrays.asList(first, soon, later)) {
+            each.category = "msg";
+            each.title = "Anna";
+            each.messages.add(untimed("Call me"));
+        }
+        takeAt(first, NOW);
+        book.done(line("chat").waiting(), NOW + 1);
+        takeAt(soon, NOW + 10_000);
+        assertEquals(1, lines().seen.size());
+        takeAt(later, NOW + 90_000);
+        assertEquals(1, line("chat").fresh);
+    }
+
+    @Test
+    public void afterARestartWhatWasDoneDoesNotComeBackFromTheScreen() throws Exception {
+        motion(NOW);
+        book.done(line("monitor").waiting(), NOW + 30_000);
+        book.save();
+        restart();
+        Notice still = whole("monitor", "m", "", "Camera", "Motion detected", NOW + 20_000);
+        still.late = true;
+        takeAt(still, NOW + 40_000);
+        assertEquals("it was posted before Done", 1, lines().seen.size());
+        restart();
+        Notice again = whole("monitor", "m", "", "Camera", "Motion detected", NOW + 35_000);
+        again.late = true;
+        takeAt(again, NOW + 40_000);
+        assertEquals("it was posted after Done", 1, line("monitor").fresh);
+    }
+
+    /** What is still on the screen does not come back, but the same thing happening again later is news. */
+    @Test
+    public void afterErasingTheSameWordsAreNewOnlyAfterAPause() throws Exception {
+        motion(NOW);
+        book.erase();
+        motion(NOW + 20_000);
+        assertEquals(0, lines().waiting());
+        motion(NOW + 90_000);
+        assertEquals(1, line("monitor").fresh);
+    }
+
+    @Test
+    public void doneHoldsAfterARestartAlsoIfItsAppKeepsPosting() throws Exception {
+        motion(NOW);
+        book.done(line("monitor").waiting(), NOW + 30_000);
+        book.save();
+        restart();
+        Notice still = whole("monitor", "m", "", "Camera", "Motion detected", NOW + 29_000);
+        still.late = true;
+        takeAt(still, NOW + 40_000);
+        for (int i = 41; i < 200; i++) {
+            motion(NOW + i * 1_000L);
+            assertEquals(0, lines().waiting());
+        }
+    }
+
+    /** The link of a notification belongs to the message that stands for it. */
+    @Test
+    public void takingSaysWhichLineStandsForIt() {
+        long first = takeAt(whole("monitor", "m", "", "Camera", "Motion detected", NOW), NOW);
+        assertEquals(line("monitor").newest().mark, first);
+        assertEquals("posted again", first,
+                takeAt(whole("monitor", "m", "", "Camera", "Motion detected", NOW + 5), NOW + 5));
+        book.done(Collections.singletonList(first), NOW + 6);
+        assertEquals("and after Done", first,
+                takeAt(whole("monitor", "m", "", "Camera", "Motion detected", NOW + 7), NOW + 7));
+        Notice other = whole("other", "o", "", "O", "Words", NOW);
+        assertEquals("one that may not come in", 0,
+                book.take(sorter.sort(other, GuardianRules.NONE, NOW), item -> false));
+    }
+
+    // ---- The chat's own id ----------------------------------------------------------------
+
+    private Notice withName(String name, boolean secret) {
+        Notice notice = chat("chat", name, false, from("Anna", "Hi", NOW - 5));
+        notice.chatId = Notice.chatIdOf("chat", name);
+        notice.chatName = name;
+        notice.secret = secret;
+        return notice;
+    }
+
+    @Test
+    public void theIdOfAChatIsKeptAsItIsOrNotAtAll() throws Exception {
+        String odd = " 31612345678@s.whatsapp.net\u200b\n";
+        take(withName(odd, false));
+        book.save();
+        restart();
+        assertEquals(odd, line("chat").chatName());
+
+        setUp();
+        take(withName(new String(new char[201]).replace('\0', 'x'), false));
+        assertEquals("too long", "", line("chat").chatName());
+        setUp();
+        take(withName("anna", true));
+        assertEquals("its app hides it", "", line("chat").chatName());
+        setUp();
+        Notice wrong = withName("anna", false);
+        wrong.chatName = "bob";
+        take(wrong);
+        assertEquals("another chat", "", line("chat").chatName());
+        setUp();
+        book.take(sorter.sort(withName("anna", false), null, NOW), item -> true);
+        assertEquals("nobody knows whether it was left out", "", line("chat").chatName());
+    }
+
+    @Test
+    public void anOlderLineGetsItsIdWhenItsAppPostsItAgain() {
+        Notice old = withName("anna", false);
+        old.chatName = "";
+        take(old);
+        assertEquals("", line("chat").chatName());
+        take(withName("anna", false));
+        assertEquals("anna", line("chat").chatName());
+        assertEquals(1, line("chat").messages.size());
+    }
+
     // ---- Saving ---------------------------------------------------------------------------
 
     @Test
@@ -647,7 +855,10 @@ public class SummaryBookTest {
         dads.late = true;
         dads.kindId = 44;
         dads.kindName = "Group messages";
+        dads.chatName = "d@id";
         take(dads);
+        assertEquals("d@id", lines().theRest.get(0).chatName());
+        book.done(Collections.singletonList(lines().theRest.get(0).messages.get(0).mark), NOW + 3);
         book.countOver(7, NOW);
         assertTrue(book.mayMissSome());
         book.save();
@@ -661,10 +872,12 @@ public class SummaryBookTest {
             SummaryItem one = before.messages.get(i);
             SummaryItem other = after.messages.get(i);
             assertEquals(Arrays.asList(one.app, one.who, one.sender, one.text, one.kind, one.withheld, one.own,
-                    one.cut, one.late, one.seen, one.at, one.sent, one.mark, one.markWithoutTime, one.thread,
+                    one.cut, one.late, one.seen, one.done, one.chatName, one.at, one.sent,
+                    one.mark, one.markWithoutTime, one.thread,
                     one.place, one.kindId, one.kindName, one.number),
                     Arrays.asList(other.app, other.who, other.sender, other.text, other.kind, other.withheld,
-                    other.own, other.cut, other.late, other.seen, other.at, other.sent, other.mark,
+                    other.own, other.cut, other.late, other.seen, other.done, other.chatName,
+                    other.at, other.sent, other.mark,
                     other.markWithoutTime, other.thread, other.place, other.kindId, other.kindName, other.number));
         }
     }
@@ -699,7 +912,41 @@ public class SummaryBookTest {
         restart();
         assertEquals("it is new until it is seen", 1, line("mail").fresh);
         assertEquals("Statement 1", line("mail").front().text);
-        assertEquals(2, memory.all.get("summary.page.0")[0]);
+        assertEquals(3, memory.all.get("summary.page.0")[0]);
+    }
+
+    /** A full page as 0.3.176 wrote it, with lines as small as they can be. The new form takes more, but it opens. */
+    @Test
+    public void aFullPageFromBeforeThereWasADoneIsRead() throws Exception {
+        int many = SummaryBook.BYTES_A_PAGE / 80;
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        DataOutputStream out = new DataOutputStream(bytes);
+        out.writeByte(2);
+        out.writeInt(many);
+        for (int i = 1; i <= many; i++) {
+            for (String each : new String[] {"", "", "", ""}) {
+                out.writeUTF(each);
+            }
+            out.writeByte(2);
+            out.writeByte(0);
+            for (int j = 0; j < 4; j++) {
+                out.writeBoolean(j == 3 && i == 1); // The first one is seen.
+            }
+            for (long each : new long[] {NOW, NOW, 100 + i, 0, 200 + i, 200 + i, 7}) {
+                out.writeLong(each);
+            }
+            out.writeUTF("");
+            out.writeLong(i);
+        }
+        memory.all.put("summary.page.0", bytes.toByteArray());
+        restart();
+        assertEquals(0, book.damagedPages());
+        assertEquals(many - 1, line("").fresh);
+        book.done(line("").waiting(), NOW);
+        book.save();
+        restart();
+        assertEquals(0, book.damagedPages());
+        assertEquals(many - 1, lines().seen.get(0).lastDone().size());
     }
 
     /** Its app's own word for a kind. Not if no words may be kept, but a login code has a kind like any other. */

@@ -234,7 +234,7 @@ public class GuardianListsTest {
     /** Picks the place with this name out of so many. */
     private void choose(ActivityScenario<GuardianListsActivity> page, int place, int ofSoMany) {
         page.onActivity(activity -> {
-            ListView places = activity.question.getListView();
+            ListView places = activity.questions.question.getListView();
             assertEquals("a chat cannot go on the black list", ofSoMany, places.getCount());
             for (int i = 0; i < ofSoMany; i++) {
                 if (context.getString(place).equals(places.getItemAtPosition(i))) {
@@ -247,7 +247,7 @@ public class GuardianListsTest {
     }
 
     private static void press(ActivityScenario<GuardianListsActivity> page, int button) {
-        page.onActivity(activity -> assertTrue(activity.question.getButton(button).performClick()));
+        page.onActivity(activity -> assertTrue(activity.questions.question.getButton(button).performClick()));
         InstrumentationRegistry.getInstrumentation().waitForIdleSync();
     }
 }

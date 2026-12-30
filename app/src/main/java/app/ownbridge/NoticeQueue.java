@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: Apache-2.0
 package app.ownbridge;
 
+import android.app.Notification;
+import android.app.PendingIntent;
 import android.service.notification.NotificationListenerService;
 import android.service.notification.StatusBarNotification;
 
@@ -66,10 +68,17 @@ final class NoticeQueue {
             return;
         }
         Notice notice = NoticeReader.read(posted, false, listener.getCurrentRanking());
+        PendingIntent link = linkOf(posted);
         thread.execute(() -> {
             noLongerWaits(app);
-            listener.carefully(() -> handle(listener, notice));
+            listener.carefully(() -> handle(listener, notice, link));
         });
+    }
+
+    /** Where a tap on it goes, or null. It is an Android thing, so it stays beside the plain {@link Notice}. */
+    private static PendingIntent linkOf(StatusBarNotification posted) {
+        Notification inside = posted.getNotification();
+        return inside == null ? null : inside.contentIntent;
     }
 
     /** @param reason Android's own number for why */
@@ -112,7 +121,7 @@ final class NoticeQueue {
             Arrays.sort(showing, Comparator.comparingLong(StatusBarNotification::getPostTime));
             for (StatusBarNotification each : showing) {
                 if (listener.isForTheOwner(each)) {
-                    handle(listener, NoticeReader.read(each, true, ranking));
+                    handle(listener, NoticeReader.read(each, true, ranking), linkOf(each));
                 }
             }
         }));
@@ -143,10 +152,10 @@ final class NoticeQueue {
 
     // ---- On the log's own thread ----------------------------------------------------------
 
-    private void handle(GuardianListener listener, Notice notice) {
+    private void handle(GuardianListener listener, Notice notice, PendingIntent link) {
         takenBack.remove(notice.key);
         if (!notice.summary) {
-            putInLog(listener, notice);
+            putInLog(listener, notice, link);
             return;
         }
         if (!mayWait(notice.app)) {
@@ -163,7 +172,7 @@ final class NoticeQueue {
             }
             WentAway.By goneBy = last ? gone.remove(notice.key) : null;
             listener.carefully(() -> {
-                putInLog(listener, notice);
+                putInLog(listener, notice, link);
                 if (goneBy != null) {
                     sorter.gone(notice.key);
                     if (goneBy != WentAway.By.SOMETHING_ELSE) {
@@ -174,7 +183,7 @@ final class NoticeQueue {
         }, SUMMARY_WAITS_MS, TimeUnit.MILLISECONDS);
     }
 
-    private void putInLog(GuardianListener listener, Notice notice) {
+    private void putInLog(GuardianListener listener, Notice notice, PendingIntent link) {
         long now = System.currentTimeMillis();
         boolean[] opened = new boolean[1];
         log.with(listener, shadow -> {
@@ -185,7 +194,10 @@ final class NoticeQueue {
             SummaryBook summary = log.summary();
             long summaryErasedAt = LogNotes.summaryErasedAt(listener, now);
             summary.countOver(missed, now);
-            summary.take(kept, item -> shadow.mayKeep(item, summaryErasedAt, now));
+            long newest = summary.take(kept, item -> shadow.mayKeep(item, summaryErasedAt, now));
+            if (!kept.items.isEmpty() || !notice.summary) { // Else the others in its pack said it all.
+                log.links().put(newest, link, notice.summary);
+            }
             shadow.countOver(missed);
             shadow.addAll(kept.entries, LogNotes.erasedAt(listener, now), now);
         });

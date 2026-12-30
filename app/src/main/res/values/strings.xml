@@ -168,7 +168,7 @@
     <!-- The four key pages: what the icon and the tab say, the title inside the drawer, and the line under it. -->
     <string name="summary">Summary</string>
     <string name="summary_job">What came in, the important things first</string>
-    <string name="summary_intro">What came in: one line for each chat and each email, and one for all the rest of an app. Tap a line to read it. Nothing is cleared or silenced: your phone rings and shows everything as before.\n\nThe words between quotes are from other people and apps.</string>
+    <string name="summary_intro">Nothing is cleared or silenced: your phone rings and shows everything as before. Words between quotes are from other people and apps.</string>
     <string name="summary_no_access">The Guardian does not see your notifications</string>
     <string name="summary_no_access_summary">So nothing new comes in here. Tap to give it access.</string>
     <string name="summary_not_all">This may not be everything</string>
@@ -184,12 +184,42 @@
     <string name="summary_people">People and apps</string>
     <string name="summary_rest">The rest</string>
     <string name="summary_rest_note">Groups, adverts and what is on your black list.</string>
-    <string name="summary_seen">Seen (%1$d)</string>
+    <string name="summary_seen">Seen and done (%1$d)</string>
     <string name="summary_seen_open">Tap to show them.</string>
     <string name="summary_seen_close">Tap to hide them.</string>
     <string name="summary_new">New: %1$d</string>
     <string name="summary_messages">Messages: %1$d</string>
     <string name="summary_is_seen">seen</string>
+    <string name="summary_is_done">done</string>
+    <!-- Under the headline that counts only what is for you. -->
+    <plurals name="summary_waiting">
+        <item quantity="one">%1$d line in all with something new.</item>
+        <item quantity="other">%1$d lines in all with something new.</item>
+    </plurals>
+    <!-- The buttons on a line. -->
+    <string name="summary_open_chat">Open chat</string>
+    <string name="summary_open_app">Open app</string>
+    <string name="summary_open">Open</string>
+    <plurals name="summary_done">
+        <item quantity="one">Done, %1$d message</item>
+        <item quantity="other">Done, %1$d messages</item>
+    </plurals>
+    <string name="summary_undo">Undo</string>
+    <string name="summary_not_done">Not done</string>
+    <string name="summary_more">More</string>
+    <plurals name="summary_done_many">
+        <item quantity="one">Done: %1$d message</item>
+        <item quantity="other">Done: %1$d messages</item>
+    </plurals>
+    <!-- %1$s is the name of an app. -->
+    <string name="summary_only_app">OwnBridge could only open %1$s itself.</string>
+    <string name="summary_only_app_new">OwnBridge could only open %1$s itself, so this line stays new.</string>
+    <string name="summary_cannot_open">%1$s does not open from here.</string>
+    <string name="summary_more_chat">White list: this chat</string>
+    <!-- %1$s is what an app calls this kind of notification, between quotes. -->
+    <string name="summary_more_kind">White or black list: only %1$s</string>
+    <string name="summary_more_app">White or black list: all of %1$s</string>
+    <string name="summary_more_notifications">Notifications of this app, in Android\'s settings</string>
     <string name="summary_cut">longer than what is kept</string>
     <string name="summary_line_open">Opened out</string>
     <string name="summary_line_shut">Shut</string>
@@ -541,20 +571,22 @@
     <string name="help_not_set_up">It never had access, so it sees nothing.</string>
     <!-- What stands where in the Summary. It must say what SummaryLines does. -->
     <string name="help_summary">How the Summary is sorted</string>
-    <string name="help_summary_intro">Your two lists and plain rules decide where a line stands. No AI, and nothing leaves your phone. In each part the newest is on top.\n\nFor now the Summary is only a place to read. Your phone rings and shows everything as before.</string>
+    <string name="help_summary_intro">Your two lists and plain rules decide where a line stands. No AI, and nothing leaves your phone. In each part the newest is on top.\n\nNothing is cleared: your phone rings and shows everything as before. Tap a line to read all of it.</string>
     <string name="help_summary_for_you">What is on your white list. A chat stands here as long as one new message in it is important by that list.</string>
     <string name="help_summary_people">On neither list: a chat with one person, an email, and every app that does not say that it sends an advert. What looks like a login code, or is marked secret by its app, shows only the app and the time.</string>
     <string name="help_summary_rest">What is on your black list, a group chat, and what its app itself calls an advert. Many apps do not say so. Then the advert stands with the people and apps, until you put it on your black list.</string>
     <string name="help_summary_lines_title">What is on one line</string>
     <string name="help_summary_lines">A chat has one line. So has each email, if its app says that it is one. All the rest of an app is together on one line, with the newest that you have not seen. If a part of that is on a list, it has a line of its own in the other group.</string>
-    <string name="help_summary_seen_title">Seen</string>
-    <string name="help_summary_seen">You opened its notification or swiped it away, or its app took it back, for example because you read it somewhere else. If a notification went away for another reason, such as a restart of the phone or an update of its app, it stays new. Better one too many than one missed.</string>
+    <string name="help_summary_seen_title">Seen and done</string>
+    <string name="help_summary_seen">Seen: you opened it from here, or you opened its notification or swiped it away, or its app took it back, for example because you read it somewhere else. If a notification went away for another reason, such as a restart of the phone or an update of its app, it stays new. Better one too many than one missed.\n\nDone: you put it away here. If something new comes in, the line is back. If the same words come again within a minute of the last time, they do not count as new.</string>
+    <string name="help_summary_buttons_title">The buttons on a line</string>
+    <string name="help_summary_buttons">The arrow opens the chat or the exact message in its own app, if that can be done. Otherwise it opens the app, says so, and the line stays new. To reply, open the chat and type there. OwnBridge sends nothing.\n\nThe tick is Done. It puts away what is new on this line, and Undo at the bottom brings it back. Later you find it under Seen and done, with an arrow back for Not done. The notification stays on your screen.\n\nThe three dots put a chat, a kind of notification or an app on a list, and open Android\'s own page with the notifications of that app. Hold a button to read what it does.</string>
     <string name="help_summary_count_title">The number above your pinned apps</string>
     <string name="help_summary_count">How many lines have something new. A chat with five new messages counts as one, and so does an app. If there is anything new from your white list, it counts only that: \"3 for you\". \"Not known\" means that OwnBridge cannot tell whether it has seen everything.</string>
     <string name="help_summary_not_title">What is not here</string>
     <string name="help_summary_not">Calls, missed calls and alarms. What is still going on, such as music, a download or a route. Apps that you switched off under Apps to log, and your work profile.</string>
     <string name="help_summary_kept_title">How long it is kept</string>
-    <string name="help_summary_kept">Seven days, in locked storage on this phone. Of a very long message only the start is kept, and of a very busy chat only the newest messages. A message that its sender deletes or changes stays here as it first came in.</string>
+    <string name="help_summary_kept">Seven days, in locked storage on this phone. Of a very long message only the start is kept, and of a very busy chat only the newest messages. A message that its sender deletes or changes stays here as it first came in.\n\nWith a chat goes the id that Android knows it by, to open it with. It can hold a phone number. It is never shown, and it is gone when the last message of that chat is.</string>
     <!-- How the lists work. It must say what OwnerLists does, and what the lists are for today. -->
     <string name="help_lists">How the lists work</string>
     <string name="help_lists_intro">The white list is for what is important to you, the black list for what is not. An app or a kind of notification can be on one of them. A chat can only be on the white list.</string>
