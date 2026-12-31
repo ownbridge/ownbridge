@@ -781,16 +781,16 @@ public class SummaryTest {
     /** The time of a reminder from yesterday is long. It must not push out whose it is. */
     @Test
     public void aLongTimeLeavesRoomForTheName() throws Exception {
-        post(chat("anna", false, message("Anna", "Hello")));
+        post(chat("anna", false, message("Anna of the garden", "Hello")));
         look();
         long due = System.currentTimeMillis() - 26 * SummaryBook.HOUR_MS;
         assertEquals("", GuardianLogTest.change(done -> GuardianLog.changeSummary(context,
                 summary -> summary.later(everyMark(summary), due), done)));
         GuardianLogTest.until("it did not come back", () -> look().lines.reminders.size() > 0);
         try (ActivityScenario<SummaryActivity> page = ActivityScenario.launch(SummaryActivity.class)) {
-            TextView name = shows(page, "“Anna”");
+            TextView name = shows(page, "“Anna of the garden”");
             page.onActivity(activity -> assertTrue("no room for the name: " + name.getWidth(), name.getWidth()
-                    >= name.getPaint().measureText("“Anna”")));
+                    >= name.getPaint().measureText("“Anna of the garden”")));
         }
     }
 
@@ -974,6 +974,7 @@ public class SummaryTest {
                         pressed = (View) pressed.getParent();
                     }
                     assertTrue(pressed.performClick());
+                    activity.movedAt = 0; // The test need not wait until nobody can tap by mistake.
                 }
             });
         }
