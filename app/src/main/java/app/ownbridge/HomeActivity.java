@@ -7,6 +7,7 @@ import android.app.role.RoleManager;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.content.res.Configuration;
 import android.graphics.Insets;
 import android.os.Bundle;
 import android.os.Handler;
@@ -525,6 +526,13 @@ public class HomeActivity extends LookedActivity {
             Toast.makeText(this, R.string.cannot_open, Toast.LENGTH_SHORT).show();
             apps.reload();
         }
+    }
+
+    /** The phone was turned. Android does not make this screen anew for that. */
+    @Override
+    public void onConfigurationChanged(Configuration now) {
+        super.onConfigurationChanged(now);
+        drawers.keepRoomForBar();
     }
 
     /** The screen runs edge to edge, so make room for the status and navigation bars. */

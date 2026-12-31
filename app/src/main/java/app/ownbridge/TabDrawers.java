@@ -135,11 +135,15 @@ final class TabDrawers {
         keepRoomForBar();
     }
 
-    /** The last row of the desktop ends above the bar. Also with the bar at a side, or moving it would move icons. */
-    private void keepRoomForBar() {
+    /**
+     * The last row of the desktop ends above the bar. Also with the bar at a side, or moving it would move icons.
+     * Not on a phone that lies on its side: there it could be the only row.
+     */
+    void keepRoomForBar() {
         View desktop = home.findViewById(R.id.desktop_grid);
         ViewGroup.MarginLayoutParams place = (ViewGroup.MarginLayoutParams) desktop.getLayoutParams();
-        int room = Math.round(BarPlan.roomAtBottom(look.barIsWide(), dp));
+        boolean onItsSide = home.getResources().getConfiguration().orientation == Configuration.ORIENTATION_LANDSCAPE;
+        int room = onItsSide ? 0 : Math.round(BarPlan.roomAtBottom(look.barIsWide(), dp));
         if (place.bottomMargin != room) {
             place.bottomMargin = room;
             desktop.setLayoutParams(place);

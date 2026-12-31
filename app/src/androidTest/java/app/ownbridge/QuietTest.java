@@ -48,19 +48,22 @@ public class QuietTest {
 
     @After
     public void endEmpty() throws Exception {
-        GuardianListener listener = Guardian.connectedNow();
-        if (listener != null) { // Android shows 50 of one app at most, so they must not pile up over many rounds.
-            for (StatusBarNotification each : listener.getActiveNotifications()) {
-                if (each.getTag() != null && each.getTag().startsWith(run)) {
-                    listener.cancelNotification(each.getKey());
+        try {
+            GuardianListener listener = Guardian.connectedNow();
+            if (listener != null) { // Android shows 50 of one app at most, so they must not pile up over many rounds.
+                for (StatusBarNotification each : listener.getActiveNotifications()) {
+                    if (each.getTag() != null && each.getTag().startsWith(run)) {
+                        listener.cancelNotification(each.getKey());
+                    }
                 }
             }
+        } finally { // Android can give no list while the Guardian loses its connection.
+            Clearer.countsAsAnApp = "";
+            summary.endEmpty();
+            assertTrue("erasing the store ends Quiet", GuardianLog.quietNow(context).isEmpty());
+            // As if the Guardian never had access, which the tests of the home screen start from.
+            context.getSharedPreferences("guardian", Context.MODE_PRIVATE).edit().remove("had.access").commit();
         }
-        Clearer.countsAsAnApp = "";
-        summary.endEmpty();
-        assertTrue("erasing the store ends Quiet", GuardianLog.quietNow(context).isEmpty());
-        // As if the Guardian never had access, which the tests of the home screen start from.
-        context.getSharedPreferences("guardian", Context.MODE_PRIVATE).edit().remove("had.access").commit();
     }
 
     // ---- Helpers --------------------------------------------------------------------------

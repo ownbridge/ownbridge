@@ -58,8 +58,9 @@ if has_focus; then
   echo "focus: home gets it"
 else
   echo "focus: home does not get it, so this phone starts again"
-  adb reboot
-  adb wait-for-device
+  adb reboot || true # It can lose its own connection by doing so.
+  sleep 5
+  timeout 180 adb wait-for-device || true
   for _ in $(seq 1 90); do
     if [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ]; then break; fi
     sleep 2
