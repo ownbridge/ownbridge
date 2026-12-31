@@ -21,15 +21,18 @@ import java.util.Map;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Function;
+import java.util.function.LongFunction;
 import java.util.function.LongPredicate;
+import java.util.stream.Collectors;
 
 /**
  * What OwnBridge itself puts among the notifications: a silent line with how much waits in the Summary, and a reminder
  * with a sound. Also the alarm for the next reminder. {@link OpenLog} calls {@link #show} after every change, so
  * nobody else has to think of any of the three.
  *
- * <p>There are only our own words and numbers in them, never a name or a word of a message, because anyone can read
- * them on the lock screen.
+ * <p>There is never a word of a message in them or the name of who sent it, because anyone can read them on the lock
+ * screen. A reminder does say which apps it is about. If the owner lets Android hide sensitive content on the lock
+ * screen, those are not there.
  *
  * <p>{@link NoticePlan} decides, and this does it. For the log's own thread, but for the static methods. Android
  * refusing something here must never stop the log.
@@ -37,6 +40,8 @@ import java.util.function.LongPredicate;
 final class OwnNotices {
     static final int COUNT = 1;
     static final int REMINDER = 2;
+    /** Of the apps in a reminder. */
+    private static final int MOST_NAMES = 3;
     static final String COUNT_CHANNEL = "summary";
     static final String REMINDER_CHANNEL = "reminders";
     /** So that a busy chat does not have it drawn again for each message. */
@@ -73,8 +78,10 @@ final class OwnNotices {
      * @param next when the next reminder is due, or 0
      * @param due the reminders that are due now, each with its messages
      * @param waits whether a message is still new
+     * @param appOf the app of a message, or empty
      */
-    void show(Context app, SummaryCount now, long newest, long next, Map<Long, List<Long>> due, LongPredicate waits) {
+    void show(Context app, SummaryCount now, long newest, long next, Map<Long, List<Long>> due, LongPredicate waits,
+            LongFunction<String> appOf) {
         boolean another = now != count;
         count = now;
         lastNumber = newest;
@@ -88,7 +95,7 @@ final class OwnNotices {
                     cancel(app, REMINDER);
                 }
             } else if (fewer || !due.isEmpty()) {
-                remind(app, !due.isEmpty());
+                remind(app, !due.isEmpty(), plan.apps(waits, appOf));
             }
         }
         showCount(app);
@@ -206,15 +213,30 @@ final class OwnNotices {
 
     // ---- Reminders ------------------------------------------------------------------------
 
-    /** @param aloud false if there are only fewer than before */
-    private void remind(Context app, boolean aloud) {
+    /**
+     * @param aloud false if there are only fewer than before
+     * @param from the apps that they are about
+     */
+    private void remind(Context app, boolean aloud, List<String> from) {
         int many = plan(app).reminders();
         PendingIntent swiped = PendingIntent.getBroadcast(app, REMINDER, NoticeReceiver.reminderSwiped(app),
                 PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
-        post(app, REMINDER, builder(app, REMINDER_CHANNEL,
-                app.getResources().getQuantityString(R.plurals.notice_reminders, many, many)).setAutoCancel(true)
+        String words = app.getResources().getQuantityString(R.plurals.notice_reminders, many, many);
+        String apps = namesOf(app, from);
+        post(app, REMINDER, builder(app, REMINDER_CHANNEL, words).setAutoCancel(true)
+                .setContentText(apps.isEmpty() ? null : apps).setVisibility(Notification.VISIBILITY_PRIVATE)
+                .setPublicVersion(builder(app, REMINDER_CHANNEL, words).build())
                 .setDeleteIntent(swiped).setOnlyAlertOnce(!aloud)
                 .setCategory(Notification.CATEGORY_REMINDER).build());
+    }
+
+    /** A few of them by name, and how many more there are. An app chooses its own name, so it is cleaned and cut. */
+    private static String namesOf(Context app, List<String> from) {
+        List<String> names = from.stream().limit(MOST_NAMES)
+                .map(each -> GuardianLogActivity.nameOf(app.getPackageManager(), each)).collect(Collectors.toList());
+        String all = String.join(", ", names);
+        int more = from.size() - names.size();
+        return more == 0 ? all : app.getResources().getQuantityString(R.plurals.notice_and_more, more, all, more);
     }
 
     /** The owner is looking at the Summary or swiped the reminders away, so they did their work. */

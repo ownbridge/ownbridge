@@ -5,7 +5,9 @@ package app.ownbridge;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
+import java.util.function.LongFunction;
 import java.util.function.LongPredicate;
+import java.util.stream.Collectors;
 
 /**
  * Decides about our own notifications: whether the silent one must show, change or go, and which reminders are on the
@@ -109,6 +111,12 @@ final class NoticePlan {
      */
     boolean dropHandled(LongPredicate waits) {
         return rung.values().removeIf(marks -> marks.stream().noneMatch(waits::test));
+    }
+
+    /** The apps of what is still new of them, each once, and what was due first in front. */
+    List<String> apps(LongPredicate waits, LongFunction<String> appOf) {
+        return rung.values().stream().flatMap(List::stream).filter(waits::test).map(appOf::apply)
+                .filter(each -> !each.isEmpty()).distinct().collect(Collectors.toList());
     }
 
     int reminders() {

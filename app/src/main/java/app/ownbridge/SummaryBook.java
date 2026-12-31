@@ -44,8 +44,10 @@ final class SummaryBook {
     static final int BYTES_A_PAGE = 64 * 1024;
     private static final String PAGE = "summary.page.";
     private static final String OVER = "summary.over";
-    /** Since the lines can come back later. An older page is read, and written as this. */
-    private static final int FORMAT = 4;
+    /** Since it is kept that a reminder came. An older page is read, and written as this. */
+    private static final int FORMAT = 5;
+    /** Since the lines can come back later. */
+    private static final int FORMAT_WITHOUT_BACK = 4;
     /** Since they can be done, and know their chat's id. */
     private static final int FORMAT_WITHOUT_LATER = 3;
     private static final int FORMAT_WITHOUT_DONE = 2;
@@ -323,7 +325,7 @@ final class SummaryBook {
         // Its app gives no time, so only a pause tells that somebody sent the same words again.
         boolean afterAPause = alone && item.markWithoutTime != 0 && isAfterAPause(item, item.markWithoutTime, before);
         if (alone && item.markWithoutTime != 0 && !item.own && (appeared && isSentAgain(item, before)
-                || (afterAPause || toClear) && before.stream().noneMatch(SummaryItem::waits))) {
+                || (afterAPause || toClear) && before.stream().noneMatch(SummaryBook::standsForAnother))) {
             SummaryItem anew = item.sentAnew();
             if (!knowsMark(anew.mark)) {
                 remember(anew);
@@ -374,7 +376,7 @@ final class SummaryBook {
         if (same != null) {
             remove(same); // All of its lines are in the newest, which may have more under them.
         }
-        add(item);
+        add(same == null ? item : item.insteadOf(same));
         return item.mark;
     }
 
@@ -404,6 +406,14 @@ final class SummaryBook {
     }
 
     /**
+     * It is new, so the same words again say nothing more. But not a reminder that came: that is about the first time,
+     * and somebody who writes the same again must be seen.
+     */
+    private static boolean standsForAnother(SummaryItem item) {
+        return item.waits() && !item.isBack();
+    }
+
+    /**
      * For words without a time to tell them apart: not if they are here and still wait. Those in
      * Later do not count: Android puts the same words in the place of any that it hides. What was found on waking can
      * be the old one, unless it was posted later than any that was seen.
@@ -411,7 +421,7 @@ final class SummaryBook {
     private boolean isSentAgain(SummaryItem item, List<SummaryItem> before) {
         boolean later = !before.isEmpty();
         for (SummaryItem each : before) {
-            if (each.waits()) {
+            if (standsForAnother(each)) {
                 return false;
             }
             later &= item.sent > each.sent;
@@ -518,9 +528,12 @@ final class SummaryBook {
 
     // ---- Seen, done and later --------------------------------------------------------------------
 
-    /** The notification in this place was opened, swiped away or taken back, and so all that waited in it is seen. */
+    /**
+     * The notification in this place was opened, swiped away or taken back, and so all that waited in it is seen. But
+     * not a reminder that came: only the owner ends that, here.
+     */
     void seen(long place) {
-        for (SummaryItem each : those(each -> each.waits() && each.place == place)) {
+        for (SummaryItem each : those(each -> each.waits() && !each.isBack() && each.place == place)) {
             replace(where.get(each.mark), each.asSeen());
         }
     }
@@ -539,6 +552,11 @@ final class SummaryBook {
     /** The owner opened these from the Summary. By their marks, so that one that just came in stays new. */
     void opened(Collection<Long> marks) {
         change(marks, SummaryItem::waits, SummaryItem::asSeen);
+    }
+
+    /** Takes that back. They are new again, also if their notification went away because they were opened. */
+    void notOpened(Collection<Long> marks) {
+        change(marks, each -> each.seen && !each.own, SummaryItem::asNew);
     }
 
     /**
@@ -581,7 +599,7 @@ final class SummaryBook {
         Map<Long, List<Long>> due = new TreeMap<>();
         if (now >= ShadowLog.CLOCK_IS_RIGHT) { // Or nobody knows what time it is.
             for (SummaryItem each : those(each -> isDue(each.remindAt, now))) {
-                replace(where.get(each.mark), each.asNew());
+                replace(where.get(each.mark), each.asBack(now));
                 due.computeIfAbsent(each.remindAt, time -> new ArrayList<>()).add(each.mark);
             }
         }
@@ -597,6 +615,12 @@ final class SummaryBook {
     /** When the next one comes back, or 0. */
     long nextReminder() {
         return those(SummaryItem::isLater).stream().mapToLong(each -> each.remindAt).min().orElse(0);
+    }
+
+    /** The app of this message, or empty if it is not here. */
+    String appOf(long mark) {
+        Page page = where.get(mark);
+        return page == null ? "" : page.items.get(mark).app;
     }
 
     /** Whether this message is here and new. */
@@ -841,7 +865,7 @@ final class SummaryBook {
             List<SummaryItem> found = new ArrayList<>();
             for (int i = 0; i < many; i++) {
                 found.add(SummaryItem.read(in, format >= FORMAT_WITHOUT_DONE, format >= FORMAT_WITHOUT_LATER,
-                        format == FORMAT));
+                        format >= FORMAT_WITHOUT_BACK, format == FORMAT));
             }
             checkEnd(in);
             return found;

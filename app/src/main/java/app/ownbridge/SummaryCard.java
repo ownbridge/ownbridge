@@ -30,6 +30,8 @@ final class SummaryCard extends FrameLayout {
     final ImageButton more;
     /** What answers a tap that is on none of the buttons. */
     final LinearLayout card;
+    /** What was done with it during this visit. */
+    final ActedStrip acted;
     private final ImageView icon;
     private final TextView tag;
     private final TextView name;
@@ -43,10 +45,7 @@ final class SummaryCard extends FrameLayout {
         card = new LinearLayout(context);
         card.setOrientation(LinearLayout.VERTICAL);
         card.setPaddingRelative(px(16), px(4), px(4), px(14));
-        GradientDrawable ground = new GradientDrawable();
-        ground.setColor(context.getColor(R.color.card));
-        ground.setCornerRadius(px(CORNER_DP));
-        card.setBackground(ground);
+        card.setBackground(ground(context));
         card.setClipToOutline(true); // Keeps the ripple of a press inside the corners.
         card.setForeground(context.getDrawable(rows.ripple(android.R.attr.selectableItemBackground)));
         addView(card);
@@ -73,9 +72,19 @@ final class SummaryCard extends FrameLayout {
             each.setPaddingRelative(0, px(2), px(12), 0);
             card.addView(each);
         }
+        acted = new ActedStrip(context);
+        card.addView(acted);
         for (View each : new View[] {card, open, done, more}) {
             CoveredTaps.guard(each);
         }
+    }
+
+    /** What every card stands on. */
+    static GradientDrawable ground(Context context) {
+        GradientDrawable ground = new GradientDrawable();
+        ground.setColor(context.getColor(R.color.card));
+        ground.setCornerRadius(CORNER_DP * context.getResources().getDisplayMetrics().density);
+        return ground;
     }
 
     /** Words that are empty take no room. */

@@ -80,6 +80,15 @@ public class SummaryCountTest {
         assertEquals("the newest of them", "chat", together.remindApp);
     }
 
+    @Test
+    public void whatCameBackIsForTheOwnerAndNoLongerStillToCome() {
+        SummaryCount count = ofItems(SummaryBookTest.item("shop", "New", 2),
+                SummaryBookTest.item("mail", "Old", 1).asLater(1_000).asBack(1_500));
+        assertEquals(1, count.forYou);
+        assertEquals(2, count.waiting);
+        assertEquals(0, count.reminders);
+    }
+
     /** Then it is on a line higher up on the page, and it still comes back. */
     @Test
     public void aReminderOnALineWithSomethingNewCountsToo() {

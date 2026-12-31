@@ -263,12 +263,10 @@ public class SummaryBookTest {
     }
 
     private SummaryLines.Line line(String app) {
-        for (SummaryLines.Line each : lines().peopleAndApps) {
-            if (each.app.equals(app)) {
-                return each;
-            }
-        }
-        throw new AssertionError("no line of " + app);
+        List<SummaryLines.Line> all = new ArrayList<>(lines().peopleAndApps);
+        all.addAll(lines().reminders);
+        return all.stream().filter(each -> each.app.equals(app)).findFirst()
+                .orElseThrow(() -> new AssertionError("no line of " + app));
     }
 
     @Test
@@ -907,6 +905,127 @@ public class SummaryBookTest {
         assertEquals("new, and not later", 1, line("chat").fresh);
     }
 
+    @Test
+    public void whatCameBackIsAReminderUntilTheOwnerDealsWithItAndUndoMakesItOneAgain() throws Exception {
+        take(chat("chat", "anna", false, from("Anna", "One", NOW - 9)));
+        List<Long> marks = book.later(line("chat").waiting(), NOW + HOUR);
+        assertEquals(0, lines().reminders.size());
+        book.due(NOW + HOUR + 5_000);
+        book.save();
+        restart();
+        SummaryItem item = lines().reminders.get(0).front();
+        assertEquals("when it was due", NOW + HOUR, item.backFor);
+        assertEquals("when it came", NOW + HOUR + 5_000, item.backAt);
+        assertEquals("only there", 1, lines().waiting());
+
+        book.done(marks, NOW);
+        assertEquals(0, lines().reminders.size());
+        book.notDone(marks);
+        assertEquals("Undo of Done", 1, lines().reminders.size());
+        book.opened(marks);
+        assertEquals(1, lines().seen.size());
+        book.notOpened(marks);
+        assertEquals("Undo of Open", 1, lines().reminders.size());
+        book.later(marks, NOW + 4 * HOUR);
+        assertEquals(1, lines().later.size());
+        book.notLater(marks);
+        assertEquals("Undo of another time", NOW + HOUR, lines().reminders.get(0).front().backFor);
+        book.later(marks, NOW + 4 * HOUR);
+        book.due(NOW + 4 * HOUR);
+        assertEquals("the last one counts", NOW + 4 * HOUR, lines().reminders.get(0).front().backFor);
+    }
+
+    /** Its notification can still be on the screen, or one with its name can come after it. */
+    @Test
+    public void swipingANotificationAwayDoesNotEndAReminderThatCame() {
+        Notice one = chat("chat", "anna", false, from("Anna", "One", NOW - 9));
+        take(one);
+        book.later(line("chat").waiting(), NOW + HOUR);
+        book.due(NOW + HOUR);
+        seen(one);
+        assertEquals("One", lines().reminders.get(0).front().text);
+
+        Notice two = chat("chat", "anna", false, from("Anna", "Two", NOW + HOUR + 9));
+        take(two);
+        assertEquals(1, lines().peopleAndApps.size());
+        seen(two);
+        assertEquals("One", lines().reminders.get(0).front().text);
+        assertEquals("what else was new is seen", 1, lines().waiting());
+    }
+
+    /** An app that gives no times. The second time must be seen, and the reminder is about the first. */
+    @Test
+    public void theSameWordsSentAgainAreNewBesideAReminderThatCame() {
+        Notice first = chat("chat", "a", false, from("Anna", "Call me", 0));
+        take(first);
+        book.later(line("chat").waiting(), NOW + HOUR);
+        book.due(NOW + HOUR);
+        seen(first);
+        Notice again = new Notice(first.app, first.key, NOW + 5 * HOUR);
+        again.category = "msg";
+        again.title = "Anna";
+        again.chatId = first.chatId;
+        again.messages.addAll(first.messages);
+        take(again);
+        assertEquals(1, lines().reminders.size());
+        assertEquals(1, lines().peopleAndApps.size());
+        take(again);
+        assertEquals("and that is one", 2, lines().waiting());
+    }
+
+    /** Undo on a line that was in Later: it goes back there, and does not become new. */
+    @Test
+    public void undoPutsWhatWasInLaterBackThereForTheSameTime() {
+        take(chat("chat", "anna", false, from("Anna", "One", NOW - 9)));
+        List<Long> marks = book.later(line("chat").waiting(), NOW + HOUR);
+        for (ActedLines.What what : new ActedLines.What[] {ActedLines.What.DONE, ActedLines.What.LATER}) {
+            ActedLines acted = new ActedLines();
+            acted.add(what, marks, lines());
+            if (what == ActedLines.What.DONE) {
+                book.done(marks, NOW);
+            } else {
+                book.later(marks, NOW + 4 * HOUR);
+            }
+            acted.in(SummaryLines.Part.LATER, lines()).get(0).acted.undo(book);
+            assertEquals(1, lines().later.size());
+            assertEquals(NOW + HOUR, book.nextReminder());
+        }
+        book.notLater(marks);
+        ActedLines acted = new ActedLines();
+        acted.add(ActedLines.What.LATER, marks, lines());
+        book.later(marks, NOW + HOUR);
+        acted.in(SummaryLines.Part.PEOPLE, lines()).get(0).acted.undo(book);
+        assertEquals("it was new before", 1, line("chat").fresh);
+    }
+
+    /** An app that puts more under its words takes the place of the old one, and must not hide the reminder. */
+    @Test
+    public void whatTakesThePlaceOfAReminderIsOneToo() {
+        take(whole("post", "p", "", "Parcel", "On its way", NOW - 9));
+        book.later(line("post").waiting(), NOW + HOUR);
+        book.due(NOW + HOUR);
+        take(whole("post", "p", "", "Parcel", "On its way\nAt four", NOW + HOUR + 9));
+        assertEquals(1, lines().waiting());
+        assertEquals("On its way\nAt four", lines().reminders.get(0).front().text);
+        assertEquals(NOW + HOUR, lines().reminders.get(0).front().backFor);
+    }
+
+    @Test
+    public void onlyWhatWasSeenComesBackByUndoOfOpenAndNeverTheOwnersOwnWords() {
+        Notice anna = chat("chat", "anna", false, from("Anna", "One", NOW - 9));
+        anna.messages.add(new Notice.Message("", "Mine", NOW - 8, true));
+        take(anna);
+        List<Long> all = book.marks();
+        book.done(line("chat").waiting(), NOW);
+        book.notOpened(all);
+        assertEquals("what was done stays done", 0, lines().waiting());
+        book.notDone(all);
+        seen(anna);
+        book.notOpened(all);
+        assertEquals(1, line("chat").fresh);
+        assertEquals("One", line("chat").messages.stream().filter(SummaryItem::waits).findFirst().get().text);
+    }
+
     /** The baby monitor, while somebody else puts the baby to sleep. */
     @Test
     public void theSameWordsAreNotNewWhileTheyAreInLater() throws Exception {
@@ -925,7 +1044,8 @@ public class SummaryBookTest {
         assertEquals(1, line("monitor").fresh);
 
         take(whole("monitor", "m", "", "Camera", "Battery low", NOW + HOUR));
-        assertEquals("other words are new", 1, lines().waiting());
+        assertEquals("other words are new", 1, lines().peopleAndApps.size());
+        assertEquals("and the reminder stands by itself", 1, lines().reminders.size());
     }
 
     @Test
@@ -1204,11 +1324,12 @@ public class SummaryBookTest {
             SummaryItem one = before.messages.get(i);
             SummaryItem other = after.messages.get(i);
             assertEquals(Arrays.asList(one.app, one.who, one.sender, one.text, one.kind, one.withheld, one.own,
-                    one.cut, one.late, one.seen, one.done, one.chatName, one.at, one.sent,
+                    one.cut, one.late, one.seen, one.done, one.backFor, one.backAt, one.chatName, one.at, one.sent,
                     one.mark, one.markWithoutTime, one.thread,
                     one.place, one.kindId, one.kindName, one.number),
                     Arrays.asList(other.app, other.who, other.sender, other.text, other.kind, other.withheld,
-                    other.own, other.cut, other.late, other.seen, other.done, other.chatName,
+                    other.own, other.cut, other.late, other.seen, other.done, other.backFor, other.backAt,
+                    other.chatName,
                     other.at, other.sent, other.mark,
                     other.markWithoutTime, other.thread, other.place, other.kindId, other.kindName, other.number));
         }
@@ -1244,7 +1365,7 @@ public class SummaryBookTest {
         restart();
         assertEquals("it is new until it is seen", 1, line("mail").fresh);
         assertEquals("Statement 1", line("mail").front().text);
-        assertEquals(4, memory.all.get("summary.page.0")[0]);
+        assertEquals(5, memory.all.get("summary.page.0")[0]);
     }
 
     /** A page as 0.3.192 wrote it, with a line that is done and the id of a chat. */
@@ -1280,6 +1401,44 @@ public class SummaryBookTest {
         assertEquals("anna@id", line("chat").chatName());
         assertEquals(0, book.nextReminder());
         assertEquals(Arrays.asList("Words 2", "Words 1"), texts(line("chat")));
+    }
+
+    /** A page as 0.3.213 wrote it: in Later, and before it was kept that a reminder came. */
+    @Test
+    public void aPageFromBeforeRemindersHadAPartOfTheirOwnIsRead() throws Exception {
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        DataOutputStream out = new DataOutputStream(bytes);
+        out.writeByte(4);
+        out.writeInt(2);
+        for (int i = 1; i <= 2; i++) {
+            for (String each : new String[] {"mail", "Bank", "", "Statement " + i}) {
+                out.writeUTF(each);
+            }
+            out.writeByte(2);
+            out.writeByte(0);
+            for (int j = 0; j < 4; j++) {
+                out.writeBoolean(false);
+            }
+            for (long each : new long[] {NOW, NOW - 9 + i, 100 + i, 0, 200 + i, 200 + i, 7}) {
+                out.writeLong(each);
+            }
+            out.writeUTF("");
+            out.writeLong(i);
+            out.writeLong(0);
+            out.writeUTF("");
+            out.writeLong(i == 1 ? NOW + HOUR : 0);
+        }
+        memory.all.put("summary.page.0", bytes.toByteArray());
+        restart();
+        assertEquals(0, book.damagedPages());
+        assertEquals(1, line("mail").fresh);
+        assertEquals(NOW + HOUR, book.nextReminder());
+        assertEquals("nothing came back yet", 0, lines().reminders.size());
+        book.due(NOW + HOUR);
+        book.save();
+        restart();
+        assertEquals("Statement 1", lines().reminders.get(0).front().text);
+        assertEquals("Statement 2", lines().peopleAndApps.get(0).front().text);
     }
 
     /** A full page as 0.3.176 wrote it, with lines as small as they can be. The new form takes more, but it opens. */

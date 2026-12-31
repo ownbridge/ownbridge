@@ -10,7 +10,21 @@ The layout follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
 ### Added
 
 - For the makers, and not part of a release: a test bench, a side app in the repository that tries AIs on made-up lists. For notifications it asks for one of five steps, from junk to act now. It fetches open models in the background, on a page that shows how far each is and why one failed. OwnBridge and Comms do not use it and do not change.
-- A small clock on the home screen, at the top left, as long as a reminder waits: on the icon of the app whose message comes back first, with a number if there are more. A tap opens the Summary at Later. It shows no name and no words.
+- Reminders: a part of its own at the top of the Summary, with when each was due and when it came. It opens by itself when one comes back.
+- The notification of a reminder now names the apps it is about. It never has a name of a person or a word of a message. If you let Android hide sensitive content on the lock screen, the apps are hidden there too.
+- Each part of the Summary can be folded, with a tap on its name. It stays as you left it, and still says how many lines have something new.
+- What you do with a line stays visible, with Undo. After Done, Remind me later and Open a short line stays where the card was, until you open the Summary again. After Quiet or a change of your lists the card stays, and says what you did.
+
+### Changed
+
+- If a chat has a reminder and something else that is new, it has two lines.
+- A reminder that has come back counts as "for you". If you swipe the notification of its message away, or read it in its own app, the reminder stays. Only you end it, in the Summary.
+- The Summary is saved in a new form. Before you go back to an older version, tap Erase the Summary, because that version cannot read it.
+
+## [0.3.213] - 2026-12-31
+
+### Added
+
 - Clear what is not important: a switch, off until you put it on, with its own page. With it on, only what is on your white list still rings and stays on your screen, with calls, alarms, reminders, appointments, login codes and what is going on. All the rest is saved in the Summary first, and then goes off your screen. You may still hear the very start of a sound.
 - Before you switch it on, the page shows about how much of the last 7 days would have gone, by app, and suggests banks and apps for signing in for your white list. It asks for your fingerprint or screen lock, if your phone has one.
 - Stop clearing now: one tap, at the top of the Summary and on the Guardian's page. It never asks for anything, works at once, and ends Quiet too.
@@ -23,6 +37,12 @@ The layout follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
 - Done also takes the notification off your screen, if it is still there and you have put away all that is in it. Undo brings back the line, not the notification.
 - With clearing on, what is on your black list is cleared also if OwnBridge keeps no words of it, such as a login code. The Summary then says only that there was one.
 - The log no longer says "would be hidden".
+
+## [0.3.211] - 2026-12-31
+
+### Added
+
+- A small clock on the home screen, at the top left, as long as a reminder waits: on the icon of the app whose message comes back first, with a number if there are more. A tap opens the Summary at Later. It shows no name and no words.
 
 ## [0.3.207] - 2026-12-30
 
@@ -425,7 +445,10 @@ The first public version. It was not put on the Releases page.
 - Locked storage: two encrypted stores on the phone. One opens by itself, the other only with your fingerprint, face or screen lock. Nothing is stored in them yet.
 - No internet permission. The app asks for three permissions, listed in `permissions.txt`.
 
-[Unreleased]: https://github.com/ownbridge/ownbridge/compare/v0.3.199...HEAD
+[Unreleased]: https://github.com/ownbridge/ownbridge/compare/v0.3.213...HEAD
+[0.3.213]: https://github.com/ownbridge/ownbridge/releases/tag/v0.3.213
+[0.3.211]: https://github.com/ownbridge/ownbridge/releases/tag/v0.3.211
+[0.3.207]: https://github.com/ownbridge/ownbridge/releases/tag/v0.3.207
 [0.3.199]: https://github.com/ownbridge/ownbridge/releases/tag/v0.3.199
 [0.3.192]: https://github.com/ownbridge/ownbridge/releases/tag/v0.3.192
 [0.3.186]: https://github.com/ownbridge/ownbridge/releases/tag/v0.3.186

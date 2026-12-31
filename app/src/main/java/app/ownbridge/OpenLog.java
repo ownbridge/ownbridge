@@ -149,8 +149,9 @@ final class OpenLog {
             countedWith = shadow.book().lists();
             count = SummaryCount.of(summary.lines(now, shadow.book().rules(), countedWith), summary.mayMissSome());
         }
-        notices.show(app, count, summary.lastNumber(), nextReminder, due, summary::waits);
+        notices.show(app, count, summary.lastNumber(), nextReminder, due, summary::waits, summary::appOf);
         if (!due.isEmpty()) {
+            SummaryFolds.set(app, SummaryLines.Part.REMINDERS, false);
             planSave(app, SAVE_AFTER_MS); // After the sound: twice is better than never.
             Runnable told = whenDue;
             if (told != null) {

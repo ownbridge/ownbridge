@@ -115,6 +115,16 @@ public class NoticePlanTest {
     }
 
     @Test
+    public void aReminderNamesTheAppsOfWhatIsStillNewEachOnce() {
+        plan.ring(Collections.singletonMap(20L, Collections.singletonList(3L)));
+        plan.ring(Collections.singletonMap(10L, Arrays.asList(1L, 2L, 4L)));
+        assertEquals("what was due first in front", Arrays.asList("app1", "app0"),
+                plan.apps(mark -> mark != 2, mark -> mark == 4 ? "" : "app" + (mark == 3 ? 0 : mark % 2)));
+        plan.noReminders();
+        assertEquals(0, plan.apps(mark -> true, mark -> "app").size());
+    }
+
+    @Test
     public void itDoesNotTryAllNight() {
         long all = 0;
         long next;

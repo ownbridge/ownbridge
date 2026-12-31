@@ -220,10 +220,16 @@ public class OwnNoticesTest {
         context.sendBroadcast(NoticeReceiver.due(context));
         untilTitled(OwnNotices.REMINDER, plural(R.plurals.notice_reminders, 1));
         Notification reminder = showing(OwnNotices.REMINDER);
-        assertTellsNothing(reminder, "Anna", "Hidden", CHAT);
+        assertEquals("it names the app", CHAT, reminder.extras.getString(Notification.EXTRA_TEXT));
+        assertFalse(reminder.extras.toString().contains("Anna") || reminder.extras.toString().contains("Hidden"));
+        assertEquals("the lock screen", Notification.VISIBILITY_PRIVATE, reminder.visibility);
+        assertNotNull("nothing for a lock screen that hides words", reminder.publicVersion);
+        assertNull(reminder.publicVersion.extras.getCharSequence(Notification.EXTRA_TEXT));
+        assertFalse(reminder.publicVersion.extras.toString().contains(CHAT));
+        assertEquals(plural(R.plurals.notice_reminders, 1), title(reminder.publicVersion));
         assertEquals("with a sound", NotificationManager.IMPORTANCE_DEFAULT,
                 notices.getNotificationChannel(reminder.getChannelId()).getImportance());
-        assertEquals(1, summary.only(CHAT).fresh);
+        assertEquals("it is new again", 1, summary.only(CHAT).fresh);
         assertFalse(alarmIsSet());
         assertNull("the silent one is off", showing(OwnNotices.COUNT));
         try (ActivityScenario<SummaryActivity> page = ActivityScenario.launch(SummaryActivity.class)) {
@@ -257,6 +263,7 @@ public class OwnNoticesTest {
             GuardianLogTest.until("it is not in Later", () -> summary.only(CHAT).later().size() == 1);
             assertNotNull(SummaryTest.shows(page, context.getString(R.string.summary_later)));
             GuardianLogTest.until("there is no Undo", () -> summary.undo(page, false));
+            SystemClock.sleep(1_000);
             assertTrue(summary.undo(page, true));
             GuardianLogTest.until("Undo did nothing", () -> summary.only(CHAT).fresh == 1);
 
@@ -280,7 +287,28 @@ public class OwnNoticesTest {
             change(book -> book.later(summary.everyMark(book), System.currentTimeMillis() + 500));
             SystemClock.sleep(600);
             context.sendBroadcast(NoticeReceiver.due(context));
-            assertNotNull(SummaryTest.shows(page, context.getString(R.string.summary_people)));
+            assertNotNull(SummaryTest.shows(page, context.getString(R.string.summary_reminders)));
+        }
+    }
+
+    /** Also if the owner folded that part. A reminder that is hidden would be none. */
+    @Test
+    public void whatCameBackStandsAmongTheRemindersAndOpensThatPart() throws Exception {
+        allow();
+        SummaryTest.post(summary.chat("anna", false, summary.message("Anna", "Hello")));
+        summary.only(CHAT);
+        SummaryFolds.set(context, SummaryLines.Part.REMINDERS, true);
+        long due = System.currentTimeMillis() + 500;
+        change(book -> book.later(summary.everyMark(book), due));
+        SystemClock.sleep(600);
+        context.sendBroadcast(NoticeReceiver.due(context));
+        untilTitled(OwnNotices.REMINDER, plural(R.plurals.notice_reminders, 1));
+        SummaryItem item = summary.look().lines.reminders.get(0).front();
+        assertEquals(due, item.backFor);
+        assertTrue(item.backAt >= due);
+        assertFalse(SummaryFolds.isFolded(context, SummaryLines.Part.REMINDERS));
+        try (ActivityScenario<SummaryActivity> page = ActivityScenario.launch(SummaryActivity.class)) {
+            assertNotNull(SummaryTest.shows(page, "“Hello”"));
         }
     }
 

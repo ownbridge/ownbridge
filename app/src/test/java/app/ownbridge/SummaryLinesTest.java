@@ -297,4 +297,61 @@ public class SummaryLinesTest {
         assertEquals(1, new SummaryLines(java.util.Arrays.asList(recent, later, seen, old), OwnerLists.NONE)
                 .goingSoon(now));
     }
+
+    // ---- What came back from Later --------------------------------------------------------
+
+    private void cameBack(SummaryItem item, long due) {
+        items.set(items.indexOf(item), item.asLater(due).asBack(due + 5));
+    }
+
+    @Test
+    public void aReminderStandsAtTheTopWithAllOfItsChatIfNothingElseIsNew() {
+        SummaryItem one = add("chat", "a", "msg", 1, "anna", "One");
+        SummaryItem two = add("chat", "a", "msg", 1, "anna", "Two");
+        SummaryItem three = add("chat", "a", "msg", 1, "anna", "Three");
+        seen(one);
+        seen(three);
+        cameBack(two, NOW);
+        SummaryLines lines = lines();
+        assertEquals(1, lines.waiting());
+        SummaryLines.Line anna = lines.reminders.get(0);
+        assertEquals("what it is about, and not the last word", "Two", anna.front().text);
+        assertEquals(Arrays.asList("Three", "Two", "One"), texts(anna));
+        assertEquals(0, lines.seen.size());
+    }
+
+    /** A new message must not hide behind an old reminder, and not the other way round. */
+    @Test
+    public void whatElseIsNewInThatChatHasItsOwnLineInItsUsualPlace() {
+        SummaryItem one = add("chat", "a", "msg", 1, "anna", "One");
+        add("chat", "a", "msg", 1, "anna", "Two");
+        lists = whiteChat("chat", "anna");
+        cameBack(one, NOW);
+        SummaryLines lines = lines();
+        assertEquals(Arrays.asList("chat: One"), fronts(lines.reminders));
+        assertEquals(Arrays.asList("chat: Two"), fronts(lines.forYou));
+        assertEquals(1, lines.reminders.get(0).messages.size());
+        assertEquals(1, lines.forYou.get(0).messages.size());
+        assertTrue(lines.reminders.get(0).key != lines.forYou.get(0).key);
+        assertEquals(2, lines.forTheOwner());
+    }
+
+    @Test
+    public void ofAnAppOnlyWhatCameBackIsAReminderAndTheLastOneDueIsFirst() {
+        SummaryItem one = add("shop", "1", "", 0, "", "One");
+        add("shop", "2", "", 0, "", "Two");
+        SummaryItem mail = add("mail", "m", "email", 0, "", "Letter");
+        cameBack(one, NOW - 50);
+        cameBack(mail, NOW);
+        assertEquals(Arrays.asList("mail: Letter", "shop: One"), fronts(lines().reminders));
+        assertEquals(Arrays.asList("shop: Two"), fronts(lines().peopleAndApps));
+    }
+
+    private static OwnerLists whiteChat(String app, String chat) {
+        try {
+            return OwnerLists.NONE.with(OwnerLists.Entry.chat(app, Notice.chatIdOf(app, chat), "Anna", false), true);
+        } catch (StoreException full) {
+            throw new AssertionError(full);
+        }
+    }
 }
