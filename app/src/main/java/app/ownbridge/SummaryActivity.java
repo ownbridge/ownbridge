@@ -337,17 +337,34 @@ public final class SummaryActivity extends LookedActivity {
                     openWhatIsLater();
                 }
                 render();
-                if (goToLater) {
-                    goToLater = false;
-                    int row = list.firstLater();
-                    if (row >= 0) {
-                        page.setSelection(page.getHeaderViewsCount() + row);
-                        movedAt = SystemClock.elapsedRealtime(); // A tap was meant for what was there before.
-                    }
-                }
+                jumpToLater();
                 drawIcons();
             }
         }));
+    }
+
+    /**
+     * With a keyboard, Android puts the selection back at the top when the page gets the focus. So a jump before that
+     * is done again then.
+     */
+    private void jumpToLater() {
+        if (!goToLater || look == null) {
+            return;
+        }
+        goToLater = !hasWindowFocus();
+        int row = list.firstLater();
+        if (row >= 0) {
+            page.setSelection(page.getHeaderViewsCount() + row);
+            movedAt = SystemClock.elapsedRealtime(); // A tap was meant for what was there before.
+        }
+    }
+
+    @Override
+    public void onWindowFocusChanged(boolean has) {
+        super.onWindowFocusChanged(has);
+        if (has) {
+            page.post(this::jumpToLater); // After the list has heard of it too.
+        }
     }
 
     /** The part with what comes back. If something new came in on that line, it stands in another one. */

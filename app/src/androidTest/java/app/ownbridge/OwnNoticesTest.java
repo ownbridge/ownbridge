@@ -382,18 +382,7 @@ public class OwnNoticesTest {
         InstrumentationRegistry.getInstrumentation().setInTouchMode(false); // As with a keyboard.
         try (ActivityScenario<SummaryActivity> page = ActivityScenario.launch(
                 new Intent(context, SummaryActivity.class).putExtra(SummaryActivity.AT_LATER, true))) {
-            String[] how = new String[1];
-            try {
-                GuardianLogTest.until("with a keyboard it is not at Later", () -> seesNow(page, later));
-            } catch (AssertionError no) {
-                page.onActivity(a -> {
-                    ListView l = a.findViewById(R.id.summary_content);
-                    how[0] = "touch " + l.isInTouchMode() + " first " + l.getFirstVisiblePosition() + " last " + l.getLastVisiblePosition()
-                            + " selected " + l.getSelectedItemPosition() + " of " + l.getCount() + " focus " + a.getCurrentFocus()
-                            + " enabled " + l.getAdapter().isEnabled(l.getCount() - 2) + " children " + l.getChildCount();
-                });
-                throw new AssertionError(how[0]);
-            }
+            GuardianLogTest.until("with a keyboard it is not at Later", () -> seesNow(page, later));
         } finally {
             InstrumentationRegistry.getInstrumentation().setInTouchMode(true);
         }
