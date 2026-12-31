@@ -39,6 +39,40 @@ adb shell cmd overlay enable-exclusive --category com.android.internal.systemui.
 sleep 5
 echo "navigation mode: $(adb shell settings get secure navigation_mode)"
 
+# Twice this virtual phone started in a state where no window of ours ever got the focus, and 54 tests failed
+# (runs 52525668107 and 52568775583). Why is not known. The same code passed on a new virtual phone. So this
+# opens home once and looks. Without focus the phone starts again, once. If that does not help, the tests run
+# anyway, and what they say counts.
+has_focus() {
+  adb shell am start -W -n "$APP/.HomeActivity" >/dev/null || true
+  for _ in $(seq 1 20); do
+    # Read to the end first: with pipefail, a grep that stops early would make this fail.
+    windows=$(adb shell dumpsys window || true)
+    if grep -q "mCurrentFocus=.*$APP/" <<<"$windows"; then return 0; fi
+    sleep 1
+  done
+  grep -E 'mCurrentFocus|mFocusedApp' <<<"$windows" || true
+  return 1
+}
+if has_focus; then
+  echo "focus: home gets it"
+else
+  echo "focus: home does not get it, so this phone starts again"
+  adb reboot
+  adb wait-for-device
+  for _ in $(seq 1 90); do
+    if [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ]; then break; fi
+    sleep 2
+  done
+  sleep 20
+  adb logcat -G 16M || true
+  adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS >/dev/null || true
+  adb shell input keyevent 82 || true
+  if has_focus; then echo "focus: it does now"; else echo "focus: still not. The tests run anyway."; fi
+fi
+adb shell am force-stop "$APP" || true
+adb shell pm clear "$APP" >/dev/null || true
+
 # am instrument says "OK" for a test that skipped itself, and exits 0 when tests fail, so ask for its
 # raw report and read it test by test (read_results.py): it names the failed and the skipped ones.
 run_tests() { # the runner of the tests, and which of them (empty is all)

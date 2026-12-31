@@ -45,14 +45,17 @@
             android:text="@string/make_default"
             android:visibility="gone" />
 
-        <!-- The desktop: widgets and icons on a grid of cells. Room is left each side for the slim
-             floating bar, 44 dp and a 4 dp gap (see BarPlan). -->
+        <!-- The desktop: widgets and icons on a grid of cells. Room is left each side and at the
+             bottom for the slim floating bar, 44 dp and a 4 dp gap (see BarPlan). It is kept wherever the bar
+             is, so moving the bar moves nothing on the desktop. The wide bar gets more at the bottom, see
+             TabDrawers. -->
         <app.ownbridge.DesktopGrid
             android:id="@+id/desktop_grid"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
             android:layout_marginHorizontal="52dp"
-            android:layout_marginTop="36dp" />
+            android:layout_marginTop="36dp"
+            android:layout_marginBottom="52dp" />
 
         <!-- The tabs. It covers this whole space, but takes only touches on the bar itself. -->
         <app.ownbridge.FloatingBar
@@ -134,6 +137,8 @@
                         android:id="@+id/info_alarm"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
+                        android:drawablePadding="4dp"
+                        android:maxLines="1"
                         android:textColor="@color/hint"
                         android:textSize="14sp" />
                 </LinearLayout>

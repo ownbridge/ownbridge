@@ -48,6 +48,14 @@ public class QuietTest {
 
     @After
     public void endEmpty() throws Exception {
+        GuardianListener listener = Guardian.connectedNow();
+        if (listener != null) { // Android shows 50 of one app at most, so they must not pile up over many rounds.
+            for (StatusBarNotification each : listener.getActiveNotifications()) {
+                if (each.getTag() != null && each.getTag().startsWith(run)) {
+                    listener.cancelNotification(each.getKey());
+                }
+            }
+        }
         Clearer.countsAsAnApp = "";
         summary.endEmpty();
         assertTrue("erasing the store ends Quiet", GuardianLog.quietNow(context).isEmpty());

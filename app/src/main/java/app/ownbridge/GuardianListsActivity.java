@@ -68,7 +68,9 @@ public final class GuardianListsActivity extends LookedActivity {
         page.setOrientation(LinearLayout.VERTICAL);
         page.addView(rows.withHelp(rows.title(R.string.lists, this::finish),
                 () -> HelpActivity.open(this, HelpActivity.Subject.LISTS)));
-        page.addView(searchField(), new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, px(48)));
+        LinearLayout.LayoutParams field = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, px(48));
+        field.setMargins(px(16), 0, px(16), px(8));
+        page.addView(searchField(), field);
         ListView all = new ListView(this);
         all.setId(R.id.guardian_lists_content);
         all.setDivider(null);
@@ -95,8 +97,10 @@ public final class GuardianListsActivity extends LookedActivity {
         search.setTextSize(16);
         search.setTextColor(getColor(R.color.text));
         search.setHintTextColor(getColor(R.color.hint));
-        search.setBackground(null);
-        search.setPaddingRelative(px(32), 0, px(32), 0);
+        search.setBackgroundResource(R.drawable.search_box);
+        search.setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.ic_search, 0, 0, 0);
+        search.setCompoundDrawablePadding(px(10));
+        search.setPaddingRelative(px(16), 0, px(16), 0);
         search.setSaveEnabled(false); // It can be the name of a person.
         search.addTextChangedListener(new TextWatcher() {
             @Override

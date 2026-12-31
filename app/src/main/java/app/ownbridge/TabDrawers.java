@@ -8,6 +8,7 @@ import android.graphics.Insets;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewConfiguration;
+import android.view.ViewGroup;
 import android.view.WindowInsetsController;
 import android.widget.LinearLayout;
 import android.widget.TextView;
@@ -131,6 +132,18 @@ final class TabDrawers {
     void refreshBar() {
         showOrHideBar();
         bar.show(look.barEdge(), look.barAlong(), tabs.shown(), look.barIsWide(), look.barSeeThrough());
+        keepRoomForBar();
+    }
+
+    /** The last row of the desktop ends above the bar. Also with the bar at a side, or moving it would move icons. */
+    private void keepRoomForBar() {
+        View desktop = home.findViewById(R.id.desktop_grid);
+        ViewGroup.MarginLayoutParams place = (ViewGroup.MarginLayoutParams) desktop.getLayoutParams();
+        int room = Math.round(BarPlan.roomAtBottom(look.barIsWide(), dp));
+        if (place.bottomMargin != room) {
+            place.bottomMargin = room;
+            desktop.setLayoutParams(place);
+        }
     }
 
     /** The owner added, changed or removed a tab. The open drawer may be the one. */

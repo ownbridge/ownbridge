@@ -134,8 +134,15 @@ public class CommsLinkTest {
             page.onActivity(activity -> assertTrue(rowWith(activity.findViewById(R.id.comms_content),
                     activity.getString(R.string.comms_key)).performClick()));
             until("the key page did not open", () -> onTop().contains(Wire.COMMS + "/.KeyActivity"));
-            shell("input keyevent KEYCODE_BACK");
-            until("the key page did not close", () -> !onTop().contains(".KeyActivity"));
+            // Pressed again while the page is there: right after it opened, Android can still miss one.
+            until("the key page did not close", () -> {
+                if (!onTop().contains(".KeyActivity")) {
+                    return true;
+                }
+                pressBack();
+                SystemClock.sleep(1_000);
+                return !onTop().contains(".KeyActivity");
+            });
         }
     }
 
@@ -207,6 +214,14 @@ public class CommsLinkTest {
                 InstrumentationRegistry.getInstrumentation().getUiAutomation()
                         .executeShellCommand(command))) {
             return new String(out.readAllBytes(), StandardCharsets.UTF_8);
+        }
+    }
+
+    private static void pressBack() {
+        try {
+            shell("input keyevent KEYCODE_BACK");
+        } catch (IOException failed) {
+            throw new IllegalStateException(failed);
         }
     }
 

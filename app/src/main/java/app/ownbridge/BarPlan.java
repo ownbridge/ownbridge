@@ -9,6 +9,8 @@ package app.ownbridge;
  * be tested on a computer.
  */
 final class BarPlan {
+    private static final float GAP_ABOVE_DP = 4;
+
     /** The edges the bar can sit on. Not the top: hard to reach, and next to the notifications. */
     enum Edge {
         LEFT, RIGHT, BOTTOM;
@@ -52,6 +54,12 @@ final class BarPlan {
     static Sizes sizes(boolean wide, float dp) {
         return wide ? new Sizes(64 * dp, 16 * dp, 8 * dp, 48 * dp, 34 * dp, 48 * dp)
                 : new Sizes(44 * dp, 4 * dp, 8 * dp, 48 * dp, 34 * dp, 48 * dp);
+    }
+
+    /** What the desktop leaves free at the bottom for a bar there: the bar, the gap under it and a small one above. */
+    static float roomAtBottom(boolean wide, float dp) {
+        Sizes sizes = sizes(wide, dp);
+        return sizes.gap + sizes.thick + GAP_ABOVE_DP * dp;
     }
 
     final Edge edge;

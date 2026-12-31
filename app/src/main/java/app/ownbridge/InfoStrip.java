@@ -105,7 +105,7 @@ final class InfoStrip {
         services.setVisibility(on ? View.VISIBLE : View.GONE);
         newsBox.setVisibility(on ? View.VISIBLE : View.GONE);
         if (on) {
-            alarm.setText(alarmWords());
+            showAlarm();
             followGuardian();
         } else {
             strip.removeCallbacks(lookAgain);
@@ -255,18 +255,26 @@ final class InfoStrip {
         }
     }
 
-    private String alarmWords() {
+    /** A small alarm clock and the time. A screen reader says "Alarm" instead. */
+    private void showAlarm() {
         AlarmManager.AlarmClockInfo next =
                 home.getSystemService(AlarmManager.class).getNextAlarmClock();
         if (next == null) {
-            return home.getString(R.string.no_alarm);
+            alarm.setCompoundDrawablesRelativeWithIntrinsicBounds(0, 0, 0, 0);
+            alarm.setText(R.string.no_alarm);
+            alarm.setContentDescription(null);
+            return;
         }
         long when = next.getTriggerTime();
         String time = DateFormat.getTimeFormat(home).format(new Date(when));
-        if (!NextAlarm.needsDay(System.currentTimeMillis(), when)) {
-            return home.getString(R.string.alarm_at, time);
+        alarm.setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.ic_alarm, 0, 0, 0);
+        if (NextAlarm.needsDay(System.currentTimeMillis(), when)) {
+            String day = new SimpleDateFormat("EEE", Locale.getDefault()).format(new Date(when));
+            alarm.setText(home.getString(R.string.day_and_time, day, time));
+            alarm.setContentDescription(home.getString(R.string.alarm_on_day, day, time));
+        } else {
+            alarm.setText(time);
+            alarm.setContentDescription(home.getString(R.string.alarm_at, time));
         }
-        String day = new SimpleDateFormat("EEE", Locale.getDefault()).format(new Date(when));
-        return home.getString(R.string.alarm_on_day, day, time);
     }
 }

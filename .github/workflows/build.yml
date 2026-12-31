@@ -405,10 +405,23 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          gh api -H "Accept: application/vnd.github+json" "repos/$GITHUB_REPOSITORY/dependency-graph/sbom" \
-            --jq '.sbom' > ownbridge-sbom.spdx.json
+          # GitHub makes the list in the background: ask for it, then fetch it once it is there. The older
+          # address that gave it at once was closed in November 2026.
+          report=$(gh api "repos/$GITHUB_REPOSITORY/dependency-graph/sbom/generate-report" --jq '.sbom_url')
+          number=${report##*/}
+          [[ "$number" =~ ^[0-9A-Za-z-]+$ ]] || { echo "not the number of a report: $report"; exit 1; }
+          for try in $(seq 1 24); do
+            # Empty while GitHub is still busy (202). When it is ready, gh follows on to the file itself.
+            gh api "repos/$GITHUB_REPOSITORY/dependency-graph/sbom/fetch-report/$number" > fetched.json
+            if [ -s fetched.json ]; then break; fi
+            echo "not ready yet ($try)"; sleep 5
+          done
+          [ -s fetched.json ] || { echo "GitHub did not make the list within two minutes"; exit 1; }
+          # The older address had the list inside "sbom". The documentation does not say if this one has.
+          jq 'if has("sbom") then .sbom else . end' fetched.json > ownbridge-sbom.spdx.json
           # An empty list would look like success, so the packages are counted and shown.
           count=$(python3 -c 'import json; print(len(json.load(open("ownbridge-sbom.spdx.json")).get("packages", [])))')
+          [ "$count" -gt 0 ] || { echo "the list is empty"; exit 1; }
           {
             echo "### Parts list (SBOM)"
             echo "$count packages in GitHub's dependency graph for this repository. This is what GitHub can see in the build files, so parts that Gradle adds by itself (for example the Android Gradle Plugin's own dependencies) may be missing."

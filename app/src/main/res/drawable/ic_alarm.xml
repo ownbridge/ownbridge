@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- An alarm clock beside the time of the next alarm. Its two bells tell it from the clock of a reminder (ic_clock). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="16dp" android:height="16dp"
+    android:viewportWidth="16" android:viewportHeight="16">
+    <path android:strokeColor="@color/hint" android:strokeWidth="1.4"
+        android:pathData="M8 3.7A5 5 0 1 1 8 13.7A5 5 0 1 1 8 3.7Z" />
+    <path android:strokeColor="@color/hint" android:strokeWidth="1.4"
+        android:strokeLineCap="round" android:strokeLineJoin="round"
+        android:pathData="M8 6.2L8 8.9L9.9 10M1.5 4.6L4.3 2.2M14.5 4.6L11.7 2.2M4.4 12.6L3.2 14.2M11.6 12.6L12.8 14.2" />
+</vector>
