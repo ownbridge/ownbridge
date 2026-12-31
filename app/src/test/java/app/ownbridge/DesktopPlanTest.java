@@ -128,6 +128,14 @@ public class DesktopPlanTest {
     }
 
     @Test
+    public void withARowFewerTheLastFreeCellGoesToAWidgetAndNotToAnIcon() {
+        List<DesktopPlan.Slot> slots = resolve(widget(1, 0, 0, 4, ROWS - 1), widget(2, 0, ROWS - 1, 3, 1),
+                icon("a", 3, ROWS), widget(3, 0, ROWS, 3, 1));
+        assertCells(slots.get(3).cells, 3, ROWS - 1, 1, 1);
+        assertNull(slots.get(2).cells);
+    }
+
+    @Test
     public void overlappingThingsAreSeparatedInListOrder() {
         List<DesktopPlan.Slot> slots = resolve(widget(1, 0, 0, 2, 2), icon("a", 1, 1));
         assertCells(slots.get(0).cells, 0, 0, 2, 2);

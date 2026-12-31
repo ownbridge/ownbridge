@@ -149,8 +149,9 @@ final class DesktopPlan {
 
     /**
      * For a block that sticks out under the last row, and only there. It moves up in its own columns. If that is
-     * taken, it goes where its whole size fits, and only then it gets shorter where it is, because the owner's next
-     * change saves the size that is drawn. Null if it does not stick out, or none of this can be done.
+     * taken, it goes where its whole size fits. Only then it gets smaller, because the owner's next change saves the
+     * size that is drawn: shorter where it is, unless it can be bigger elsewhere. Null if it does not stick out, or
+     * the grid is full.
      */
     private static Cells nearTheBottom(boolean[][] taken, Cells size) {
         int gridRows = taken.length;
@@ -169,10 +170,11 @@ final class DesktopPlan {
         for (int rows = gridRows - size.row; rows >= 1; rows--) {
             Cells shorter = new Cells(size.col, size.row, size.cols, rows);
             if (isFree(taken, shorter)) {
-                return shorter;
+                Cells other = firstFree(taken, size);
+                return other != null && other.cols * other.rows > size.cols * rows ? other : shorter;
             }
         }
-        return null;
+        return firstFree(taken, size);
     }
 
     /**

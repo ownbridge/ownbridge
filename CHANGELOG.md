@@ -14,7 +14,7 @@ The layout follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
 
 ### Changed
 
-- The desktop keeps room at the bottom for the floating bar, as it does at the sides, so the bar no longer lies over your icons. This takes one row of the desktop on most phones. What stood there moves up, or to a free place, and you can carry it from there. If there is little room, a widget there can become shorter. If the desktop is full, what has no place is hidden until there is room. A phone on its side keeps the row.
+- The desktop keeps room at the bottom for the floating bar, as it does at the sides, so the bar no longer lies over your icons. This takes one row of the desktop on most phones. What stood there moves up, or to a free place, and you can carry it from there. If there is little room, a widget there can become smaller. If the desktop is full, what has no place is hidden until there is room. A phone on its side keeps the row.
 - Above your pinned apps, a small alarm clock takes the place of the word "Alarm", so the date beside it has more room.
 
 ### Fixed
