@@ -520,9 +520,12 @@ final class SummaryBook {
 
     // ---- Seen, done and later --------------------------------------------------------------------
 
-    /** The notification in this place was opened, swiped away or taken back, and so all that waited in it is seen. */
+    /**
+     * The notification in this place was opened, swiped away or taken back, and so all that waited in it is seen. But
+     * not a reminder that came: only the owner ends that, here.
+     */
     void seen(long place) {
-        for (SummaryItem each : those(each -> each.waits() && each.place == place)) {
+        for (SummaryItem each : those(each -> each.waits() && !each.isBack() && each.place == place)) {
             replace(where.get(each.mark), each.asSeen());
         }
     }

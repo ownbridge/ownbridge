@@ -40,6 +40,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.function.Consumer;
 
 /**
  * The Summary's page, opened from its icon above the pinned apps: what came in, one line for each chat and for each
@@ -147,9 +148,6 @@ public final class SummaryActivity extends LookedActivity {
                 this::confirmErase));
         rows.groupIntoCards(bottom);
         goToLater = state == null && getIntent().getBooleanExtra(AT_LATER, false);
-        if (goToLater) {
-            SummaryFolds.set(this, SummaryLines.Part.LATER, false);
-        }
         render();
     }
 
@@ -237,7 +235,12 @@ public final class SummaryActivity extends LookedActivity {
             if (!isDestroyed()) {
                 look = found;
                 QuietTimes quiet = GuardianLog.quietNow(this);
-                acted.keepWhatHolds(look.lines, app -> quiet != null && quiet.has(app));
+                if (look.trouble.isEmpty()) { // Otherwise what is not there may only be out of reach.
+                    acted.keepWhatHolds(look.lines, app -> quiet != null && quiet.has(app), look.lists);
+                }
+                if (goToLater) {
+                    openWhatIsLater();
+                }
                 render();
                 if (goToLater) {
                     goToLater = false;
@@ -250,6 +253,17 @@ public final class SummaryActivity extends LookedActivity {
                 drawIcons();
             }
         }));
+    }
+
+    /** The part with what comes back. If something new came in on that line, it stands in another one. */
+    private void openWhatIsLater() {
+        for (SummaryLines.Part part : new SummaryLines.Part[] {SummaryLines.Part.LATER, SummaryLines.Part.REMINDERS,
+                SummaryLines.Part.FOR_YOU, SummaryLines.Part.PEOPLE, SummaryLines.Part.REST}) {
+            if (look.lines.of(part).stream().anyMatch(line -> line.remindAt() != 0)) {
+                SummaryFolds.set(this, part, false);
+                return;
+            }
+        }
     }
 
     /** The phone's key store can hang, and then nobody else would say why nothing comes. */
@@ -308,11 +322,10 @@ public final class SummaryActivity extends LookedActivity {
      */
     private void putAway(List<Long> marks, boolean many) {
         List<Long> gone = Collections.synchronizedList(new ArrayList<>());
-        GuardianLog.putAway(this, marks, gone, GuardianLogActivity.told(this, () -> {
+        GuardianLog.putAway(this, marks, gone, noted(ActedLines.What.DONE, gone, () -> {
                     if (!gone.isEmpty()) { // Otherwise it was the second tap of two.
                         String words = getResources().getQuantityString(R.plurals.summary_done_many, gone.size(),
                                 gone.size());
-                        note(ActedLines.What.DONE, gone);
                         hideUndo();
                         if (many) {
                             offerUndo(words, gone);
@@ -322,6 +335,15 @@ public final class SummaryActivity extends LookedActivity {
                     }
                     refresh();
                 }));
+    }
+
+    /** Notes it also if the phone was turned meanwhile. Then the page is another one, and it goes on with the same. */
+    private Consumer<String> noted(ActedLines.What what, List<Long> changed, Runnable after) {
+        Consumer<String> told = GuardianLogActivity.told(this, after);
+        return trouble -> {
+            main.post(() -> note(what, changed));
+            told.accept(trouble);
+        };
     }
 
     /** Remembers for this visit what was done, on the lines as they are on the page now. */
@@ -335,13 +357,9 @@ public final class SummaryActivity extends LookedActivity {
     private void undo(ActedLines.Acted done) {
         switch (done.what) {
             case DONE:
-                takeBack(done.marks);
-                break;
             case LATER:
-                change(summary -> summary.notLater(done.marks));
-                break;
             case OPENED:
-                change(summary -> summary.notOpened(done.marks));
+                change(done::undo);
                 break;
             case QUIET:
                 GuardianLog.stopQuiet(this, done.line.app, GuardianLogActivity.told(this, this::refresh));
@@ -414,9 +432,8 @@ public final class SummaryActivity extends LookedActivity {
     private void remind(List<Long> marks, long when) {
         List<Long> put = Collections.synchronizedList(new ArrayList<>());
         GuardianLog.changeSummary(this, summary -> put.addAll(summary.later(marks, when)),
-                GuardianLogActivity.told(this, () -> {
+                noted(ActedLines.What.LATER, put, () -> {
                     if (!put.isEmpty()) {
-                        note(ActedLines.What.LATER, put);
                         hideUndo();
                         page.announceForAccessibility(getString(R.string.summary_reminder_set, clock(when)));
                         askedFor = when;
@@ -491,7 +508,8 @@ public final class SummaryActivity extends LookedActivity {
         opening = Collections.emptyList();
         SummaryOpener.Opened opened = opener.open(line);
         if (opened == SummaryOpener.Opened.THE_PLACE) {
-            opening = line.isChat() ? waitingIn(line) : Collections.singletonList(line.front().mark);
+            opening = line.isChat() ? waitingIn(line) : line.front().waits()
+                    ? Collections.singletonList(line.front().mark) : Collections.emptyList();
             openedAt = SystemClock.elapsedRealtime();
         } else {
             Toast.makeText(this, getString(opened == SummaryOpener.Opened.ONLY_THE_APP ? line.fresh > 0

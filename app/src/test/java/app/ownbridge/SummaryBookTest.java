@@ -935,6 +935,49 @@ public class SummaryBookTest {
         assertEquals("the last one counts", NOW + 4 * HOUR, lines().reminders.get(0).front().backFor);
     }
 
+    /** Its notification can still be on the screen, or one with its name can come after it. */
+    @Test
+    public void swipingANotificationAwayDoesNotEndAReminderThatCame() {
+        Notice one = chat("chat", "anna", false, from("Anna", "One", NOW - 9));
+        take(one);
+        book.later(line("chat").waiting(), NOW + HOUR);
+        book.due(NOW + HOUR);
+        seen(one);
+        assertEquals("One", lines().reminders.get(0).front().text);
+
+        Notice two = chat("chat", "anna", false, from("Anna", "Two", NOW + HOUR + 9));
+        take(two);
+        assertEquals(1, lines().peopleAndApps.size());
+        seen(two);
+        assertEquals("One", lines().reminders.get(0).front().text);
+        assertEquals("what else was new is seen", 1, lines().waiting());
+    }
+
+    /** Undo on a line that was in Later: it goes back there, and does not become new. */
+    @Test
+    public void undoPutsWhatWasInLaterBackThereForTheSameTime() {
+        take(chat("chat", "anna", false, from("Anna", "One", NOW - 9)));
+        List<Long> marks = book.later(line("chat").waiting(), NOW + HOUR);
+        for (ActedLines.What what : new ActedLines.What[] {ActedLines.What.DONE, ActedLines.What.LATER}) {
+            ActedLines acted = new ActedLines();
+            acted.add(what, marks, lines());
+            if (what == ActedLines.What.DONE) {
+                book.done(marks, NOW);
+            } else {
+                book.later(marks, NOW + 4 * HOUR);
+            }
+            acted.in(SummaryLines.Part.LATER, lines()).get(0).acted.undo(book);
+            assertEquals(1, lines().later.size());
+            assertEquals(NOW + HOUR, book.nextReminder());
+        }
+        book.notLater(marks);
+        ActedLines acted = new ActedLines();
+        acted.add(ActedLines.What.LATER, marks, lines());
+        book.later(marks, NOW + HOUR);
+        acted.in(SummaryLines.Part.PEOPLE, lines()).get(0).acted.undo(book);
+        assertEquals("it was new before", 1, line("chat").fresh);
+    }
+
     /** An app that puts more under its words takes the place of the old one, and must not hide the reminder. */
     @Test
     public void whatTakesThePlaceOfAReminderIsOneToo() {

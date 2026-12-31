@@ -304,6 +304,7 @@ public class SummaryTest {
             press(page, "“Two”", plural(R.plurals.summary_done, 1));
             GuardianLogTest.until("it was not put away", () -> only(CHAT).fresh == 0);
             GuardianLogTest.until("there is no Undo", () -> undo(page, false));
+            SystemClock.sleep(600);
             assertTrue(undo(page, true));
             GuardianLogTest.until("Undo did nothing", () -> only(CHAT).fresh == 1);
         }
@@ -477,6 +478,27 @@ public class SummaryTest {
             page.onActivity(activity -> assertTrue(cardWith(activity, "“First”").open.performClick()));
             SystemClock.sleep(2_000);
             assertEquals("nothing was opened, as there is no such app", 1, only(MAIL).fresh);
+        }
+    }
+
+    /** The same page of Android again, for one that was read long ago. Then there is nothing to undo. */
+    @Test
+    public void openingWhatWasSeenBeforeMakesNothingNewByUndo() throws Exception {
+        StatusBarNotification mail = as(MAIL, "m", builder().setContentTitle("Bob").setContentText("Read before")
+                .setContentIntent(toSettings(5)));
+        post(mail);
+        goes(mail, NotificationListenerService.REASON_CANCEL);
+        assertEquals(0, only(MAIL).fresh);
+        try (ActivityScenario<SummaryActivity> page = ActivityScenario.launch(SummaryActivity.class)) {
+            tap(page, context.getString(R.string.summary_seen_open));
+            shows(page, "“Read before”");
+            page.onActivity(activity -> assertTrue(cardWith(activity, "“Read before”").open.performClick()));
+            SystemClock.sleep(2_000);
+            GuardianLogTest.shell("am force-stop com.android.settings");
+            assertNotNull(shows(page, "“Read before”"));
+            assertNull(find(page, context.getString(R.string.summary_acted_opened), false));
+        } finally {
+            GuardianLogTest.shell("am force-stop com.android.settings");
         }
     }
 

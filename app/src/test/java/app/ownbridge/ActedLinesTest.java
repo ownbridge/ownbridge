@@ -40,7 +40,7 @@ public class ActedLinesTest {
         SummaryLines before = lines();
         becomes(item, after);
         acted.add(what, Collections.singletonList(item.mark), before);
-        acted.keepWhatHolds(lines(), app -> true);
+        acted.keepWhatHolds(lines(), app -> true, null);
     }
 
     /** What stands in a part: the app, a star if there is a card, and what was done. */
@@ -63,7 +63,7 @@ public class ActedLinesTest {
         assertEquals("c*, b DONE, a*", in(PEOPLE));
         assertEquals("the line itself is where it belongs, without it", "b*", in(SummaryLines.Part.SEEN));
         becomes(newestFirst.get(1), b);
-        acted.keepWhatHolds(lines(), app -> true);
+        acted.keepWhatHolds(lines(), app -> true, null);
         assertEquals("after Undo", "c*, b*, a*", in(PEOPLE));
     }
 
@@ -84,7 +84,7 @@ public class ActedLinesTest {
         assertEquals("b LATER", in(PEOPLE));
         assertEquals("b*", in(SummaryLines.Part.LATER));
         becomes(newestFirst.get(0), b.asLater(1_000).asBack(1_001));
-        acted.keepWhatHolds(lines(), app -> true);
+        acted.keepWhatHolds(lines(), app -> true, null);
         assertEquals("", in(PEOPLE));
         assertEquals("b*", in(SummaryLines.Part.REMINDERS));
     }
@@ -106,16 +106,16 @@ public class ActedLinesTest {
         acted.addTo(line, ActedLines.What.LISTED, OwnerLists.Entry.app("b"), OwnerLists.Verdict.NEITHER,
                 OwnerLists.Verdict.WHITE);
         SummaryLines moved = new SummaryLines(newestFirst, OwnerLists.NONE.with(OwnerLists.Entry.app("b"), true));
-        acted.keepWhatHolds(moved, app -> false);
+        acted.keepWhatHolds(moved, app -> false, null);
         assertEquals(0, acted.in(PEOPLE, moved).size());
         ActedLines.Shown shown = acted.in(SummaryLines.Part.FOR_YOU, moved).get(0);
         assertSame(moved.forYou.get(0), shown.line);
         assertEquals(OwnerLists.Verdict.NEITHER, shown.acted.before);
 
         acted.addTo(line, ActedLines.What.QUIET, null, null, null);
-        acted.keepWhatHolds(lines(), app -> true);
+        acted.keepWhatHolds(lines(), app -> true, null);
         assertEquals("b* QUIET", in(PEOPLE));
-        acted.keepWhatHolds(lines(), app -> false);
+        acted.keepWhatHolds(lines(), app -> false, null);
         assertEquals("Quiet is over", "b*", in(PEOPLE));
     }
 
@@ -138,7 +138,7 @@ public class ActedLinesTest {
         SummaryItem b = comesIn("b");
         act(ActedLines.What.DONE, b, b.asDone(5));
         newestFirst.clear();
-        acted.keepWhatHolds(lines(), app -> true);
+        acted.keepWhatHolds(lines(), app -> true, null);
         assertEquals("", in(PEOPLE));
     }
 
@@ -154,5 +154,33 @@ public class ActedLinesTest {
         acted.cameBack(2_000_001 + ActedLines.SAME_VISIT_MS);
         assertEquals("", in(PEOPLE));
         assertNull(acted.in(SummaryLines.Part.SEEN, lines()).get(0).acted);
+    }
+
+    // ---- Two things on one line, and what does not hold any more ----------------------------
+
+    @Test
+    public void theLastThingThatWasDoneStandsUnderTheCard() throws Exception {
+        SummaryItem b = comesIn("b");
+        OwnerLists white = OwnerLists.NONE.with(OwnerLists.Entry.app("b"), true);
+        acted.addTo(lines().peopleAndApps.get(0), ActedLines.What.LISTED, OwnerLists.Entry.app("b"),
+                OwnerLists.Verdict.NEITHER, OwnerLists.Verdict.WHITE);
+        SummaryLines before = new SummaryLines(newestFirst, white);
+        becomes(b, b.asDone(5));
+        acted.add(ActedLines.What.DONE, Collections.singletonList(b.mark), before);
+        comesIn("b");
+        SummaryLines now = new SummaryLines(newestFirst, white);
+        acted.keepWhatHolds(now, app -> false, white);
+        assertEquals(ActedLines.What.DONE, acted.in(SummaryLines.Part.FOR_YOU, now).get(0).acted.what);
+    }
+
+    @Test
+    public void aListThatWasChangedElsewhereIsNotSaidAnyMore() {
+        comesIn("b");
+        acted.addTo(lines().peopleAndApps.get(0), ActedLines.What.LISTED, OwnerLists.Entry.app("b"),
+                OwnerLists.Verdict.NEITHER, OwnerLists.Verdict.WHITE);
+        acted.keepWhatHolds(lines(), app -> false, null);
+        assertEquals("nobody knows", "b* LISTED", in(PEOPLE));
+        acted.keepWhatHolds(lines(), app -> false, OwnerLists.NONE);
+        assertEquals("b*", in(PEOPLE));
     }
 }

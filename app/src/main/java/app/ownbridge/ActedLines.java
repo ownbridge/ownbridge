@@ -7,7 +7,9 @@ import java.util.Collection;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
 
@@ -58,6 +60,22 @@ final class ActedLines {
             this.entry = entry;
             this.before = before;
             this.now = now;
+        }
+
+        /** Takes it back, if it was about the messages themselves. What was in Later goes back there, for the same time. */
+        void undo(SummaryBook summary) {
+            if (what == What.OPENED) {
+                summary.notOpened(marks);
+            } else if (what == What.DONE) {
+                summary.notDone(marks);
+            } else if (what == What.LATER) {
+                summary.notLater(marks);
+            }
+            Map<Long, List<Long>> times = new TreeMap<>();
+            line.messages.stream().filter(each -> each.isLater() && marks.contains(each.mark))
+                    .filter(each -> summary.waits(each.mark))
+                    .forEach(each -> times.computeIfAbsent(each.remindAt, time -> new ArrayList<>()).add(each.mark));
+            times.forEach((time, those) -> summary.later(those, time)); // One that is over by now comes at once.
         }
     }
 
@@ -134,23 +152,25 @@ final class ActedLines {
      * Forgets what does not hold any more: the messages were erased, or are new again, or their reminder came.
      *
      * @param quiet whether an app is on Quiet now
+     * @param lists as they are now, or null if they are not known
      */
-    void keepWhatHolds(SummaryLines lines, Predicate<String> quiet) {
+    void keepWhatHolds(SummaryLines lines, Predicate<String> quiet, OwnerLists lists) {
         Set<Long> there = new HashSet<>();
         lines.all().forEach(part -> part.forEach(line -> line.messages.forEach(item -> all.stream()
                 .filter(each -> each.marks.contains(item.mark)
                         && (each.what.holds == null || each.what.holds.test(item)))
                 .forEach(each -> there.add(each.line.key)))));
         all.removeIf(each -> !there.contains(each.line.key)
-                || each.what == What.QUIET && !quiet.test(each.line.app));
+                || each.what == What.QUIET && !quiet.test(each.line.app)
+                || each.what == What.LISTED && lists != null && lists.of(each.entry) != each.now);
     }
 
     /** What stands in this part now, with the short lines where their cards were. */
     List<Shown> in(SummaryLines.Part part, SummaryLines lines) {
         List<Shown> shown = new ArrayList<>();
         for (SummaryLines.Line line : lines.of(part)) {
-            shown.add(new Shown(line, all.stream().filter(each -> standsUnder(each, line, part)).findFirst()
-                    .orElse(null)));
+            shown.add(new Shown(line, all.stream().filter(each -> standsUnder(each, line, part))
+                    .reduce((older, newer) -> newer).orElse(null)));
         }
         for (Acted each : all) {
             if (each.what.holds != null && each.part == part && !hasACard(each, lines)) {
