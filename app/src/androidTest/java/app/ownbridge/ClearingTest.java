@@ -347,7 +347,9 @@ public class ClearingTest {
                     activity.findViewById(R.id.guardian_content), context.getString(R.string.clearing_stop))));
         }
         try (ActivityScenario<SummaryActivity> page = ActivityScenario.launch(SummaryActivity.class)) {
+            SummaryTest.shows(page, context.getString(R.string.summary_people));
             page.onActivity(activity -> assertTrue(activity.findViewById(R.id.summary_stop).isShown()));
+            page.onActivity(activity -> activity.movedAt = 0);
             page.onActivity(activity -> assertTrue(activity.findViewById(R.id.summary_stop).performClick()));
             GuardianLogTest.until("it did not stop", () -> GuardianLog.clearingNow(context) == ClearingState.OFF);
             GuardianLogTest.until("Stop is still there", () -> {
@@ -355,6 +357,8 @@ public class ClearingTest {
                 page.onActivity(activity -> shown[0] = activity.findViewById(R.id.summary_stop).isShown());
                 return !shown[0];
             });
+            page.onActivity(activity -> assertTrue("all moved up, so a second tap can be for something else",
+                    activity.movedAt > 0));
         }
     }
 

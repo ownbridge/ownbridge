@@ -43,6 +43,7 @@ final class LineMenu {
         words.setTextColor(page.getColor(R.color.hint));
         row.addView(words);
         LinearLayout both = new LinearLayout(page);
+        both.setOrientation(SummaryCard.isLargeText(page) ? LinearLayout.VERTICAL : LinearLayout.HORIZONTAL);
         OwnerLists.Verdict now = lists.of(entry);
         addList(both, R.string.lists_white, name, OwnerLists.Verdict.WHITE, now, entry, chosen);
         if (entry.mayBeBlack()) {

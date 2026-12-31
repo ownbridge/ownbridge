@@ -355,6 +355,11 @@ public class HomeActivity extends LookedActivity {
         return desk;
     }
 
+    /** For the tests on the virtual phone, which make up the next alarm. */
+    InfoStrip infoStrip() {
+        return panel.infoStrip();
+    }
+
     /** For the tests on the virtual phone, which look at the menu of the open drawer. */
     TabDrawers tabDrawers() {
         return drawers;

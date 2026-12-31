@@ -9,15 +9,17 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import android.app.Activity;
+import android.app.AlarmManager;
 import android.app.Instrumentation;
+import android.app.PendingIntent;
 import android.content.Context;
+import android.content.Intent;
 import android.content.SharedPreferences;
 import android.os.SystemClock;
 import android.view.InputDevice;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
-import android.widget.ListView;
 import android.widget.TextView;
 
 import androidx.test.core.app.ActivityScenario;
@@ -86,6 +88,10 @@ public class KeyPagesTest {
 
     /** On the Summary's page that is behind the three dots, and on the Guardian's it is a row. */
     private void pressWidgets(Activity page) {
+        long end = SystemClock.uptimeMillis() + Waits.LONG_MS;
+        while (!page.hasWindowFocus() && SystemClock.uptimeMillis() < end) { // No finger can be sooner.
+            SystemClock.sleep(50);
+        }
         if (page instanceof SummaryActivity) {
             phone.runOnMainSync(() -> assertTrue(page.findViewById(R.id.summary_dots).performClick()));
             phone.waitForIdleSync(); // Android cannot shut a menu that it has not drawn yet.
@@ -115,6 +121,43 @@ public class KeyPagesTest {
                     assertEquals("the bar came back", View.GONE, activity.findViewById(R.id.floating_bar).getVisibility());
                 });
             }
+        }
+    }
+
+    /** The alarm is made up here, because only a clock app may set one. */
+    @Test
+    public void aTapOnTheAlarmOpensItsAppAndASwipeIsForThePanel() {
+        AlarmManager.AlarmClockInfo alarm = new AlarmManager.AlarmClockInfo(System.currentTimeMillis() + 60_000,
+                PendingIntent.getActivity(context, 7, new Intent(context, HelpActivity.class), PendingIntent.FLAG_IMMUTABLE));
+        try (ActivityScenario<HomeActivity> home = ActivityScenario.launch(HomeActivity.class)) {
+            openPanel(home);
+            home.onActivity(activity -> {
+                activity.infoStrip().showAlarm(null);
+                assertFalse("there is nothing to open", activity.findViewById(R.id.info_alarm).isClickable());
+                activity.infoStrip().showAlarm(new AlarmManager.AlarmClockInfo(1, null));
+                assertFalse("its app gave no link", activity.findViewById(R.id.info_alarm).isClickable());
+                activity.infoStrip().showAlarm(alarm);
+            });
+            for (int farDp : new int[] {200, -200}) {
+                home.onActivity(activity -> {
+                    activity.infoStrip().showAlarm(alarm);
+                    swipe(activity.findViewById(R.id.info_alarm), farDp);
+                });
+                Waits.until(home, "the swipe was lost", activity -> farDp > 0
+                        ? !activity.findViewById(R.id.panel).isShown()
+                        : activity.findViewById(R.id.panel_name).isShown());
+                SystemClock.sleep(300);
+                home.onActivity(activity -> {
+                    if (farDp < 0) {
+                        activity.findViewById(R.id.app_button).performClick();
+                    }
+                });
+                openPanel(home);
+            }
+            HelpTest.leadsTo(HelpActivity.class, home, activity -> {
+                activity.infoStrip().showAlarm(alarm);
+                return activity.findViewById(R.id.info_alarm);
+            });
         }
     }
 

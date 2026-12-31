@@ -354,4 +354,9 @@ final class AppPanel {
         List<AppEntry> found = apps.find(keys);
         return new ArrayList<>(found.subList(0, Math.min(look.mostUsedCapacity(), found.size())));
     }
+
+    /** For the tests. */
+    InfoStrip infoStrip() {
+        return infoStrip;
+    }
 }

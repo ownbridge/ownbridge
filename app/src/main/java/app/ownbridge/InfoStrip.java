@@ -263,8 +263,11 @@ final class InfoStrip {
      * link that this app gave to Android for that. So it needs no permission.
      */
     private void showAlarm() {
-        AlarmManager.AlarmClockInfo next =
-                home.getSystemService(AlarmManager.class).getNextAlarmClock();
+        showAlarm(home.getSystemService(AlarmManager.class).getNextAlarmClock());
+    }
+
+    /** @param next or null if there is none */
+    void showAlarm(AlarmManager.AlarmClockInfo next) {
         PendingIntent itsApp = next == null ? null : next.getShowIntent();
         boolean opens = itsApp != null && itsApp.isActivity();
         alarm.setOnClickListener(!opens ? null : view -> {

@@ -585,6 +585,7 @@ public class SummaryTest {
             there[0] = described(cardWith(activity, words), button) != null;
             if (!there[0]) { // Only Done is on a line that is not opened out.
                 assertTrue(cardWith(activity, words).card.performClick());
+                activity.movedAt = 0; // The test need not wait until nobody can tap by mistake.
             }
         });
         InstrumentationRegistry.getInstrumentation().waitForIdleSync();
@@ -614,6 +615,8 @@ public class SummaryTest {
         SummaryCard card = cardWith(activity, words);
         if (!card.open.hasOnClickListeners()) {
             assertTrue(card.card.performClick());
+            assertTrue("a second tap could be for a button", SystemClock.elapsedRealtime() - activity.movedAt < 500);
+            activity.movedAt = 0;
             ListView list = activity.findViewById(R.id.summary_content);
             list.measure(View.MeasureSpec.makeMeasureSpec(list.getWidth(), View.MeasureSpec.EXACTLY),
                     View.MeasureSpec.makeMeasureSpec(list.getHeight(), View.MeasureSpec.EXACTLY));
@@ -775,6 +778,33 @@ public class SummaryTest {
         }
     }
 
+    /** The time of a reminder from yesterday is long. It must not push out whose it is. */
+    @Test
+    public void aLongTimeLeavesRoomForTheName() throws Exception {
+        post(chat("anna", false, message("Anna", "Hello")));
+        look();
+        long due = System.currentTimeMillis() - 26 * SummaryBook.HOUR_MS;
+        assertEquals("", GuardianLogTest.change(done -> GuardianLog.changeSummary(context,
+                summary -> summary.later(everyMark(summary), due), done)));
+        GuardianLogTest.until("it did not come back", () -> look().lines.reminders.size() > 0);
+        try (ActivityScenario<SummaryActivity> page = ActivityScenario.launch(SummaryActivity.class)) {
+            TextView name = shows(page, "“Anna”");
+            page.onActivity(activity -> assertTrue("no room for the name: " + name.getWidth(), name.getWidth()
+                    >= name.getPaint().measureText("“Anna”")));
+        }
+    }
+
+    @Test
+    public void quietHasAButtonAndAsksForHowLong() throws Exception {
+        post(as("com.android.settings", "s", builder().setContentTitle("Phone").setContentText("Look here")));
+        look();
+        String name = GuardianLogActivity.nameOf(context.getPackageManager(), "com.android.settings");
+        try (ActivityScenario<SummaryActivity> page = ActivityScenario.launch(SummaryActivity.class)) {
+            press(page, "“Look here”", context.getString(R.string.summary_more_quiet, OneLine.inQuotes(name)));
+            GuardianLogTest.until("it does not ask for how long", () -> dialogOf(page, 3));
+        }
+    }
+
     /** The icon in the bar has the number of the page, and opens the page. */
     @Test
     public void theIconInTheBarCountsAndOpensThePage() throws Exception {
@@ -786,8 +816,11 @@ public class SummaryTest {
                     plural(R.plurals.summary_on_the_bar, look().lines.waiting())));
             HelpTest.leadsTo(SummaryActivity.class, home, activity -> activity.findViewById(R.id.tab_summary));
             assertEquals("", GuardianLogTest.change(done -> GuardianLog.eraseSummary(context, done)));
-            GuardianLogTest.until("it still counts", () -> look().lines.waiting() > 0
-                    || onTheBar(home).equals(context.getString(R.string.summary)));
+            GuardianLogTest.until("it still counts", () -> {
+                int left = look().lines.waiting(); // The virtual phone's own apps can have something too.
+                return onTheBar(home).equals(left == 0 ? context.getString(R.string.summary)
+                        : plural(R.plurals.summary_on_the_bar, left));
+            });
         }
     }
 

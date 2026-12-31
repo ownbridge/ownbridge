@@ -207,14 +207,26 @@ public final class SummaryActivity extends LookedActivity {
         stopLine.setPaddingRelative(px(14), 0, px(4), 0);
         stopLine.setBackground(SummaryCard.slice(this, true, true));
         stopWords = text(13, R.color.text);
-        stopLine.addView(stopWords, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        if (SummaryCard.isLargeText(this)) { // No room beside each other.
+            stopLine.setOrientation(LinearLayout.VERTICAL);
+            stopLine.setGravity(Gravity.START);
+            stopLine.setPaddingRelative(px(14), px(8), px(4), 0);
+            stopLine.addView(stopWords);
+        } else {
+            stopLine.addView(stopWords, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        }
         Button stop = new Button(this, null, android.R.attr.borderlessButtonStyle);
         stop.setId(R.id.summary_stop);
         stop.setText(R.string.clearing_stop);
         stop.setAllCaps(false);
         stop.setTextColor(getColor(R.color.text));
         stop.setPaintFlags(stop.getPaintFlags() | Paint.UNDERLINE_TEXT_FLAG);
-        stop.setOnClickListener(view -> ClearingActivity.stopNow(this, this::refresh));
+        stop.setOnClickListener(view -> ClearingActivity.stopNow(this, () -> {
+            if (!ClearingActivity.canBeStopped(this)) {
+                Toast.makeText(this, R.string.clearing_stop_summary, Toast.LENGTH_LONG).show(); // It ends Quiet too.
+            }
+            refresh();
+        }));
         stopLine.addView(stop);
         FrameLayout place = new FrameLayout(this);
         place.setPadding(px(8), 0, px(8), 0);
@@ -238,7 +250,11 @@ public final class SummaryActivity extends LookedActivity {
     @Override
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
-        page.setSelection(0);
+        if (page.isInTouchMode()) {
+            page.setSelection(0);
+        } else { // With a keyboard only a line can be selected, and what is above it must be seen too.
+            page.setSelectionFromTop(page.getHeaderViewsCount(), top.getHeight());
+        }
     }
 
     /** Opens the page at the part with what comes back later. */
@@ -570,6 +586,7 @@ public final class SummaryActivity extends LookedActivity {
         undo.setText(R.string.summary_undo);
         undo.setTextColor(getColor(R.color.text));
         undo.setOnClickListener(view -> takeBack(marks));
+        CoveredTaps.guard(undo);
         undoBar.addView(undo);
         undoBar.setVisibility(View.VISIBLE);
     }
@@ -722,9 +739,12 @@ public final class SummaryActivity extends LookedActivity {
     // ---- The top of the page --------------------------------------------------------------
 
     private void render() {
+        int linesBefore = top.getChildCount();
         top.removeAllViews();
         clearingDrawn = ClearingActivity.standing(this);
-        stopLine.setVisibility(ClearingActivity.canBeStopped(this) ? View.VISIBLE : View.GONE);
+        int stop = ClearingActivity.canBeStopped(this) ? View.VISIBLE : View.GONE;
+        boolean moved = stopLine.getVisibility() != stop;
+        stopLine.setVisibility(stop);
         stopWords.setText(wordsFor(InfoStrip.clearingNow(this)));
         GuardianState.Status guardian = Guardian.status(this);
         News news = InfoStrip.newsNow(this, guardian);
@@ -773,7 +793,8 @@ public final class SummaryActivity extends LookedActivity {
         count.setText(howMuch(allKnown));
         List<Object> before = list.standing();
         list.show(look == null ? SummaryLines.none() : look.lines);
-        if (!before.isEmpty() && !before.equals(list.standing())) {
+        moved |= linesBefore != top.getChildCount(); // Then all that stands under it is in another place.
+        if (!before.isEmpty() && (moved || !before.equals(list.standing()))) {
             movedAt = SystemClock.elapsedRealtime();
         }
     }
@@ -848,6 +869,7 @@ public final class SummaryActivity extends LookedActivity {
         } else if (row.line != null && !opened.remove(row.line.key)) {
             opened.add(row.line.key);
         }
+        movedAt = SystemClock.elapsedRealtime(); // Its buttons can come right under the finger.
         list.show(look.lines);
     }
 
@@ -1007,7 +1029,8 @@ public final class SummaryActivity extends LookedActivity {
                 case 2:
                     SummaryHeading heading = reused != null ? (SummaryHeading) reused
                             : new SummaryHeading(SummaryActivity.this, rows);
-                    heading.show(row.heading, row.canBeFolded ? Integer.toString(row.count) : "", saysCount(row),
+                    heading.show(row.heading, row.canBeFolded ? Integer.toString(row.count) : "",
+                            row.canBeFolded ? saysCount(row) : "",
                             row.note, row.canBeFolded, row.folded, () -> tap(row));
                     int many = row.all.size();
                     SummaryCard.show(heading.done, R.drawable.ic_done_all, getResources().getQuantityString(
@@ -1122,6 +1145,9 @@ public final class SummaryActivity extends LookedActivity {
             if (line.fresh > 0 && line.remindAt() != 0) {
                 all.add(getResources().getQuantityString(R.plurals.summary_comes_back, line.later().size(),
                         line.later().size(), clock(line.remindAt())));
+            }
+            if (inFull && (line.isReminder || line.fresh == 0 && line.remindAt() != 0)) {
+                all.add(getString(R.string.summary_sent, when(line.front()))); // Beside the name is the reminder.
             }
             String special = open && !inFull ? "" : special(line.front(), false);
             if (!special.isEmpty()) {

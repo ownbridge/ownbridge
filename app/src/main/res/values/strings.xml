@@ -280,6 +280,8 @@
     <string name="summary_count_for_you">%1$d for you</string>
     <!-- In the line at the top of the Summary. The second number has the first in it. -->
     <string name="summary_count_both">%1$d for you · %2$d new</string>
+    <!-- When the message itself was sent, on a line that says when its reminder is. -->
+    <string name="summary_sent">sent %1$s</string>
     <string name="summary_tools">Tools and settings</string>
     <!-- Beside "Stop clearing now". -->
     <string name="summary_clearing_on">Clearing is on</string>
@@ -707,7 +709,6 @@
     <string name="summary_cleared_meanwhile">Cleared from your screen while the Summary may not be complete: %1$s. Look in those apps.</string>
     <!-- Clearing: all that is not important by the owner's lists goes from the screen. -->
     <string name="clearing">Clear what is not important</string>
-    <string name="clearing_summary">Only what matters to you rings. The rest waits in the Summary.</string>
     <string name="clearing_intro">What is on your white list rings and stays on your screen. So do calls, alarms, reminders and appointments, login codes and what is going on. All the rest goes off your screen and waits in the Summary. You may still hear the very start of a sound.\n\nAndroid cannot put back what was cleared. It is in the Summary for 7 days, and in its own app.</string>
     <string name="clearing_on">On</string>
     <string name="clearing_off">Off</string>

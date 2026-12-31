@@ -27,6 +27,8 @@ final class SummaryCard extends FrameLayout {
     private static final int CORNER_DP = 16;
     /** From here on the time no longer fits beside the name, so it goes under it. */
     private static final float LARGE_TEXT = 1.3f;
+    /** So does a longer one, such as that of a reminder from yesterday, or there would be no room for the name. */
+    private static final int LONGEST_BESIDE = 30;
 
     final ImageButton done;
     final ImageButton open;
@@ -38,6 +40,7 @@ final class SummaryCard extends FrameLayout {
     /** What was done with it during this visit. */
     final ActedStrip acted;
     private final ImageView icon;
+    private final LinearLayout nameLine;
     private final TextView name;
     private final TextView about;
     private final TextView words;
@@ -65,7 +68,10 @@ final class SummaryCard extends FrameLayout {
         name = text(14, R.color.text, 1);
         name.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         about = text(12, R.color.hint, 1);
-        column.addView(nameWithTime(context), new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT,
+        nameLine = new LinearLayout(context);
+        nameLine.addView(name);
+        nameLine.addView(about);
+        column.addView(nameLine, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT));
         words = text(13, R.color.text, 1);
         note = text(12, R.color.hint, 2);
@@ -91,23 +97,16 @@ final class SummaryCard extends FrameLayout {
     }
 
     static boolean isLargeText(Context context) {
-        return context.getResources().getConfiguration().fontScale > LARGE_TEXT;
+        return context.getResources().getConfiguration().fontScale >= LARGE_TEXT;
     }
 
-    /** If both do not fit, the name gets shorter and not the time: only the name has weight, and there is no room left over. */
-    private LinearLayout nameWithTime(Context context) {
-        LinearLayout line = new LinearLayout(context);
-        if (isLargeText(context)) {
-            line.setOrientation(LinearLayout.VERTICAL);
-            line.addView(name);
-            line.addView(about);
-            return line;
-        }
-        line.addView(name, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
-        about.setPaddingRelative(px(6), 0, 0, 0);
-        line.addView(about);
-        return line;
+    /** Beside the name, the name gets shorter if both do not fit: only that has weight, and there is no room left over. */
+    private void putTime(boolean under) {
+        nameLine.setOrientation(under ? LinearLayout.VERTICAL : LinearLayout.HORIZONTAL);
+        name.setLayoutParams(new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT, under ? 0 : 1));
+        about.setMaxLines(under ? 2 : 1);
+        about.setPaddingRelative(under ? 0 : px(6), 0, 0, 0);
     }
 
     /**
@@ -136,6 +135,7 @@ final class SummaryCard extends FrameLayout {
         icon.setContentDescription(app.equals(title) ? null : app); // Or it is read out twice.
         name.setText(title);
         about.setText(when);
+        putTime(isLargeText(getContext()) || when.length() > LONGEST_BESIDE);
         words.setMaxLines(mostLines);
         fill(words, newest);
         fill(note, more);
