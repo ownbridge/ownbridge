@@ -10,6 +10,12 @@ The layout follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
 ### Added
 
 - For the makers, and not part of a release: a test bench, a side app in the repository that tries AIs on made-up lists. For notifications it asks for one of five steps, from junk to act now. It fetches open models in the background, on a page that shows how far each is and why one failed. OwnBridge and Comms do not use it and do not change.
+- A small clock on the home screen, at the top left, as long as a reminder waits: on the icon of the app whose message comes back first, with a number if there are more. A tap opens the Summary at Later. It shows no name and no words.
+
+## [0.3.207] - 2026-12-30
+
+### Added
+
 - Quiet: silence one app for 1, 4 or 8 hours. What it sends goes off your screen and waits in the Summary. You may still hear the very start of a sound, and the page says how long the last one took. Calls, alarms, login codes and what is going on still come through. You find it on the Guardian's page and under the three dots of a line in the Summary.
 - Quiet goes over your white list, and OwnBridge says so when you choose. It ends by itself, also after a restart. Stop never asks for anything.
 - "Zzz" on the home screen, at the top left, as long as an app is on Quiet. A tap shows the time that is left, and Stop.

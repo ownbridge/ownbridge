@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A clock, small enough to stand beside a number: a ring and two hands. Without the blue fold of the bigger drawings,
+     which nobody could see at this size. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="12dp" android:height="12dp"
+    android:viewportWidth="12" android:viewportHeight="12">
+    <path android:strokeColor="@color/text" android:strokeWidth="1.3"
+        android:pathData="M6 1A5 5 0 1 1 6 11A5 5 0 1 1 6 1Z" />
+    <path android:strokeColor="@color/text" android:strokeWidth="1.3"
+        android:strokeLineCap="round" android:strokeLineJoin="round"
+        android:pathData="M6 3.4L6 6L7.9 7.1" />
+</vector>

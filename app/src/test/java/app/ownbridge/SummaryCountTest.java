@@ -6,6 +6,7 @@ import static org.junit.Assert.assertEquals;
 
 import org.junit.Test;
 
+import java.util.Arrays;
 import java.util.Collections;
 
 public class SummaryCountTest {
@@ -51,6 +52,47 @@ public class SummaryCountTest {
         SummaryCount count = SummaryCount.of(lines, false);
         assertEquals(SummaryCount.Says.FOR_YOU, count.says(GuardianState.Status.AWAKE, true));
         assertEquals(1, count.forYou);
+    }
+
+    private static SummaryCount ofItems(SummaryItem... newestFirst) {
+        return SummaryCount.of(new SummaryLines(Arrays.asList(newestFirst), OwnerLists.NONE), false);
+    }
+
+    /** For the sign on the home screen. */
+    @Test
+    public void theReminderThatComesFirstIsKnownAndHowManyThereAre() {
+        SummaryItem mail = SummaryBookTest.item("mail", "One", 1);
+        SummaryItem chat = SummaryBookTest.item("chat", "Two", 2);
+        SummaryItem shop = SummaryBookTest.item("shop", "Three", 3);
+        SummaryCount none = ofItems(shop, chat.asSeen(), mail.asDone(5));
+        assertEquals(0, none.reminders);
+        assertEquals(0, none.remindAt);
+        assertEquals("", none.remindApp);
+
+        SummaryCount two = ofItems(shop, chat.asLater(2_000), mail.asLater(1_000));
+        assertEquals(2, two.reminders);
+        assertEquals("mail", two.remindApp);
+        assertEquals(1_000, two.remindAt);
+        assertEquals("what is in Later does not wait", 1, two.waiting);
+
+        SummaryCount together = ofItems(shop, chat.asLater(1_000), mail.asLater(1_000));
+        assertEquals("the same time is one reminder", 1, together.reminders);
+        assertEquals("the newest of them", "chat", together.remindApp);
+    }
+
+    /** Then it is on a line higher up on the page, and it still comes back. */
+    @Test
+    public void aReminderOnALineWithSomethingNewCountsToo() {
+        SummaryCount count = ofItems(SummaryBookTest.item("mail", "New", 2),
+                SummaryBookTest.item("mail", "Old", 1).asLater(1_000));
+        assertEquals(1, count.reminders);
+        assertEquals("mail", count.remindApp);
+    }
+
+    @Test
+    public void nothingIsSaidAboutRemindersThatNobodyCouldLookFor() {
+        assertEquals(0, SummaryCount.NOT_KNOWN.reminders);
+        assertEquals(0, SummaryCount.NOTHING_KEPT.reminders);
     }
 
     @Test
