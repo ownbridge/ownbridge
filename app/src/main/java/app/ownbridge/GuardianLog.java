@@ -58,6 +58,8 @@ final class GuardianLog {
     /** What the Summary's page shows. */
     static final class SummaryLook {
         SummaryLines lines = SummaryLines.none();
+        /** Those lines were really read. Something else can still be in trouble. */
+        boolean wasRead;
         int over;
         int damagedPages;
         /** Something may have come in that is not here. */
@@ -195,6 +197,7 @@ final class GuardianLog {
                     look.lists = log.book().lists();
                     look.lines = summary.lines(System.currentTimeMillis(), log.book().rules(),
                             log.book().lists());
+                    look.wasRead = true;
                     look.listsKnown = log.book().lists() != null;
                     look.listsChosen = look.listsKnown && log.book().lists().chosen();
                     look.over = summary.over() + QUEUE.turnedAway();

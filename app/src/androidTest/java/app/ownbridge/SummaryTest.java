@@ -720,10 +720,8 @@ public class SummaryTest {
     }
 
     List<SummaryLines.Line> of(String app) throws InterruptedException {
-        SummaryLines lines = look().lines;
         List<SummaryLines.Line> found = new ArrayList<>();
-        for (List<SummaryLines.Line> each : java.util.Arrays.asList(lines.forYou, lines.peopleAndApps,
-                lines.theRest, lines.later, lines.seen)) {
+        for (List<SummaryLines.Line> each : look().lines.all()) {
             each.stream().filter(line -> line.app.equals(app)).forEach(found::add);
         }
         return found;

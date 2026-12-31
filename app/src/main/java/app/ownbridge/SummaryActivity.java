@@ -235,7 +235,7 @@ public final class SummaryActivity extends LookedActivity {
             if (!isDestroyed()) {
                 look = found;
                 QuietTimes quiet = GuardianLog.quietNow(this);
-                if (look.trouble.isEmpty()) { // Otherwise what is not there may only be out of reach.
+                if (look.wasRead || look.trouble.isEmpty()) { // Otherwise what is not there may only be out of reach.
                     acted.keepWhatHolds(look.lines, app -> quiet != null && quiet.has(app), look.lists);
                 }
                 if (goToLater) {

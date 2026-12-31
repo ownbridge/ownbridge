@@ -18,7 +18,7 @@ The layout follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
 ### Changed
 
 - If a chat has a reminder and something else that is new, it has two lines.
-- A reminder that has come back counts as "for you".
+- A reminder that has come back counts as "for you". If you swipe the notification of its message away, or read it in its own app, the reminder stays. Only you end it, in the Summary.
 - The Summary is saved in a new form. Before you go back to an older version, tap Erase the Summary, because that version cannot read it.
 
 ## [0.3.213] - 2026-12-31

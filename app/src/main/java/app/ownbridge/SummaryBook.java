@@ -325,7 +325,7 @@ final class SummaryBook {
         // Its app gives no time, so only a pause tells that somebody sent the same words again.
         boolean afterAPause = alone && item.markWithoutTime != 0 && isAfterAPause(item, item.markWithoutTime, before);
         if (alone && item.markWithoutTime != 0 && !item.own && (appeared && isSentAgain(item, before)
-                || (afterAPause || toClear) && before.stream().noneMatch(SummaryItem::waits))) {
+                || (afterAPause || toClear) && before.stream().noneMatch(SummaryBook::standsForAnother))) {
             SummaryItem anew = item.sentAnew();
             if (!knowsMark(anew.mark)) {
                 remember(anew);
@@ -406,6 +406,14 @@ final class SummaryBook {
     }
 
     /**
+     * It is new, so the same words again say nothing more. But not a reminder that came: that is about the first time,
+     * and somebody who writes the same again must be seen.
+     */
+    private static boolean standsForAnother(SummaryItem item) {
+        return item.waits() && !item.isBack();
+    }
+
+    /**
      * For words without a time to tell them apart: not if they are here and still wait. Those in
      * Later do not count: Android puts the same words in the place of any that it hides. What was found on waking can
      * be the old one, unless it was posted later than any that was seen.
@@ -413,7 +421,7 @@ final class SummaryBook {
     private boolean isSentAgain(SummaryItem item, List<SummaryItem> before) {
         boolean later = !before.isEmpty();
         for (SummaryItem each : before) {
-            if (each.waits()) {
+            if (standsForAnother(each)) {
                 return false;
             }
             later &= item.sent > each.sent;

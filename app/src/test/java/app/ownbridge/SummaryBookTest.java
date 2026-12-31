@@ -953,6 +953,26 @@ public class SummaryBookTest {
         assertEquals("what else was new is seen", 1, lines().waiting());
     }
 
+    /** An app that gives no times. The second time must be seen, and the reminder is about the first. */
+    @Test
+    public void theSameWordsSentAgainAreNewBesideAReminderThatCame() {
+        Notice first = chat("chat", "a", false, from("Anna", "Call me", 0));
+        take(first);
+        book.later(line("chat").waiting(), NOW + HOUR);
+        book.due(NOW + HOUR);
+        seen(first);
+        Notice again = new Notice(first.app, first.key, NOW + 5 * HOUR);
+        again.category = "msg";
+        again.title = "Anna";
+        again.chatId = first.chatId;
+        again.messages.addAll(first.messages);
+        take(again);
+        assertEquals(1, lines().reminders.size());
+        assertEquals(1, lines().peopleAndApps.size());
+        take(again);
+        assertEquals("and that is one", 2, lines().waiting());
+    }
+
     /** Undo on a line that was in Later: it goes back there, and does not become new. */
     @Test
     public void undoPutsWhatWasInLaterBackThereForTheSameTime() {
