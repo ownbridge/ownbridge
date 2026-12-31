@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Remind me later: a clock, with its hands folded. A draft by Claude, until the maintainer draws one. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp"
+    android:viewportWidth="24" android:viewportHeight="24">
+    <path android:strokeColor="@color/art_ink" android:strokeWidth="2.2"
+        android:pathData="M12 3.5A8.5 8.5 0 1 1 12 20.5A8.5 8.5 0 1 1 12 3.5Z" />
+    <path android:strokeColor="@color/art_blue" android:strokeWidth="2.2"
+        android:pathData="M12 7.5L12 12.6L15.8 14.8" />
+</vector>

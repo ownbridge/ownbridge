@@ -271,7 +271,9 @@ public class OwnNoticesTest {
             remindInAnHour(page);
             GuardianLogTest.until("it is not in Later", () -> summary.only(CHAT).later().size() == 1);
             SystemClock.sleep(1_000);
-            choose(page, 5, 1); // Another time, bring it back now, the chat, the app, Android's page.
+            SummaryTest.press(page, "“Hello”", context.getString(R.string.summary_more));
+            GuardianLogTest.until("it cannot be brought back",
+                    () -> SummaryTest.inMenu(page, context.getString(R.string.summary_not_later), true));
             GuardianLogTest.until("it did not come back", () -> summary.only(CHAT).fresh == 1);
         }
     }
@@ -377,6 +379,13 @@ public class OwnNoticesTest {
                 new Intent(context, SummaryActivity.class).putExtra(SummaryActivity.AT_LATER, true))) {
             GuardianLogTest.until("it is not at Later", () -> seesNow(page, later));
         }
+        InstrumentationRegistry.getInstrumentation().setInTouchMode(false); // As with a keyboard.
+        try (ActivityScenario<SummaryActivity> page = ActivityScenario.launch(
+                new Intent(context, SummaryActivity.class).putExtra(SummaryActivity.AT_LATER, true))) {
+            GuardianLogTest.until("with a keyboard it is not at Later", () -> seesNow(page, later));
+        } finally {
+            InstrumentationRegistry.getInstrumentation().setInTouchMode(true);
+        }
     }
 
     /** Without scrolling to it. */
@@ -388,18 +397,9 @@ public class OwnNoticesTest {
     }
 
     private void remindInAnHour(ActivityScenario<SummaryActivity> page) throws Exception {
-        choose(page, 4, 0);
+        SummaryTest.press(page, "“Hello”", context.getString(R.string.summary_remind));
         GuardianLogTest.until("it does not ask when", () -> SummaryTest.dialogOf(page, 3));
         page.onActivity(OwnNoticesTest::pressFirst);
-    }
-
-    private void choose(ActivityScenario<SummaryActivity> page, int of, int which) throws Exception {
-        SummaryTest.press(page, "“Hello”", context.getString(R.string.summary_more));
-        GuardianLogTest.until("no menu", () -> SummaryTest.dialogOf(page, of));
-        page.onActivity(activity -> {
-            ListView choices = activity.questions.question.getListView();
-            choices.performItemClick(choices.getChildAt(which), which, which);
-        });
     }
 
     private static void pressFirst(SummaryActivity activity) {

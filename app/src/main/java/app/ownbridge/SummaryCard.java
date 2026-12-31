@@ -16,86 +16,133 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 
 /**
- * One line of the Summary as a card: a small word on top that says which app and when, with the buttons beside it,
- * then the name, the newest words, and how many there are. It only shows. {@link SummaryActivity} says what.
+ * One line of the Summary: the icon of its app, the name with the time beside it, the newest words, and Done. Opened
+ * out it also has its other buttons. The lines of one part stand together as one card, so each draws its slice of
+ * that. It only shows. {@link SummaryActivity} says what.
  *
  * <p>The words of others stand in views of their own, between quotes, so they cannot pass for ours. The buttons are
  * drawings in our own ink, because colour is only for status.
  */
 final class SummaryCard extends FrameLayout {
-    private static final int CORNER_DP = 20;
+    private static final int CORNER_DP = 16;
+    /** From here on the time no longer fits beside the name, so it goes under it. */
+    private static final float LARGE_TEXT = 1.3f;
+    /** So does a longer one, such as that of a reminder from yesterday, or there would be no room for the name. */
+    private static final int LONGEST_BESIDE = 22;
 
-    final ImageButton open;
     final ImageButton done;
+    final ImageButton open;
+    final ImageButton later;
+    final ImageButton quiet;
     final ImageButton more;
     /** What answers a tap that is on none of the buttons. */
     final LinearLayout card;
     /** What was done with it during this visit. */
     final ActedStrip acted;
     private final ImageView icon;
-    private final TextView tag;
+    private final LinearLayout nameLine;
     private final TextView name;
-    private final TextView from;
+    private final TextView about;
     private final TextView words;
-    private final TextView counts;
+    private final TextView note;
+    private final LinearLayout tools;
 
     SummaryCard(Context context, SettingsRows rows) {
         super(context);
-        setPaddingRelative(px(16), px(4), px(16), px(4));
         card = new LinearLayout(context);
         card.setOrientation(LinearLayout.VERTICAL);
-        card.setPaddingRelative(px(16), px(4), px(4), px(14));
-        card.setBackground(ground(context));
         card.setClipToOutline(true); // Keeps the ripple of a press inside the corners.
         card.setForeground(context.getDrawable(rows.ripple(android.R.attr.selectableItemBackground)));
         addView(card);
 
-        LinearLayout top = new LinearLayout(context);
-        top.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout head = new LinearLayout(context);
         icon = new ImageView(context);
-        LinearLayout.LayoutParams place = new LinearLayout.LayoutParams(px(20), px(20));
-        place.setMarginEnd(px(8));
-        top.addView(icon, place);
-        tag = text(12, R.color.hint, 1);
-        top.addView(tag, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
-        open = button(top, rows);
-        done = button(top, rows);
-        more = button(top, rows);
-        card.addView(top);
-
-        name = text(16, R.color.text, 2);
+        LinearLayout.LayoutParams place = new LinearLayout.LayoutParams(px(26), px(26));
+        place.setMargins(0, px(11), 0, 0);
+        place.setMarginStart(px(12));
+        place.setMarginEnd(px(10));
+        head.addView(icon, place);
+        LinearLayout column = new LinearLayout(context);
+        column.setOrientation(LinearLayout.VERTICAL);
+        column.setPaddingRelative(0, px(9), px(4), px(9));
+        name = text(14, R.color.text, 1);
         name.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
-        from = text(14, R.color.text, 1);
-        words = text(14, R.color.text, 2);
-        counts = text(12, R.color.hint, 2);
-        for (TextView each : new TextView[] {name, from, words, counts}) {
-            each.setPaddingRelative(0, px(2), px(12), 0);
-            card.addView(each);
-        }
+        about = text(12, R.color.hint, 1);
+        nameLine = new LinearLayout(context);
+        nameLine.addView(name);
+        nameLine.addView(about);
+        column.addView(nameLine, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT));
+        words = text(13, R.color.text, 1);
+        note = text(12, R.color.hint, 2);
+        column.addView(words);
+        column.addView(note);
+        head.addView(column, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        done = button(head, rows);
+        card.addView(head);
+
+        tools = new LinearLayout(context);
+        tools.setGravity(Gravity.END);
+        open = button(tools, rows);
+        later = button(tools, rows);
+        quiet = button(tools, rows);
+        more = button(tools, rows);
+        card.addView(tools);
         acted = new ActedStrip(context);
+        acted.setPaddingRelative(px(48), 0, px(4), 0);
         card.addView(acted);
-        for (View each : new View[] {card, open, done, more}) {
+        for (View each : new View[] {card, open, done, later, quiet, more}) {
             CoveredTaps.guard(each);
         }
     }
 
-    /** What every card stands on. */
-    static GradientDrawable ground(Context context) {
+    static boolean isLargeText(Context context) {
+        return context.getResources().getConfiguration().fontScale >= LARGE_TEXT;
+    }
+
+    /** Beside the name, the name gets shorter if both do not fit: only that has weight, and there is no room left over. */
+    private void putTime(boolean under) {
+        nameLine.setOrientation(under ? LinearLayout.VERTICAL : LinearLayout.HORIZONTAL);
+        name.setLayoutParams(new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT, under ? 0 : 1));
+        about.setMaxLines(under ? 2 : 1);
+        about.setPaddingRelative(under ? 0 : px(6), 0, 0, 0);
+    }
+
+    /**
+     * A slice of the card on which the lines of a part stand together.
+     *
+     * @param first it has the round corners at the top
+     * @param last it has those at the bottom
+     */
+    static GradientDrawable slice(Context context, boolean first, boolean last) {
+        float round = CORNER_DP * context.getResources().getDisplayMetrics().density;
+        float top = first ? round : 0;
+        float bottom = last ? round : 0;
         GradientDrawable ground = new GradientDrawable();
         ground.setColor(context.getColor(R.color.card));
-        ground.setCornerRadius(CORNER_DP * context.getResources().getDisplayMetrics().density);
+        ground.setCornerRadii(new float[] {top, top, top, top, bottom, bottom, bottom, bottom});
         return ground;
     }
 
-    /** Words that are empty take no room. */
-    void show(Drawable drawing, String about, String title, String sender, String newest, String howMany) {
+    /**
+     * @param app read out for the drawing, because nothing else may say which app it is
+     * @param mostLines of the newest words
+     */
+    void show(Drawable drawing, String app, String title, String when, CharSequence newest, int mostLines, String more) {
         icon.setImageDrawable(drawing);
-        icon.setVisibility(drawing == null ? GONE : VISIBLE);
-        fill(tag, about);
-        fill(name, title);
-        fill(from, sender);
+        icon.setVisibility(drawing == null ? INVISIBLE : VISIBLE);
+        icon.setContentDescription(app.equals(title) ? null : app); // Or it is read out twice.
+        name.setText(title);
+        about.setText(when);
+        putTime(isLargeText(getContext()) || when.length() > LONGEST_BESIDE);
+        words.setMaxLines(mostLines);
         fill(words, newest);
-        fill(counts, howMany);
+        fill(note, more);
+    }
+
+    void showTools(boolean on) {
+        tools.setVisibility(on ? VISIBLE : GONE);
     }
 
     /** What a button is now, or that it is not there. The words are for a long press and for a screen reader. */
@@ -107,15 +154,15 @@ final class SummaryCard extends FrameLayout {
         button.setOnClickListener(pressed == null ? null : view -> pressed.run());
     }
 
-    private static void fill(TextView view, String text) {
+    private static void fill(TextView view, CharSequence text) {
         view.setText(text);
-        view.setVisibility(text.isEmpty() ? GONE : VISIBLE);
+        view.setVisibility(text.length() == 0 ? GONE : VISIBLE);
     }
 
-    private ImageButton button(LinearLayout top, SettingsRows rows) {
+    private ImageButton button(LinearLayout line, SettingsRows rows) {
         ImageButton button = new ImageButton(getContext());
         button.setBackgroundResource(rows.ripple(android.R.attr.selectableItemBackgroundBorderless));
-        top.addView(button, new LinearLayout.LayoutParams(px(48), px(48)));
+        line.addView(button, new LinearLayout.LayoutParams(px(48), px(48)));
         return button;
     }
 

@@ -24,10 +24,13 @@ Wire.java Slip 1
 AppMenu.java startShortcut 1
 # The page of Comms where the owner puts in the key. Comms makes the link.
 CommsActivity.java startIntentSender 1
-# From a line of the Summary, only when the owner taps Open or More: the app's own link from its notification, the
+# A link that another app made and gave to Android, only when the owner taps: Open on a line of the Summary follows the
+# app's own link from its notification, and a tap on the next alarm the link of the clock app that set it. OwnBridge
+# puts nothing in either.
+LinkOpener.java startIntentSender 1
+# From a line of the Summary, only when the owner taps Open or More: the
 # shortcut of a chat by the id its app gave it, and Android's own page with the notifications of that app. OwnBridge
 # opens them as they are and puts no words in them.
-SummaryOpener.java startIntentSender 1
 SummaryOpener.java startShortcut 1
 SummaryOpener.java ACTION_APP_NOTIFICATION_SETTINGS 1
 # Android's own page with the notifications of OwnBridge itself, when the owner wants ours and Android does not allow them.

@@ -11,7 +11,11 @@
     <item name="layout_file_content" type="id" />
     <!-- The list of rows in the Guardian's page. -->
     <item name="guardian_content" type="id" />
-    <!-- The list of rows in the Summary's page. -->
+    <!-- The Summary's page, its line at the top with what is in it, and its list. -->
+    <item name="summary_page" type="id" />
+    <item name="summary_count" type="id" />
+    <item name="summary_dots" type="id" />
+    <item name="summary_stop" type="id" />
     <item name="summary_content" type="id" />
     <!-- The bar under it with Undo, after Done. -->
     <item name="summary_undo" type="id" />

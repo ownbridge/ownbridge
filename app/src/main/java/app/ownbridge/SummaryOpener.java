@@ -3,14 +3,10 @@
 package app.ownbridge;
 
 import android.app.Activity;
-import android.app.ActivityOptions;
 import android.app.PendingIntent;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
-import android.content.IntentSender;
 import android.content.pm.LauncherApps;
-import android.os.Build;
-import android.os.Bundle;
 import android.os.Process;
 import android.provider.Settings;
 
@@ -40,25 +36,10 @@ final class SummaryOpener {
 
     Opened open(SummaryLines.Line line) {
         PendingIntent link = GuardianLog.links().to(line.front().mark);
-        if (link != null && openLink(link) || openChat(line)) {
+        if (link != null && LinkOpener.open(page, link) || openChat(line)) {
             return Opened.THE_PLACE;
         }
         return openApp(line.app) ? Opened.ONLY_THE_APP : Opened.NOTHING;
-    }
-
-    private boolean openLink(PendingIntent link) {
-        Bundle options = null;
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-            // Without this, Android 14 and later open nothing, and do not say so.
-            options = ActivityOptions.makeBasic().setPendingIntentBackgroundActivityStartMode(
-                    ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED).toBundle();
-        }
-        try {
-            page.startIntentSender(link.getIntentSender(), null, 0, 0, 0, options);
-            return true;
-        } catch (IntentSender.SendIntentException | RuntimeException takenBack) {
-            return false;
-        }
     }
 
     private boolean openChat(SummaryLines.Line line) {

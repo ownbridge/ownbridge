@@ -4,6 +4,7 @@ package app.ownbridge;
 
 import android.app.Activity;
 import android.app.AlarmManager;
+import android.app.PendingIntent;
 import android.content.Context;
 import android.content.Intent;
 import android.text.format.DateFormat;
@@ -12,6 +13,7 @@ import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextClock;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import java.text.SimpleDateFormat;
 import java.util.Date;
@@ -91,9 +93,10 @@ final class InfoStrip {
         return place;
     }
 
-    /** The four places and the box take touches for their tap, so they hand the panel its swipes. */
+    /** The alarm, the four places and the box take touches for their tap, so they hand the panel its swipes. */
     void passSwipesTo(SwipeListener.Gestures panel) {
         newsBox.setOnTouchListener(new SwipeListener(home, false, panel));
+        alarm.setOnTouchListener(new SwipeListener(home, false, panel));
         for (int i = 0; i < services.getChildCount(); i++) {
             services.getChildAt(i).setOnTouchListener(new SwipeListener(home, false, panel));
         }
@@ -255,10 +258,25 @@ final class InfoStrip {
         }
     }
 
-    /** A small alarm clock and the time. A screen reader says "Alarm" instead. */
+    /**
+     * A small alarm clock and the time. A screen reader says "Alarm" instead. A tap opens the app that set it, with the
+     * link that this app gave to Android for that. So it needs no permission.
+     */
     private void showAlarm() {
-        AlarmManager.AlarmClockInfo next =
-                home.getSystemService(AlarmManager.class).getNextAlarmClock();
+        showAlarm(home.getSystemService(AlarmManager.class).getNextAlarmClock());
+    }
+
+    /** @param next or null if there is none */
+    void showAlarm(AlarmManager.AlarmClockInfo next) {
+        PendingIntent itsApp = next == null ? null : next.getShowIntent();
+        boolean opens = itsApp != null && itsApp.isActivity();
+        alarm.setOnClickListener(!opens ? null : view -> {
+            if (strip.isShown() && !LinkOpener.open(home, itsApp)) {
+                Toast.makeText(home, R.string.cannot_open, Toast.LENGTH_SHORT).show();
+            }
+        });
+        alarm.setClickable(opens);
+        alarm.setBackgroundResource(opens ? R.drawable.place_press : 0);
         if (next == null) {
             alarm.setCompoundDrawablesRelativeWithIntrinsicBounds(0, 0, 0, 0);
             alarm.setText(R.string.no_alarm);

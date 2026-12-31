@@ -10,57 +10,71 @@ import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
-/** The name of a part of the Summary. A tap folds it, and the arrow in front says how it is now. */
+/** The name of a part of the Summary, with how many lines there are. A tap folds it, and the arrow in front says how it is now. */
 final class SummaryHeading extends LinearLayout {
     /** Puts away all that is new in this part. */
     final ImageButton done;
     private final ImageView arrow;
     private final TextView name;
+    private final TextView count;
     private final TextView note;
 
     SummaryHeading(Context context, SettingsRows rows) {
         super(context);
         setGravity(Gravity.CENTER_VERTICAL);
-        // The button stands above the three dots of the cards below it, and not above their Done.
-        setPaddingRelative(px(8), 0, px(20), 0);
+        setMinimumHeight(px(40));
+        setPaddingRelative(px(12), 0, px(8), 0); // The tick stands right above those of the lines.
         setBackgroundResource(rows.ripple(android.R.attr.selectableItemBackground));
         setAccessibilityHeading(true);
         arrow = new ImageView(context);
         arrow.setImageResource(R.drawable.ic_fold);
-        LayoutParams place = new LayoutParams(px(20), px(20));
-        place.setMarginEnd(px(4));
+        LayoutParams place = new LayoutParams(px(16), px(16));
+        place.setMarginEnd(px(6));
         addView(arrow, place);
         LinearLayout words = new LinearLayout(context);
         words.setOrientation(VERTICAL);
-        words.setPaddingRelative(0, px(10), px(12), px(10));
-        name = text(18, R.color.text);
+        words.setPaddingRelative(0, px(6), px(8), px(6));
+        LinearLayout first = new LinearLayout(context);
+        name = text(R.color.text);
         name.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
-        note = text(12, R.color.hint);
-        words.addView(name);
+        count = text(R.color.hint);
+        count.setPaddingRelative(px(6), 0, 0, 0);
+        first.addView(name);
+        first.addView(count);
+        note = text(R.color.hint);
+        words.addView(first);
         words.addView(note);
         addView(words, new LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f));
         done = new ImageButton(context);
         done.setBackgroundResource(rows.ripple(android.R.attr.selectableItemBackgroundBorderless));
         CoveredTaps.guard(done);
-        addView(done, new LayoutParams(px(48), px(48)));
+        addView(done, new LayoutParams(px(48), px(40)));
     }
 
-    /** @param pressed what a tap does, or null if there is nothing to fold */
-    void show(String title, String about, boolean folded, Runnable pressed) {
+    /**
+     * @param lines how many there are, or empty
+     * @param saysLines the same for a screen reader
+     * @param about more to say under it, or empty
+     * @param canBeFolded whether there is something to fold. Otherwise there is no arrow
+     * @param pressed what a tap does
+     */
+    void show(String title, String lines, String saysLines, String about, boolean canBeFolded, boolean folded,
+            Runnable pressed) {
         name.setText(title);
+        count.setText(lines);
+        count.setContentDescription(saysLines);
         note.setText(about);
         note.setVisibility(about.isEmpty() ? GONE : VISIBLE);
-        arrow.setVisibility(pressed == null ? INVISIBLE : VISIBLE);
+        arrow.setVisibility(canBeFolded ? VISIBLE : INVISIBLE);
         arrow.setRotation(!folded ? 0 : getLayoutDirection() == LAYOUT_DIRECTION_RTL ? 90 : -90);
-        setStateDescription(pressed == null ? null : getContext().getString(folded ? R.string.summary_line_shut
+        setStateDescription(!canBeFolded ? null : getContext().getString(folded ? R.string.summary_line_shut
                 : R.string.summary_line_open));
-        setOnClickListener(pressed == null ? null : view -> pressed.run());
-        setClickable(pressed != null);
+        setOnClickListener(view -> pressed.run());
     }
 
-    private TextView text(int size, int colour) {
+    private TextView text(int colour) {
         TextView view = new TextView(getContext());
-        view.setTextSize(size);
+        view.setTextSize(13);
         view.setTextColor(getContext().getColor(colour));
         return view;
     }

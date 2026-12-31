@@ -8,6 +8,7 @@ import android.content.res.Configuration;
 import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.Rect;
+import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Handler;
@@ -29,7 +30,7 @@ import java.util.List;
  * The one floating bar with a symbol for each tab. It sits on the left, right or bottom edge.
  *
  * <ul>
- *   <li>Tap a symbol: its drawer opens.
+ *   <li>Tap a symbol: its drawer opens, or for the Summary its page. A symbol can have a number at its top right.
  *   <li>Hold a symbol: its name shows. Slide it along the bar and it changes places. Let go without
  *       sliding and, if the tab is the owner's, a small menu opens to change or remove it.
  *   <li>Drag the grip: the bar moves along its edge, or to another edge.
@@ -86,6 +87,9 @@ public final class FloatingBar extends ViewGroup {
     private final List<Tab> tabs = new ArrayList<>();
     private final TextView name;
     private Listener listener;
+    /** The tab with a number on it, and that number. */
+    private String counted = "";
+    private int count;
 
     private BarPlan.Edge edge = BarPlan.Edge.RIGHT;
     private float along = 0.5f;
@@ -211,6 +215,19 @@ public final class FloatingBar extends ViewGroup {
             tab.setElevation(SYMBOL_HEIGHT_DP * dp);
             tabs.add(tab);
             addView(tab, indexOfChild(name));
+        }
+    }
+
+    /** Puts a number at the top right of this tab's symbol, if the tab is on the bar. 0 takes it away. */
+    void setCount(String id, int count) {
+        if (counted.equals(id) && this.count == count) {
+            return; // It is asked every second.
+        }
+        counted = id;
+        this.count = count;
+        for (Tab each : tabs) {
+            each.sayWhatItIs();
+            each.invalidate();
         }
     }
 
@@ -641,17 +658,28 @@ public final class FloatingBar extends ViewGroup {
     private final class Tab extends View {
         private static final int ROUND_DP = 40;
         private static final int PRESSED_ALPHA = 40;
+        private static final int COUNT_HIGH_DP = 16;
+        private static final int COUNT_TEXT_DP = 11;
+        /** From the middle of the symbol to the end and to the top of the number. */
+        private static final int COUNT_ASIDE_DP = 20;
+        private static final int COUNT_UP_DP = 19;
+        private static final int MOST_SHOWN = 99;
         final BarTab shown;
         private final Drawable symbol;
         private final Drawable symbolLifted;
         private final Paint round = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint underCount = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint inCount = new Paint(Paint.ANTI_ALIAS_FLAG);
         private boolean isLifted;
 
         Tab(Context context, BarTab shown, Context swapped) {
             super(context);
             this.shown = shown;
             setId(shown.viewId);
-            setContentDescription(context.getString(R.string.drawer_of, shown.name));
+            sayWhatItIs();
+            inCount.setTextAlign(Paint.Align.CENTER);
+            inCount.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+            inCount.setTextSize(COUNT_TEXT_DP * dp); // Not bigger with larger text, or it would cover the symbol.
             symbol = context.getDrawable(shown.symbol).mutate();
             symbolLifted = swapped.getDrawable(shown.symbol).mutate();
             round.setColor(context.getColor(R.color.art_line));
@@ -669,6 +697,17 @@ public final class FloatingBar extends ViewGroup {
                     return true;
                 });
             }
+        }
+
+        private int count() {
+            return shown.id.equals(counted) ? count : 0;
+        }
+
+        /** For a screen reader. The Summary's tab opens a page, and the others open a drawer. */
+        void sayWhatItIs() {
+            setContentDescription(count() > 0 ? getResources().getQuantityString(R.plurals.summary_on_the_bar,
+                    count(), count()) : shown.id.equals(Drawer.SUMMARY.name()) ? shown.name
+                    : getContext().getString(R.string.drawer_of, shown.name));
         }
 
         void setLifted(boolean on) {
@@ -700,6 +739,23 @@ public final class FloatingBar extends ViewGroup {
             drawn.setBounds(Math.round(x) - half, Math.round(y) - half,
                     Math.round(x) + half, Math.round(y) + half);
             drawn.draw(canvas);
+            if (count() > 0) {
+                drawCount(canvas, x, y);
+            }
+        }
+
+        /** In our own ink and not in a colour, because colour is only for status. Lifted, it swaps with the symbol. */
+        private void drawCount(Canvas canvas, float x, float y) {
+            String words = count() > MOST_SHOWN ? MOST_SHOWN + "+" : Integer.toString(count());
+            underCount.setColor(getContext().getColor(isLifted ? R.color.art_ground : R.color.art_line));
+            inCount.setColor(getContext().getColor(isLifted ? R.color.art_line : R.color.art_ground));
+            float high = COUNT_HIGH_DP * dp;
+            float across = Math.max(high, inCount.measureText(words) + 8 * dp);
+            float right = Math.min(getWidth(), x + COUNT_ASIDE_DP * dp);
+            float top = Math.max(0, y - COUNT_UP_DP * dp);
+            canvas.drawRoundRect(right - across, top, right, top + high, high / 2, high / 2, underCount);
+            canvas.drawText(words, right - across / 2,
+                    top + high / 2 - (inCount.ascent() + inCount.descent()) / 2, inCount);
         }
 
         @Override
