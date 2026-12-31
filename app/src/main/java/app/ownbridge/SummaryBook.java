@@ -112,7 +112,7 @@ final class SummaryBook {
         }
     };
 
-    /** The marks of what Quiet took from the screen, as far as is known since the start. */
+    /** The marks of what was cleared from the screen, as far as is known since the start. */
     private final Set<Long> offTheScreen = new HashSet<>();
 
     /** When the last login code came in each place. */
@@ -259,6 +259,45 @@ final class SummaryBook {
             return ClearRules.There.NOT_THERE;
         }
         return isNew ? ClearRules.There.NEW : kept.waits() ? ClearRules.There.WAITS : ClearRules.There.PUT_AWAY;
+    }
+
+    /** Where these were, for {@link #isDone}. */
+    Set<Long> placesOf(Collection<Long> marks) {
+        Set<Long> places = new HashSet<>();
+        for (long mark : marks) {
+            Page page = where.get(mark);
+            if (page != null) {
+                places.add(page.items.get(mark).place);
+            }
+        }
+        return places;
+    }
+
+    /**
+     * Whether the owner put away all of what is in this notification. What was seen counts too, but at least one must be
+     * done. If something in it is not here, or not in full, it is not.
+     */
+    boolean isDone(NoticeRules.Kept kept) {
+        if (kept.withoutWords || kept.incomplete || kept.items.isEmpty()) {
+            return false;
+        }
+        boolean done = false;
+        for (SummaryItem item : kept.items) {
+            if (item.own) {
+                continue;
+            }
+            List<SummaryItem> same = those(each -> each.thread == item.thread && each.text.equals(item.text)
+                    && each.withheld == item.withheld && each.own == item.own && (each.cut || !item.cut)
+                    && (kept.whole ? each.isFrom(item.place) && each.who.equals(item.who)
+                    : each.mark == item.mark
+                            || item.markWithoutTime != 0 && each.markWithoutTime == item.markWithoutTime));
+            if (same.isEmpty() || same.stream().anyMatch(SummaryItem::isWanted)
+                    || item.withheld != LogEntry.Withheld.NOTHING) {
+                return false;
+            }
+            done |= same.get(same.size() - 1).done != 0;
+        }
+        return done;
     }
 
     /** Whether all of these are still here. */
@@ -487,7 +526,7 @@ final class SummaryBook {
     }
 
     /**
-     * Quiet took these from the screen. They stay as they are, whatever happens there from now on. The same goes for all
+     * These went from the screen, by Quiet or by the lists. They stay as they are, whatever happens there from now on. The same goes for all
      * else that waits in that place: it was replaced, mostly before anybody can have looked at it.
      */
     void cleared(Collection<Long> marks, long place) {
@@ -603,7 +642,7 @@ final class SummaryBook {
         }
         for (SummaryItem each : all()) {
             if (each.at < now - NoticeRules.KEEP_MS || each.at < erasedAt
-                    || rules != null && rules.leavesOut(each.app) || isOfNoUse(each)) {
+                    || rules != null && rules.leavesOut(each.app)) {
                 remove(each);
             } else if (each.at > now + NoticeRules.DAY_MS) {
                 replace(where.get(each.mark), each.keptAt(now));
@@ -618,12 +657,6 @@ final class SummaryBook {
             over = 0;
             overUnsaved = true;
         }
-    }
-
-    /** From when a notification without any words to keep had a line here too. In a chat it still has. */
-    private static boolean isOfNoUse(SummaryItem item) {
-        return item.withheld != LogEntry.Withheld.NOTHING && !item.isLater()
-                && item.kind != SummaryItem.Kind.PERSON && item.kind != SummaryItem.Kind.GROUP;
     }
 
     private static boolean isOver(long at, long now) {

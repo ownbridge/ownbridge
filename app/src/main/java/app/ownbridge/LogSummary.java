@@ -18,7 +18,6 @@ final class LogSummary {
         /** The app's package, or empty for all together. */
         final String app;
         int lines;
-        int wouldBeHidden;
         int hidden;
         int codes;
         private final int[] levels = new int[LogEntry.Level.values().length];
@@ -34,7 +33,6 @@ final class LogSummary {
         private void count(LogEntry entry) {
             lines++;
             levels[entry.level.ordinal()]++;
-            wouldBeHidden += entry.hiding == LogEntry.Hiding.WOULD_BE ? 1 : 0;
             hidden += entry.hiding == LogEntry.Hiding.HIDDEN ? 1 : 0;
             codes += entry.withheld == LogEntry.Withheld.CODE ? 1 : 0;
         }

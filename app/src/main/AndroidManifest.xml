@@ -86,6 +86,11 @@
             android:theme="@style/SettingsTheme" />
 
         <activity
+            android:name=".ClearingActivity"
+            android:exported="false"
+            android:theme="@style/SettingsTheme" />
+
+        <activity
             android:name=".QuietActivity"
             android:exported="false"
             android:theme="@style/SettingsTheme" />

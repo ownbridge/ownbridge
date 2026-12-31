@@ -21,20 +21,29 @@ enum News {
     RULES_LOST,
     RULES_NOT_TRUSTED,
     /** All is kept, but nobody can tell what is important to the owner. */
-    LISTS_LOST;
+    LISTS_LOST,
+    /** The owner has clearing on, and it cannot work for a reason of its own. The others say so by themselves. */
+    CLEARING_PAUSED,
+    /** The owner has clearing on, and the Guardian does not have its access any more. */
+    CLEARING_WITHOUT_ACCESS;
 
     /**
      * What nobody could look at yet is no news, but it is not quiet either.
      *
      * @param storeLooked whether anybody has looked at the store. Until then no trouble means nothing
+     * @param allRead nothing came in too fast to be read. It only matters while something is cleared
      */
     static News of(GuardianState.Status guardian, StoreTrouble store, boolean storeLooked, LogWatch.State log,
-            RuleBook.State rules) {
+            RuleBook.State rules, ClearingState clearing, boolean allRead) {
         if (guardian == GuardianState.Status.ASLEEP) {
             return ASLEEP;
         }
         if (store != StoreTrouble.NONE) {
             return STORE_TROUBLE;
+        }
+        if (clearing != ClearingState.OFF && (guardian == GuardianState.Status.SWITCHED_OFF
+                || guardian == GuardianState.Status.NOT_SET_UP)) {
+            return CLEARING_WITHOUT_ACCESS;
         }
         if (guardian != GuardianState.Status.AWAKE) {
             return NONE; // Without access there is no log, so that and its rules can wait.
@@ -51,7 +60,11 @@ enum News {
         if (rules == RuleBook.State.LISTS_LOST) {
             return LISTS_LOST;
         }
-        return storeLooked && log == LogWatch.State.WORKS && rules == RuleBook.State.KNOWN ? ALL_QUIET : NONE;
+        if (clearing == ClearingState.PAUSED) {
+            return CLEARING_PAUSED;
+        }
+        boolean clearingIsWell = clearing == ClearingState.OFF || clearing == ClearingState.ON && allRead;
+        return clearingIsWell && storeLooked && log == LogWatch.State.WORKS && rules == RuleBook.State.KNOWN ? ALL_QUIET : NONE;
     }
 
     /** Whether there is something that the owner can tap. */

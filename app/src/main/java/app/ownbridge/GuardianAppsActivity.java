@@ -14,6 +14,7 @@ import android.view.WindowInsets;
 import android.view.WindowManager;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
+import android.widget.Toast;
 
 import java.text.Collator;
 import java.util.ArrayList;
@@ -141,7 +142,11 @@ public final class GuardianAppsActivity extends LookedActivity {
                         // Its words are kept from now on, so only the owner may say so.
                         OwnerCheck.ask(this, R.string.guardian_log_apps, R.string.guarded_prompt_subtitle,
                                 () -> GuardianLog.leaveOut(this, app, false, false,
-                                        GuardianLogActivity.told(this, this::refresh)),
+                                        GuardianLogActivity.told(this, () -> {
+                                            Toast.makeText(this, R.string.log_apps_lists_again, Toast.LENGTH_LONG)
+                                                    .show();
+                                            refresh();
+                                        })),
                                 GuardianLogActivity.told(this, this::refresh));
                     } else {
                         GuardianLogActivity.askToLeaveOut(this, app, name, this::refresh);

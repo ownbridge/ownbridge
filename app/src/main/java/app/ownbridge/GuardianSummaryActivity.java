@@ -136,7 +136,6 @@ public final class GuardianSummaryActivity extends LookedActivity {
                         context.getString(GuardianLogActivity.wordFor(level)), counts.at(level)));
             }
         }
-        add(context, text, R.string.log_summary_would, counts.wouldBeHidden);
         add(context, text, R.string.log_summary_hidden, counts.hidden);
         add(context, text, R.string.log_summary_codes, counts.codes);
     }

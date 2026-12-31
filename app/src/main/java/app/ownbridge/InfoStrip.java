@@ -42,6 +42,8 @@ final class InfoStrip {
     /** What the Guardian's place says now, or null before the first time. */
     private GuardianState.Status shown;
     private News news = News.NONE;
+    /** The words for the same trouble differ when the owner stops clearing. */
+    private ClearingState clearing = ClearingState.OFF;
 
     /** @param openDrawer shuts the panel and opens the drawer of one of OwnBridge's own tabs */
     InfoStrip(Activity home, Consumer<Drawer> openDrawer) {
@@ -115,8 +117,10 @@ final class InfoStrip {
         StoreWatch.follow(home);
         GuardianState.Status now = Guardian.status(home);
         News newest = newsNow(home, now);
-        if (now != shown || newest != news) {
+        ClearingState clearingNow = GuardianLog.clearingNow(home);
+        if (now != shown || newest != news || clearingNow != clearing) {
             shown = now;
+            clearing = clearingNow;
             news = newest;
             boolean needsOwner = now == GuardianState.Status.AWAKE && news.needsOwner();
             ((TextView) guardian.findViewById(R.id.service_status)).setText(
@@ -158,13 +162,14 @@ final class InfoStrip {
     /** What to tell now. The Guardian's page asks this too, so the two never say different things. */
     static News newsNow(Context context, GuardianState.Status status) {
         LogWatch.State log = GuardianLog.follow(context);
-        return News.of(status, StoreWatch.last(), StoreWatch.looked(), log, GuardianLog.rulesNow());
+        return News.of(status, StoreWatch.last(), StoreWatch.looked(), log, GuardianLog.rulesNow(),
+                GuardianLog.clearingNow(context), GuardianLog.allIsRead());
     }
 
     /** The words stand on the panel itself, like the status above them. Without trouble they cannot be tapped. */
     private void showNews() {
         boolean trouble = news.isTrouble();
-        newsBox.setText(wordsFor(news));
+        newsBox.setText(wordsFor(home, news));
         newsBox.setTextColor(home.getColor(trouble ? R.color.text : R.color.hint));
         // Never a box round it, or it looks like a second place to search. Trouble answers a press.
         newsBox.setBackgroundResource(trouble ? R.drawable.place_press : 0);
@@ -173,7 +178,21 @@ final class InfoStrip {
         newsBox.setClickable(trouble);
     }
 
-    static int wordsFor(News news) {
+    /** How clearing really stands, for every page that says so. */
+    static ClearingState clearingNow(Context context) {
+        GuardianState.Status status = Guardian.status(context);
+        return GuardianLog.clearingNow(context).with(status, newsNow(context, status));
+    }
+
+    /** Every trouble also pauses clearing, and then the owner must know that everything rings. */
+    static String wordsFor(Context context, News news) {
+        String words = context.getString(wordsFor(news));
+        return news.isTrouble() && news != News.CLEARING_PAUSED && news != News.CLEARING_WITHOUT_ACCESS
+                && GuardianLog.clearingNow(context) != ClearingState.OFF
+                ? context.getString(R.string.news_with_clearing, words) : words;
+    }
+
+    private static int wordsFor(News news) {
         switch (news) {
             case NONE:
                 return R.string.news_none;
@@ -189,6 +208,10 @@ final class InfoStrip {
                 return R.string.news_rules_lost;
             case LISTS_LOST:
                 return R.string.news_lists_lost;
+            case CLEARING_PAUSED:
+                return R.string.news_clearing_paused;
+            case CLEARING_WITHOUT_ACCESS:
+                return R.string.news_clearing_without_access;
             case RULES_NOT_TRUSTED:
             default:
                 return R.string.news_rules_old;
@@ -198,12 +221,15 @@ final class InfoStrip {
     static Class<? extends Activity> pageFor(News news) {
         switch (news) {
             case ASLEEP:
+            case CLEARING_WITHOUT_ACCESS:
                 return GuardianActivity.class;
             case LOG_STOPPED:
             case RULES_LOST:
                 return GuardianLogActivity.class;
             case LISTS_LOST:
                 return GuardianListsActivity.class;
+            case CLEARING_PAUSED:
+                return ClearingActivity.class;
             case STORE_TROUBLE:
             case RULES_NOT_TRUSTED:
             default:

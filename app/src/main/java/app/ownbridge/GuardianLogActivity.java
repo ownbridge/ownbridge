@@ -326,9 +326,8 @@ public final class GuardianLogActivity extends LookedActivity {
             if (entry.late) {
                 about.append(" · ").append(getString(R.string.log_late));
             }
-            if (entry.hiding != LogEntry.Hiding.NO) {
-                about.append(" · ").append(getString(entry.hiding == LogEntry.Hiding.HIDDEN
-                        ? R.string.log_hidden : R.string.log_would_be_hidden));
+            if (entry.hiding == LogEntry.Hiding.HIDDEN) {
+                about.append(" · ").append(getString(R.string.log_hidden));
             }
             if (entry.withheld != LogEntry.Withheld.NOTHING) {
                 about.append(" · ").append(getString(wordFor(entry.withheld)));

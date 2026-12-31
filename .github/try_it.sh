@@ -259,6 +259,9 @@ guardian() {
   # Quiet: its page, the question, and the sign on the home screen.
   adb shell input keyevent KEYCODE_HOME; sleep 2; back
   tap_id tab_guardian; sleep 2; tap_id drawer_more; sleep 2; tap_id guardian_page; sleep 2
+  tap_text "Clear what is not important"; shot 8-clearing 5
+  if scroll_to "Start clearing"; then tap_text "Start clearing"; shot 8-clearing-question 2; back; fi
+  back; sleep 1
   tap_text "Quiet"; shot 8-quiet 4
   if scroll_to "Settings"; then
     tap_text "Settings"; shot 8-quiet-question 2
@@ -270,11 +273,9 @@ guardian() {
   tap_id place_summary; shot 8-summary-must-be-black 3
   adb shell uiautomator dump /sdcard/ui.xml >/dev/null
   adb shell cat /sdcard/ui.xml | grep -oE 'text="[^"]+"' | head -40
-  tap_what "What does this mean?"; shot 8-help-summary 2; back
+  tap_what "What does this mean?"; shot 8-help-summary 2; back; sleep 1
   # A reminder, and the clock that the home screen then shows beside the sign of Quiet.
-  if scroll_to "“Some words”"; then
-    tap_what "More"; sleep 2; tap_text "Remind me later"; sleep 2; tap_start "In 1 hour"; sleep 3
-  fi
+  tap_what "More"; sleep 2; tap_text "Remind me later"; sleep 2; tap_start "In 1 hour"; sleep 3
   adb shell input keyevent KEYCODE_HOME; shot 8-reminder-home 4; back
   # The log blocks pictures, so this one must come out black. What it says is printed instead.
   tap_id tab_guardian; sleep 2; tap_id drawer_more; sleep 2; tap_id guardian_log; shot 8-guardian-log-must-be-black 3

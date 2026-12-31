@@ -44,6 +44,8 @@ final class OpenLog {
     /** The last count that was given out, and the {@link SummaryBook#changes} it was made of. */
     private volatile SummaryCount count = SummaryCount.NOT_KNOWN;
     private int countedAt;
+    /** Whether clearing can work, if the owner has it on. Null while nobody has looked. */
+    private volatile Boolean clearingWorks;
     /** When the next reminder is due, or 0. As of the last count. */
     private long nextReminder;
     /** The owner's lists of that moment. They never change, a change makes new ones. */
@@ -118,6 +120,11 @@ final class OpenLog {
     /** How much waits in the Summary. For any thread, and quick. */
     SummaryCount count() {
         return count;
+    }
+
+    /** Whether clearing can work, as far as is known. Null if nobody has looked. For any thread, and quick. */
+    Boolean clearingWorks() {
+        return clearingWorks;
     }
 
     /** Who wants to know when a reminder is due, or null for nobody. For any thread. */
@@ -344,6 +351,7 @@ final class OpenLog {
         shadow = null;
         summary = null;
         links.clear();
+        clearingWorks = null;
         count = SummaryCount.NOTHING_KEPT;
         notices.clear(app);
         store = null;
@@ -369,6 +377,9 @@ final class OpenLog {
 
     /** @param second whether it was planned because of a doubt. Another look can come too soon to settle that */
     private void check(Context app, boolean second) {
+        if (QuietNotes.stopIsNotWritten()) {
+            QuietNotes.writeByLists(app, false); // There may be room by now.
+        }
         // If the very first line could not be kept there is no log yet, but there is trouble.
         if (LogNotes.wasStarted(app) || couldNotOpen) {
             lookForRulesNow();
@@ -416,6 +427,26 @@ final class OpenLog {
     private void sawRules(Context context) {
         if (rulesSeen.saw(shadow.book().standing())) {
             lookTwice(context.getApplicationContext());
+        }
+        sawClearing(context);
+    }
+
+    /**
+     * The word outside the store and the switch in it must agree. If the switch is known to be off, or the white list
+     * is empty without the owner meaning that, the word goes too, so that nothing can start it again.
+     */
+    private void sawClearing(Context context) {
+        RuleBook book = shadow.book();
+        if (!QuietNotes.mayClearByLists(context)) {
+            clearingWorks = null;
+        } else if (book.lists() == null) {
+            clearingWorks = false; // Nobody can tell now what is important.
+        } else if (!book.clearing().worksWith(book.lists())) {
+            QuietNotes.writeByLists(context, false);
+            clearingWorks = null;
+            GuardianLog.tellThatClearingEnded(context);
+        } else {
+            clearingWorks = HiddenWords.now(context) != null;
         }
     }
 }

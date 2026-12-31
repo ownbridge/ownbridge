@@ -18,7 +18,7 @@ public class ClearPlanTest {
     /** It comes in, and is cleared if it is not left alone. @return whether it was cleared */
     private boolean comes(long said, boolean oneSound, boolean news, long when) {
         plan.posted("key", when);
-        if (plan.leaveAlone("key", said, oneSound, news, when)) {
+        if (plan.leaveAlone("key", said, oneSound, news, ClearPlan.BACK_WITHIN_MS, when)) {
             return false;
         }
         plan.cleared("key", "pack", said, when + 100);
@@ -90,7 +90,7 @@ public class ClearPlanTest {
         assertTrue(comes(1, false, false, NOW));
         for (int i = 1; i < 10; i++) { // Posted again and again, and not cleared in between.
             plan.posted("key", NOW + i * 100);
-            assertFalse(plan.leaveAlone("key", 1, false, false, NOW + i * 100));
+            assertFalse(plan.leaveAlone("key", 1, false, false, ClearPlan.BACK_WITHIN_MS, NOW + i * 100));
         }
     }
 
@@ -140,5 +140,23 @@ public class ClearPlanTest {
         }
         assertFalse(plan.clearedIn("pack0"));
         assertTrue(plan.clearedIn("pack49999"));
+    }
+
+    /** By the lists it counts as put back on purpose up to ten seconds, and on Quiet only up to two. */
+    @Test
+    public void howSoonItMustBeBackDependsOnWhyItWent() {
+        for (long within : new long[] {ClearPlan.BACK_WITHIN_MS, ClearPlan.BACK_WITHIN_ON_LISTS_MS}) {
+            ClearPlan fresh = new ClearPlan();
+            boolean alone = false;
+            for (int i = 0; i < 5 && !alone; i++) {
+                long when = NOW + i * 6_000L;
+                fresh.posted("bell", when);
+                alone = fresh.leaveAlone("bell", 1, false, false, within, when);
+                if (!alone) {
+                    fresh.cleared("bell", "", 1, when + 100);
+                }
+            }
+            assertEquals(within == ClearPlan.BACK_WITHIN_ON_LISTS_MS, alone);
+        }
     }
 }

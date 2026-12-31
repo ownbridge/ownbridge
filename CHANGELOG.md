@@ -11,6 +11,18 @@ The layout follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
 
 - For the makers, and not part of a release: a test bench, a side app in the repository that tries AIs on made-up lists. For notifications it asks for one of five steps, from junk to act now. It fetches open models in the background, on a page that shows how far each is and why one failed. OwnBridge and Comms do not use it and do not change.
 - A small clock on the home screen, at the top left, as long as a reminder waits: on the icon of the app whose message comes back first, with a number if there are more. A tap opens the Summary at Later. It shows no name and no words.
+- Clear what is not important: a switch, off until you put it on, with its own page. With it on, only what is on your white list still rings and stays on your screen, with calls, alarms, reminders, appointments, login codes and what is going on. All the rest is saved in the Summary first, and then goes off your screen. You may still hear the very start of a sound.
+- Before you switch it on, the page shows about how much of the last 7 days would have gone, by app, and suggests banks and apps for signing in for your white list. It asks for your fingerprint or screen lock, if your phone has one.
+- Stop clearing now: one tap, at the top of the Summary and on the Guardian's page. It never asks for anything, works at once, and ends Quiet too.
+- Clearing stops by itself if your white list becomes empty, and pauses if something is wrong. The box above your pinned apps then says that everything rings.
+- Done for a whole part of the Summary: the tick beside its name, with Undo.
+- The Summary says when something new in it is almost 7 days old, and goes within a day.
+
+### Changed
+
+- Done also takes the notification off your screen, if it is still there and you have put away all that is in it. Undo brings back the line, not the notification.
+- With clearing on, what is on your black list is cleared also if OwnBridge keeps no words of it, such as a login code. The Summary then says only that there was one.
+- The log no longer says "would be hidden".
 
 ## [0.3.207] - 2026-12-30
 

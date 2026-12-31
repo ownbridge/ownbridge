@@ -8,8 +8,8 @@ import android.service.notification.StatusBarNotification;
 
 /**
  * Android calls this for every notification on the phone, once the owner has given the access. It
- * counts them and hands them to the {@link GuardianLog}, which keeps the log and the Summary. Only for an app that the
- * owner put on Quiet it takes them off the screen, and only through {@link Clearer}.
+ * counts them and hands them to the {@link GuardianLog}, which keeps the log and the Summary. It takes them off the
+ * screen only if the owner asked for that, with Quiet, with clearing or with Done, and only through {@link Clearer}.
  *
  * <p>It runs inside the home screen's own process, so nothing may escape from it: every call from
  * Android goes through {@link #carefully}. A process of its own would keep home safe too, but two

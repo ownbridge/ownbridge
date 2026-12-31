@@ -198,7 +198,7 @@ public class SummaryBookTest {
     }
 
     @Test
-    public void whatHasNoWordsGoesWhenItIsTidiedButNotFromAChatOrLater() {
+    public void whatHasNoWordsStaysWhenItIsTidied() {
         Notice play = whole("play", "p", "", "", "", NOW);
         play.secret = true;
         take(play);
@@ -210,8 +210,7 @@ public class SummaryBookTest {
         assertEquals(4, book.newestFirst(NOW, null).size());
         book.tidy(NOW, GuardianRules.NONE, 0);
         List<SummaryItem> left = book.newestFirst(NOW, null);
-        assertEquals(3, left.size());
-        assertEquals(1, left.stream().filter(each -> each.app.equals("play") && each.isLater()).count());
+        assertEquals("it can have been cleared from the screen, and is nowhere else then", 4, left.size());
     }
 
     /** Nobody sees on the screen what was cleared, so what does not fit in a busy chat counts as missed. */
