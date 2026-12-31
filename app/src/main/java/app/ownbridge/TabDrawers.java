@@ -8,6 +8,7 @@ import android.graphics.Insets;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewConfiguration;
+import android.view.ViewGroup;
 import android.view.WindowInsetsController;
 import android.widget.LinearLayout;
 import android.widget.TextView;
@@ -22,6 +23,9 @@ import java.util.List;
  * apps, so they do not need their tab, or the bar.
  */
 final class TabDrawers {
+    /** From this width on, Android counts a screen as a tablet. */
+    private static final int TABLET_DP = 600;
+
     private static final int RISES_DP = 40;
     private static final int RISES_MS = 200;
     private static final int SIDE_DP = 16;
@@ -131,6 +135,24 @@ final class TabDrawers {
     void refreshBar() {
         showOrHideBar();
         bar.show(look.barEdge(), look.barAlong(), tabs.shown(), look.barIsWide(), look.barSeeThrough());
+        keepRoomForBar();
+    }
+
+    /**
+     * The last row of the desktop ends above the bar. Also with the bar at a side, or moving it would move icons.
+     * Not on a phone that lies on its side: there it could be the only row. A tablet has rows enough.
+     */
+    void keepRoomForBar() {
+        View desktop = home.findViewById(R.id.desktop_grid);
+        ViewGroup.MarginLayoutParams place = (ViewGroup.MarginLayoutParams) desktop.getLayoutParams();
+        Configuration screen = home.getResources().getConfiguration();
+        boolean onItsSide = screen.orientation == Configuration.ORIENTATION_LANDSCAPE
+                && screen.smallestScreenWidthDp < TABLET_DP;
+        int room = onItsSide ? 0 : Math.round(BarPlan.roomAtBottom(look.barIsWide(), dp));
+        if (place.bottomMargin != room) {
+            place.bottomMargin = room;
+            desktop.setLayoutParams(place);
+        }
     }
 
     /** The owner added, changed or removed a tab. The open drawer may be the one. */

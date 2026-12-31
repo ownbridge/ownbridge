@@ -28,6 +28,14 @@ public class BarPlanTest {
     }
 
     @Test
+    public void atTheBottomTheDesktopEndsAboveBothBars() {
+        assertEquals("the same as in home.xml", 52, BarPlan.roomAtBottom(false, 1), NEAR);
+        assertTrue(slim(BarPlan.Edge.BOTTOM, 0.5f).top >= HIGH - BarPlan.roomAtBottom(false, 1));
+        BarPlan wide = new BarPlan(BarPlan.Edge.BOTTOM, 0.5f, 8, WIDE, HIGH, GOOGLE);
+        assertTrue(wide.top >= HIGH - BarPlan.roomAtBottom(true, 1));
+    }
+
+    @Test
     public void everyPlaceOnASideIsAtLeast48() {
         for (BarPlan.Edge edge : new BarPlan.Edge[] {BarPlan.Edge.LEFT, BarPlan.Edge.RIGHT}) {
             BarPlan plan = slim(edge, 0.5f);

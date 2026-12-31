@@ -116,6 +116,37 @@ public class FloatingBarTest {
         }
     }
 
+    /** Slim and wide. With the bar at a side the room is kept too, so moving the bar moves no icon. */
+    @Test
+    public void theDesktopEndsAboveABarAtTheBottom() {
+        int[] rows = new int[2];
+        for (boolean wide : new boolean[] {false, true}) {
+            look.setBarIsWide(wide);
+            for (BarPlan.Edge edge : new BarPlan.Edge[] {BarPlan.Edge.RIGHT, BarPlan.Edge.BOTTOM}) {
+                look.setBarPlace(edge, 0.5f);
+                try (ActivityScenario<HomeActivity> home = ActivityScenario.launch(HomeActivity.class)) {
+                    ready(home);
+                    Waits.until(home, "the desktop reaches under the bar", activity -> {
+                        View desktop = activity.findViewById(R.id.desktop_grid);
+                        View grip = activity.findViewById(R.id.bar_grip);
+                        return desktop.getHeight() > 0 && (edge != BarPlan.Edge.BOTTOM
+                                || topOnScreen(desktop) + desktop.getHeight() <= topOnScreen(grip));
+                    });
+                    home.onActivity(activity -> rows[edge == BarPlan.Edge.BOTTOM ? 1 : 0] =
+                            ((DesktopGrid) activity.findViewById(R.id.desktop_grid)).rows());
+                }
+            }
+            assertTrue(rows[0] > 0);
+            assertEquals("moving the bar changes the rows", rows[0], rows[1]);
+        }
+    }
+
+    private static int topOnScreen(View view) {
+        int[] at = new int[2];
+        view.getLocationOnScreen(at);
+        return at[1];
+    }
+
     @Test
     public void aTouchOnASymbolOpensItsDrawerAndTheCrossShutsIt() {
         try (ActivityScenario<HomeActivity> home = ActivityScenario.launch(HomeActivity.class)) {

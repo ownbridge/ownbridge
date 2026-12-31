@@ -10,6 +10,21 @@ The layout follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
 ### Added
 
 - For the makers, and not part of a release: a test bench, a side app in the repository that tries AIs on made-up lists. For notifications it asks for one of five steps, from junk to act now. It fetches open models in the background, on a page that shows how far each is and why one failed. OwnBridge and Comms do not use it and do not change.
+- A magnifying glass and a box on the search of the page Lists, so it looks like the search field that it is.
+
+### Changed
+
+- The desktop keeps room at the bottom for the floating bar, as it does at the sides, so the bar no longer lies over your icons. This takes one row of the desktop on most phones. What stood there moves up, or to a free place, and you can carry it from there. If there is little room, a widget there can become smaller. If the desktop is full, what has no place is hidden until there is room. A phone on its side keeps the row.
+- Above your pinned apps, a small alarm clock takes the place of the word "Alarm", so the date beside it has more room.
+
+### Fixed
+
+- For the makers: the parts list of a release (SPDX) is asked for at GitHub's new address, because the old one was closed.
+
+## [0.3.218] - 2026-12-31
+
+### Added
+
 - Reminders: a part of its own at the top of the Summary, with when each was due and when it came. It opens by itself when one comes back.
 - The notification of a reminder now names the apps it is about. It never has a name of a person or a word of a message. If you let Android hide sensitive content on the lock screen, the apps are hidden there too.
 - Each part of the Summary can be folded, with a tap on its name. It stays as you left it, and still says how many lines have something new.
@@ -445,7 +460,8 @@ The first public version. It was not put on the Releases page.
 - Locked storage: two encrypted stores on the phone. One opens by itself, the other only with your fingerprint, face or screen lock. Nothing is stored in them yet.
 - No internet permission. The app asks for three permissions, listed in `permissions.txt`.
 
-[Unreleased]: https://github.com/ownbridge/ownbridge/compare/v0.3.213...HEAD
+[Unreleased]: https://github.com/ownbridge/ownbridge/compare/v0.3.218...HEAD
+[0.3.218]: https://github.com/ownbridge/ownbridge/releases/tag/v0.3.218
 [0.3.213]: https://github.com/ownbridge/ownbridge/releases/tag/v0.3.213
 [0.3.211]: https://github.com/ownbridge/ownbridge/releases/tag/v0.3.211
 [0.3.207]: https://github.com/ownbridge/ownbridge/releases/tag/v0.3.207

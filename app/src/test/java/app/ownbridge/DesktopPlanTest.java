@@ -100,6 +100,41 @@ public class DesktopPlanTest {
         assertEquals("the saved column is untouched", 5, far.col);
     }
 
+    // The grid had one row more when these were saved, as before the desktop kept room for the bar.
+
+    @Test
+    public void withARowFewerAnIconAndAWidgetMoveUpInTheirOwnColumns() {
+        List<DesktopPlan.Slot> slots = resolve(icon("a", 3, ROWS), widget(1, 0, ROWS - 1, 3, 2), icon("b", 0, 0));
+        assertCells(slots.get(0).cells, 3, ROWS - 1, 1, 1);
+        assertCells(slots.get(1).cells, 0, ROWS - 2, 3, 2);
+        assertCells(slots.get(2).cells, 0, 0, 1, 1);
+    }
+
+    @Test
+    public void withARowFewerAWidgetGoesBeforeTheIconsAndKeepsItsSizeIfItCan() {
+        // Above it is taken, but higher up its whole size is free.
+        List<DesktopPlan.Slot> slots = resolve(icon("a", 0, ROWS), widget(1, 0, ROWS - 1, 2, 2),
+                icon("b", 0, ROWS - 2));
+        assertCells(slots.get(1).cells, 0, 0, 2, 2);
+        assertCells(slots.get(0).cells, 0, ROWS - 1, 1, 1);
+    }
+
+    @Test
+    public void withARowFewerAndNoOtherRoomAWidgetGetsShorterWhereItIs() {
+        List<DesktopPlan.Slot> slots = resolve(widget(1, 0, 0, 4, ROWS - 1), icon("a", 3, ROWS),
+                widget(2, 0, ROWS - 1, 3, 2));
+        assertCells(slots.get(2).cells, 0, ROWS - 1, 3, 1);
+        assertCells(slots.get(1).cells, 3, ROWS - 1, 1, 1);
+    }
+
+    @Test
+    public void withARowFewerTheLastFreeCellGoesToAWidgetAndNotToAnIcon() {
+        List<DesktopPlan.Slot> slots = resolve(widget(1, 0, 0, 4, ROWS - 1), widget(2, 0, ROWS - 1, 3, 1),
+                icon("a", 3, ROWS), widget(3, 0, ROWS, 3, 1));
+        assertCells(slots.get(3).cells, 3, ROWS - 1, 1, 1);
+        assertNull(slots.get(2).cells);
+    }
+
     @Test
     public void overlappingThingsAreSeparatedInListOrder() {
         List<DesktopPlan.Slot> slots = resolve(widget(1, 0, 0, 2, 2), icon("a", 1, 1));

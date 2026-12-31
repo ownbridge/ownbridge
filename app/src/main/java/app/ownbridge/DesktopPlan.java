@@ -104,7 +104,9 @@ final class DesktopPlan {
 
     /**
      * Works out the cells for everything on the desktop, in the order given. Things that have a
-     * saved place which fits and is free keep it. The others, and anything that would overlap,
+     * saved place which fits and is free keep it. What stands partly or wholly under the last row, because the
+     * grid has fewer rows than it had, stays near (see {@link #nearTheBottom}): widgets first, as one icon could
+     * take the room of a whole widget. The others, and anything that would overlap,
      * go to the first free place their size fits, shorter if need be (see {@link #firstFree}). A thing for which
      * there is no room at all gets no cells.
      */
@@ -118,6 +120,16 @@ final class DesktopPlan {
             if (wanted[i].inside(gridColumns, gridRows) && isFree(taken, wanted[i])) {
                 chosen[i] = wanted[i];
                 mark(taken, wanted[i]);
+            }
+        }
+        for (boolean icons : new boolean[] {false, true}) {
+            for (int i = 0; i < items.size(); i++) {
+                if (chosen[i] == null && items.get(i).isApp() == icons) {
+                    chosen[i] = nearTheBottom(taken, wanted[i]);
+                    if (chosen[i] != null) {
+                        mark(taken, chosen[i]);
+                    }
+                }
             }
         }
         for (int i = 0; i < items.size(); i++) {
@@ -136,23 +148,62 @@ final class DesktopPlan {
     }
 
     /**
+     * For a block that sticks out under the last row, and only there. It moves up in its own columns. If that is
+     * taken, it goes where its whole size fits. Only then it gets smaller, because the owner's next change saves the
+     * size that is drawn: shorter where it is, unless it can be bigger elsewhere. Null if it does not stick out, or
+     * the grid is full.
+     */
+    private static Cells nearTheBottom(boolean[][] taken, Cells size) {
+        int gridRows = taken.length;
+        if (gridRows == 0 || size.col < 0 || size.row < 0 || size.col + size.cols > taken[0].length
+                || size.row + size.rows <= gridRows) {
+            return null;
+        }
+        Cells up = new Cells(size.col, gridRows - size.rows, size.cols, size.rows);
+        if (isFree(taken, up)) {
+            return up;
+        }
+        Cells elsewhere = firstOfSize(taken, size.cols, size.rows);
+        if (elsewhere != null) {
+            return elsewhere;
+        }
+        for (int rows = gridRows - size.row; rows >= 1; rows--) {
+            Cells shorter = new Cells(size.col, size.row, size.cols, rows);
+            if (isFree(taken, shorter)) {
+                Cells other = firstFree(taken, size);
+                return other != null && other.cols * other.rows > size.cols * rows ? other : shorter;
+            }
+        }
+        return firstFree(taken, size);
+    }
+
+    /**
      * The first place, reading left to right and top to bottom, where a block of this size fits.
      * If none does, the block is made one row shorter and tried again, down to one row, and then
      * one column narrower, and so on down to one cell. So a widget keeps its width as long as it
      * can, which suits widgets, most of which are wide. Null if the grid is full.
      */
     private static Cells firstFree(boolean[][] taken, Cells size) {
-        int gridRows = taken.length;
-        int gridColumns = gridRows == 0 ? 0 : taken[0].length;
         for (int cols = size.cols; cols >= 1; cols--) {
             for (int rows = size.rows; rows >= 1; rows--) {
-                for (int row = 0; row + rows <= gridRows; row++) {
-                    for (int col = 0; col + cols <= gridColumns; col++) {
-                        Cells here = new Cells(col, row, cols, rows);
-                        if (isFree(taken, here)) {
-                            return here;
-                        }
-                    }
+                Cells here = firstOfSize(taken, cols, rows);
+                if (here != null) {
+                    return here;
+                }
+            }
+        }
+        return null;
+    }
+
+    /** The first free place for exactly this size, or null. */
+    private static Cells firstOfSize(boolean[][] taken, int cols, int rows) {
+        int gridRows = taken.length;
+        int gridColumns = gridRows == 0 ? 0 : taken[0].length;
+        for (int row = 0; row + rows <= gridRows; row++) {
+            for (int col = 0; col + cols <= gridColumns; col++) {
+                Cells here = new Cells(col, row, cols, rows);
+                if (isFree(taken, here)) {
+                    return here;
                 }
             }
         }

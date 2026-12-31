@@ -503,7 +503,9 @@ final class Desktop implements WidgetDesk.DesktopSide, PanelCarry.Target {
                 DesktopPlan.move(slots, placed, col, row, grid.columns(), grid.rows());
         DesktopPlan.Cells now = DesktopPlan.cellsOf(slots, placed);
         if (changes.isEmpty()) {
-            if (now != null && (col != now.col || row != now.row)) {
+            if (now == null) { // It is on the desktop, but there was no room to show it.
+                Toast.makeText(home, R.string.desktop_no_room, Toast.LENGTH_SHORT).show();
+            } else if (col != now.col || row != now.row) {
                 Toast.makeText(home, R.string.desktop_cannot_go_there, Toast.LENGTH_SHORT).show();
             }
             forceDraw();
