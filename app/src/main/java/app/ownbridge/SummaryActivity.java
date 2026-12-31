@@ -223,7 +223,7 @@ public final class SummaryActivity extends LookedActivity {
         stop.setPaintFlags(stop.getPaintFlags() | Paint.UNDERLINE_TEXT_FLAG);
         stop.setOnClickListener(view -> ClearingActivity.stopNow(this, () -> {
             if (!ClearingActivity.canBeStopped(this)) {
-                Toast.makeText(this, R.string.clearing_stop_summary, Toast.LENGTH_LONG).show(); // It ends Quiet too.
+                Toast.makeText(this, R.string.summary_clearing_stopped, Toast.LENGTH_LONG).show();
             }
             refresh();
         }));

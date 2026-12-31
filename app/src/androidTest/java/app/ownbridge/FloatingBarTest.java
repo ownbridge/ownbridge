@@ -4,8 +4,11 @@ package app.ownbridge;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
+import android.app.Activity;
+import android.app.Instrumentation;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.graphics.Bitmap;
@@ -153,6 +156,17 @@ public class FloatingBarTest {
             ready(home);
             for (Drawer each : onTheBar()) {
                 float[] at = middleOf(home, each.tab);
+                if (each == Drawer.SUMMARY) { // It has a page, and that page opens its drawer.
+                    Instrumentation phone = InstrumentationRegistry.getInstrumentation();
+                    Instrumentation.ActivityMonitor page = phone.addMonitor(SummaryActivity.class.getName(), null, false);
+                    tap(at[0], at[1]);
+                    Activity opened = phone.waitForMonitorWithTimeout(page, Waits.LONG_MS);
+                    phone.removeMonitor(page);
+                    assertNotNull("the page did not open", opened);
+                    phone.runOnMainSync(opened::finish);
+                    Waits.until(home, "no focus", HomeActivity::hasWindowFocus);
+                    continue;
+                }
                 tap(at[0], at[1]);
                 Waits.until(home, each + " did not open", activity ->
                         activity.findViewById(R.id.drawer).getVisibility() == View.VISIBLE);

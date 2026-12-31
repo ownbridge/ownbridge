@@ -285,6 +285,8 @@
     <string name="summary_tools">Tools and settings</string>
     <!-- Beside "Stop clearing now". -->
     <string name="summary_clearing_on">Clearing is on</string>
+    <!-- Once it has stopped. Short, because Android cuts it after two lines. -->
+    <string name="summary_clearing_stopped">Everything rings again. Quiet has ended too.</string>
     <string name="summary_clearing_paused">Clearing is paused, everything rings</string>
     <string name="summary_clearing_not_known">Clearing is on, but not looked at yet</string>
     <string name="summary_clearing_not_written">Clearing stopped, but that is not written down</string>

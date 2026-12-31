@@ -28,7 +28,7 @@ final class SummaryCard extends FrameLayout {
     /** From here on the time no longer fits beside the name, so it goes under it. */
     private static final float LARGE_TEXT = 1.3f;
     /** So does a longer one, such as that of a reminder from yesterday, or there would be no room for the name. */
-    private static final int LONGEST_BESIDE = 30;
+    private static final int LONGEST_BESIDE = 22;
 
     final ImageButton done;
     final ImageButton open;
