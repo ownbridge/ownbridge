@@ -8,7 +8,6 @@ import android.app.AlertDialog;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.graphics.Insets;
-import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
 import android.os.Bundle;
 import android.os.Handler;
@@ -26,7 +25,7 @@ import android.view.WindowInsets;
 import android.view.WindowManager;
 import android.widget.BaseAdapter;
 import android.widget.Button;
-import android.widget.ImageButton;
+import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.ListView;
 import android.widget.TextView;
@@ -45,7 +44,8 @@ import java.util.concurrent.Executors;
 /**
  * The Summary's page, opened from its icon above the pinned apps: what came in, one line for each chat and for each
  * app, the important things first. A tap on a line opens it out, with every message that is kept, in full. Its buttons
- * open the chat or the app, put the line away, and offer more. {@link SummaryLines} says what stands where.
+ * open the chat or the app, put the line away, and offer more. A tap on the name of a part folds that. {@link
+ * SummaryLines} says what stands where, and {@link ActedLines} what was done during this visit.
  *
  * <p>Done, Open and Remind me later only touch the messages that were on the page, by their marks. One that comes in at that moment
  * stays new.
@@ -68,7 +68,8 @@ public final class SummaryActivity extends LookedActivity {
     private final Map<String, String> appNames = new HashMap<>();
     /** The lines that are opened out, by their key. */
     private final Set<Long> opened = new HashSet<>();
-    private boolean seenIsOpen;
+    /** What the owner did here, until the page is opened anew. */
+    private ActedLines acted = new ActedLines();
 
     private SettingsRows rows;
     private LinearLayout top;
@@ -88,8 +89,8 @@ public final class SummaryActivity extends LookedActivity {
     /** What was just opened, and when, until it is known whether that worked. */
     private List<Long> opening = Collections.emptyList();
     private long openedAt;
-    /** Says again when the last reminder comes, once Android has the owner's answer about notifications. */
-    private Runnable sayReminder;
+    /** When the last reminder comes, for once Android has the owner's answer about notifications. */
+    private long askedFor;
     /** Null until there was an answer. */
     private GuardianLog.SummaryLook look;
     private boolean unanswered;
@@ -101,6 +102,9 @@ public final class SummaryActivity extends LookedActivity {
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
+        if (getLastNonConfigurationInstance() != null) { // The phone was turned, say.
+            acted = (ActedLines) getLastNonConfigurationInstance();
+        }
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
         rows = new SettingsRows(this);
         top = new LinearLayout(this);
@@ -143,7 +147,22 @@ public final class SummaryActivity extends LookedActivity {
                 this::confirmErase));
         rows.groupIntoCards(bottom);
         goToLater = state == null && getIntent().getBooleanExtra(AT_LATER, false);
+        if (goToLater) {
+            SummaryFolds.set(this, SummaryLines.Part.LATER, false);
+        }
         render();
+    }
+
+    @Override
+    public Object onRetainNonConfigurationInstance() {
+        return acted;
+    }
+
+    /** From one of our own notifications, while the page was open already. What that is about is at the top. */
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        page.setSelection(0);
     }
 
     /** Opens the page at the part with what comes back later. */
@@ -189,11 +208,13 @@ public final class SummaryActivity extends LookedActivity {
         super.onStart();
         questions.forgetOwner(); // Also if an answer came after the page was left.
         opening = Collections.emptyList();
+        acted.cameBack(SystemClock.elapsedRealtime());
     }
 
     @Override
     protected void onStop() {
         questions.forgetOwner();
+        acted.left(SystemClock.elapsedRealtime());
         sayWhatWasOpened();
         hideUndo();
         super.onStop();
@@ -215,6 +236,8 @@ public final class SummaryActivity extends LookedActivity {
             unanswered = false;
             if (!isDestroyed()) {
                 look = found;
+                QuietTimes quiet = GuardianLog.quietNow(this);
+                acted.keepWhatHolds(look.lines, app -> quiet != null && quiet.has(app));
                 render();
                 if (goToLater) {
                     goToLater = false;
@@ -279,14 +302,93 @@ public final class SummaryActivity extends LookedActivity {
         return SystemClock.elapsedRealtime() - movedAt < NO_TAPS_AFTER_MOVE_MS;
     }
 
-    /** @param marks only of what was on the page, so that one that just came in stays new */
-    private void putAway(List<Long> marks) {
+    /**
+     * @param marks only of what was on the page, so that one that just came in stays new
+     * @param many whether it is a whole part. Then one Undo at the bottom brings all of it back
+     */
+    private void putAway(List<Long> marks, boolean many) {
         List<Long> gone = Collections.synchronizedList(new ArrayList<>());
         GuardianLog.putAway(this, marks, gone, GuardianLogActivity.told(this, () -> {
-                    offerUndo(getResources().getQuantityString(R.plurals.summary_done_many, gone.size(),
-                            gone.size()), gone, summary -> summary.notDone(gone));
+                    if (!gone.isEmpty()) { // Otherwise it was the second tap of two.
+                        String words = getResources().getQuantityString(R.plurals.summary_done_many, gone.size(),
+                                gone.size());
+                        note(ActedLines.What.DONE, gone);
+                        hideUndo();
+                        if (many) {
+                            offerUndo(words, gone);
+                        } else {
+                            page.announceForAccessibility(words);
+                        }
+                    }
                     refresh();
                 }));
+    }
+
+    /** Remembers for this visit what was done, on the lines as they are on the page now. */
+    private void note(ActedLines.What what, List<Long> marks) {
+        if (look != null) {
+            acted.add(what, marks, look.lines);
+        }
+    }
+
+    /** Takes back one thing. What stands on the page follows after the next look. */
+    private void undo(ActedLines.Acted done) {
+        switch (done.what) {
+            case DONE:
+                takeBack(done.marks);
+                break;
+            case LATER:
+                change(summary -> summary.notLater(done.marks));
+                break;
+            case OPENED:
+                change(summary -> summary.notOpened(done.marks));
+                break;
+            case QUIET:
+                GuardianLog.stopQuiet(this, done.line.app, GuardianLogActivity.told(this, this::refresh));
+                break;
+            case LISTED:
+            default:
+                questions.put(done.entry, done.before, () -> acted.remove(done));
+                break;
+        }
+    }
+
+    /** What was done, in our own words, or empty if it is over. */
+    private String wordsFor(ActedLines.Acted done) {
+        switch (done.what) {
+            case DONE:
+                return getString(R.string.summary_acted_done);
+            case LATER:
+                long when = done.line.messages.stream().map(each -> each.mark).filter(done.marks::contains)
+                        .mapToLong(this::comesBackAt).max().orElse(0);
+                return when == 0 ? "" : getString(OwnNotices.mayShow(this, OwnNotices.REMINDER_CHANNEL)
+                        ? R.string.summary_acted_later : R.string.summary_acted_later_silent, clock(when));
+            case OPENED:
+                return getString(R.string.summary_acted_opened);
+            case QUIET:
+                QuietTimes quiet = GuardianLog.quietNow(this);
+                long until = quiet == null ? 0 : quiet.until(done.line.app);
+                return until == 0 ? "" : getString(R.string.summary_acted_quiet, clock(until));
+            case LISTED:
+            default:
+                return getString(done.now == OwnerLists.Verdict.WHITE ? R.string.summary_acted_white
+                        : done.now == OwnerLists.Verdict.BLACK ? R.string.summary_acted_black
+                        : R.string.summary_acted_neither);
+        }
+    }
+
+    /** As it is now, and not as it was on the line where that was asked. */
+    private long comesBackAt(long mark) {
+        for (List<SummaryLines.Line> each : look.lines.all()) {
+            for (SummaryLines.Line line : each) {
+                for (SummaryItem item : line.messages) {
+                    if (item.mark == mark) {
+                        return item.remindAt;
+                    }
+                }
+            }
+        }
+        return 0;
     }
 
     /** Asks when. Only what was on the page then is put in Later, whatever comes in meanwhile. */
@@ -313,16 +415,28 @@ public final class SummaryActivity extends LookedActivity {
         List<Long> put = Collections.synchronizedList(new ArrayList<>());
         GuardianLog.changeSummary(this, summary -> put.addAll(summary.later(marks, when)),
                 GuardianLogActivity.told(this, () -> {
-                    Runnable say = () -> offerUndo(getString(OwnNotices.mayShow(this, OwnNotices.REMINDER_CHANNEL)
-                            ? R.string.summary_reminder_set : R.string.summary_reminder_silent, clock(when)), put,
-                            summary -> summary.notLater(put));
-                    say.run();
-                    refresh();
-                    if (!put.isEmpty() && OwnNotices.mayAsk(this)) {
-                        sayReminder = say;
-                        requestPermissions(new String[] {Manifest.permission.POST_NOTIFICATIONS}, 0);
+                    if (!put.isEmpty()) {
+                        note(ActedLines.What.LATER, put);
+                        hideUndo();
+                        page.announceForAccessibility(getString(R.string.summary_reminder_set, clock(when)));
+                        askedFor = when;
+                        if (OwnNotices.mayAsk(this)) {
+                            requestPermissions(new String[] {Manifest.permission.POST_NOTIFICATIONS}, 0);
+                        } else {
+                            sayIfSilent();
+                        }
                     }
+                    refresh();
                 }));
+    }
+
+    /** A reminder without a notification is easy to miss, so that is said each time. */
+    private void sayIfSilent() {
+        if (askedFor != 0 && !OwnNotices.mayShow(this, OwnNotices.REMINDER_CHANNEL)) {
+            Toast.makeText(this, getString(R.string.summary_reminder_silent, clock(askedFor)), Toast.LENGTH_LONG)
+                    .show();
+        }
+        askedFor = 0;
     }
 
     @Override
@@ -331,9 +445,8 @@ public final class SummaryActivity extends LookedActivity {
             OwnNotices.answered(this, answers[0] == PackageManager.PERMISSION_GRANTED);
             GuardianLog.noticeSettingsChanged(this);
         }
-        if (sayReminder != null) {
-            sayReminder.run();
-        }
+        sayIfSilent();
+        list.notifyDataSetChanged(); // A line can say whether its reminder has a sound.
     }
 
     private void takeBack(List<Long> marks) {
@@ -346,15 +459,11 @@ public final class SummaryActivity extends LookedActivity {
     }
 
     /**
-     * Stays until the next Done or reminder, or until the page is left, so nobody has to be quick.
+     * For a whole part. Stays until the next thing that is done, or until the page is left, so nobody has to be quick.
      *
-     * @param marks of what was changed. If nothing was, there is nothing to undo
+     * @param marks of what was put away
      */
-    private void offerUndo(String words, List<Long> marks, GuardianLog.SummaryChange back) {
-        if (marks.isEmpty()) {
-            return; // The second tap of two. The bar of the first one stays.
-        }
-        hideUndo();
+    private void offerUndo(String words, List<Long> marks) {
         TextView said = new TextView(this);
         said.setText(words);
         said.setTextSize(14);
@@ -364,32 +473,40 @@ public final class SummaryActivity extends LookedActivity {
         Button undo = new Button(this, null, android.R.attr.borderlessButtonStyle);
         undo.setText(R.string.summary_undo);
         undo.setTextColor(getColor(R.color.text));
-        undo.setOnClickListener(view -> change(back));
+        undo.setOnClickListener(view -> takeBack(marks));
         undoBar.addView(undo);
         undoBar.setVisibility(View.VISIBLE);
     }
 
     private void hideUndo() {
-        sayReminder = null;
         undoBar.removeAllViews();
         undoBar.setVisibility(View.GONE);
     }
 
     /**
-     * In a chat all that was on the line is seen once it opens. The messages of an app have little to do with each
+     * In a chat all that was on the page is seen once it opens, also on its other line. The messages of an app have little to do with each
      * other, so there it is only the one in front.
      */
     private void open(SummaryLines.Line line) {
         opening = Collections.emptyList();
         SummaryOpener.Opened opened = opener.open(line);
         if (opened == SummaryOpener.Opened.THE_PLACE) {
-            opening = line.isChat() ? line.waiting() : Collections.singletonList(line.front().mark);
+            opening = line.isChat() ? waitingIn(line) : Collections.singletonList(line.front().mark);
             openedAt = SystemClock.elapsedRealtime();
         } else {
             Toast.makeText(this, getString(opened == SummaryOpener.Opened.ONLY_THE_APP ? line.fresh > 0
                     ? R.string.summary_only_app_new : R.string.summary_only_app
                     : R.string.summary_cannot_open, nameOf(line.app)), Toast.LENGTH_LONG).show();
         }
+    }
+
+    private List<Long> waitingIn(SummaryLines.Line chat) {
+        List<Long> marks = new ArrayList<>();
+        for (List<SummaryLines.Line> each : look.lines.all()) {
+            each.stream().filter(line -> line.isChat() && line.newest().thread == chat.newest().thread)
+                    .forEach(line -> marks.addAll(line.waiting()));
+        }
+        return marks;
     }
 
     /** Whatever is touched next, if this page goes after that it need not be because something opened. */
@@ -411,7 +528,8 @@ public final class SummaryActivity extends LookedActivity {
         if (!marks.isEmpty() && SystemClock.elapsedRealtime() - openedAt <= OPENS_WITHIN_MS && !isFinishing()
                 && !isChangingConfigurations() && !HomeActivity.isInFront()
                 && getSystemService(PowerManager.class).isInteractive()) {
-            GuardianLog.changeSummary(this, summary -> summary.opened(marks), trouble -> { });
+            GuardianLog.changeSummary(this, summary -> summary.opened(marks),
+                    trouble -> main.post(() -> note(ActedLines.What.OPENED, marks)));
         }
     }
 
@@ -432,15 +550,15 @@ public final class SummaryActivity extends LookedActivity {
             SummaryItem front = line.front();
             if (!line.chatName().isEmpty()) { // Otherwise nobody can tell which chat it is.
                 words.add(getString(R.string.summary_more_chat));
-                actions.add(() -> questions.askWhere(OwnerLists.Entry.chat(line.app, front.thread, line.who,
+                actions.add(() -> askWhere(line, OwnerLists.Entry.chat(line.app, front.thread, line.who,
                         front.kind == SummaryItem.Kind.GROUP), lists));
             } else if (front.kindId != 0) {
                 OwnerLists.Entry kind = OwnerLists.Entry.kind(line.app, front.kindId, front.kindName);
                 words.add(getString(R.string.summary_more_kind, questions.nameOf(kind)));
-                actions.add(() -> questions.askWhere(kind, lists));
+                actions.add(() -> askWhere(line, kind, lists));
             }
             words.add(getString(R.string.summary_more_app, OneLine.inQuotes(nameOf(line.app))));
-            actions.add(() -> questions.askWhere(OwnerLists.Entry.app(line.app), lists));
+            actions.add(() -> askWhere(line, OwnerLists.Entry.app(line.app), lists));
         }
         if (Clearer.canBeOpened(this, line.app) && QuietWords.whyNot(this) == 0) {
             QuietTimes known = GuardianLog.quietNow(this);
@@ -449,7 +567,12 @@ public final class SummaryActivity extends LookedActivity {
                     OneLine.inQuotes(nameOf(line.app))));
             actions.add(now.has(line.app) ? () -> startActivity(new Intent(this, QuietActivity.class))
                     : () -> QuietWords.ask(this, line.app, OneLine.inQuotes(nameOf(line.app)), now, lists,
-                            questions::ask, GuardianLogActivity.told(this, this::refresh)));
+                            questions::ask, trouble -> {
+                                if (trouble.isEmpty()) {
+                                    main.post(() -> acted.addTo(line, ActedLines.What.QUIET, null, null, null));
+                                }
+                                GuardianLogActivity.told(this, this::refresh).accept(trouble);
+                            }));
         }
         words.add(getString(R.string.summary_more_notifications));
         actions.add(() -> {
@@ -461,6 +584,11 @@ public final class SummaryActivity extends LookedActivity {
                 .setTitle(OneLine.inQuotes(nameOf(line.app)))
                 .setItems(words.toArray(new String[0]), (dialog, which) -> actions.get(which).run())
                 .setNegativeButton(android.R.string.cancel, null));
+    }
+
+    private void askWhere(SummaryLines.Line line, OwnerLists.Entry entry, OwnerLists lists) {
+        OwnerLists.Verdict before = lists.of(entry);
+        questions.askWhere(entry, lists, now -> acted.addTo(line, ActedLines.What.LISTED, entry, before, now));
     }
 
     /** Only the time if it is today. */
@@ -489,7 +617,7 @@ public final class SummaryActivity extends LookedActivity {
         }
         int waiting = look == null ? 0 : look.lines.waiting();
         if (waiting > 0) {
-            int forYou = look.lines.forYou.size();
+            int forYou = look.lines.forTheOwner();
             top.addView(rows.headline(getString(forYou > 0 ? R.string.summary_count_for_you
                     : R.string.summary_count_new, forYou > 0 ? forYou : waiting)));
             if (forYou > 0) {
@@ -550,49 +678,53 @@ public final class SummaryActivity extends LookedActivity {
 
     // ---- The list ------------------------------------------------------------------------
 
-    /** One row on the page: a heading, a chat, or a message in a chat that is opened out. */
+    /** One row on the page: a heading, a card with what was done or either of the two, or a message on an open card. */
     private static final class Row {
         String heading;
         String note = "";
-        /** What Done on this heading puts away, or null. */
-        List<Long> all;
-        boolean foldsSeen;
+        SummaryLines.Part part;
+        boolean canBeFolded;
+        boolean folded;
+        /** What Done on this heading puts away. */
+        final List<Long> all = new ArrayList<>();
         SummaryLines.Line line;
+        ActedLines.Acted acted;
         SummaryItem message;
 
-        static Row heading(String words, String note) {
-            Row row = new Row();
-            row.heading = words;
-            row.note = note;
-            return row;
-        }
-
-        static Row of(SummaryLines.Line line, SummaryItem message) {
+        static Row of(SummaryLines.Line line, ActedLines.Acted acted, SummaryItem message) {
             Row row = new Row();
             row.line = line;
+            row.acted = acted;
             row.message = message;
             return row;
-        }
-
-        /** Puts a Done beside it, for all that is new on these lines. */
-        Row withDone(List<SummaryLines.Line> lines) {
-            all = new ArrayList<>();
-            lines.forEach(each -> all.addAll(each.waiting()));
-            return this;
-        }
-
-        boolean canBeTapped() {
-            return foldsSeen || line != null && message == null;
         }
     }
 
     private void tap(Row row) {
-        if (row.foldsSeen) {
-            seenIsOpen = !seenIsOpen;
-        } else if (row.canBeTapped() && !opened.remove(row.line.key)) {
+        if (row.canBeFolded) {
+            SummaryFolds.set(this, row.part, !row.folded);
+        } else if (row.line != null && !opened.remove(row.line.key)) {
             opened.add(row.line.key);
         }
         list.show(look.lines);
+    }
+
+    private static int nameOf(SummaryLines.Part part) {
+        switch (part) {
+            case REMINDERS:
+                return R.string.summary_reminders;
+            case FOR_YOU:
+                return R.string.summary_for_you;
+            case PEOPLE:
+                return R.string.summary_people;
+            case REST:
+                return R.string.summary_rest;
+            case LATER:
+                return R.string.summary_later;
+            case SEEN:
+            default:
+                return R.string.summary_seen;
+        }
     }
 
     private final class Rows extends BaseAdapter {
@@ -601,39 +733,59 @@ public final class SummaryActivity extends LookedActivity {
         void show(SummaryLines lines) {
             shown = new ArrayList<>();
             if (look != null) {
-                boolean nothingToSay = !lines.forYou.isEmpty() || !look.listsKnown;
-                shown.add(Row.heading(getString(R.string.summary_for_you), nothingToSay ? ""
-                        : getString(look.listsChosen ? R.string.summary_for_you_none
-                                : R.string.summary_for_you_not_chosen)).withDone(lines.forYou));
-                lines.forYou.forEach(this::add);
-                group(R.string.summary_people, "", lines.peopleAndApps, true);
-                group(R.string.summary_rest, getString(R.string.summary_rest_note), lines.theRest, true);
-            }
-            group(R.string.summary_later, getString(R.string.summary_later_note), lines.later, false);
-            if (!lines.seen.isEmpty()) {
-                Row fold = Row.heading(getString(R.string.summary_seen, lines.seen.size()),
-                        getString(seenIsOpen ? R.string.summary_seen_close : R.string.summary_seen_open));
-                fold.foldsSeen = true;
-                shown.add(fold);
-                if (seenIsOpen) {
-                    lines.seen.forEach(this::add);
+                for (SummaryLines.Part part : SummaryLines.Part.values()) {
+                    List<ActedLines.Shown> in = acted.in(part, lines);
+                    if (!in.isEmpty() || part == SummaryLines.Part.FOR_YOU) {
+                        Row heading = heading(part, lines.of(part), !in.isEmpty());
+                        shown.add(heading);
+                        if (!heading.folded) {
+                            in.forEach(this::add);
+                        }
+                    }
                 }
             }
             notifyDataSetChanged();
         }
 
-        private void group(int name, String note, List<SummaryLines.Line> lines, boolean withDone) {
-            if (!lines.isEmpty()) {
-                Row heading = Row.heading(getString(name), note);
-                shown.add(withDone ? heading.withDone(lines) : heading);
-                lines.forEach(this::add);
+        private Row heading(SummaryLines.Part part, List<SummaryLines.Line> lines, boolean canBeFolded) {
+            Row row = new Row();
+            row.part = part;
+            row.heading = getString(nameOf(part), lines.size());
+            row.canBeFolded = canBeFolded;
+            row.folded = canBeFolded && SummaryFolds.isFolded(SummaryActivity.this, part);
+            row.note = row.folded ? wordsWhileFolded(part, lines.size()) : wordsUnder(part, lines.isEmpty());
+            if (!row.folded) { // Nobody should put away what they do not see.
+                lines.forEach(each -> row.all.addAll(each.waiting()));
+            }
+            return row;
+        }
+
+        private String wordsWhileFolded(SummaryLines.Part part, int lines) {
+            return part == SummaryLines.Part.SEEN || lines == 0 ? getString(R.string.summary_seen_open)
+                    : getResources().getQuantityString(part == SummaryLines.Part.LATER
+                            ? R.plurals.summary_folded_later : R.plurals.summary_folded, lines, lines);
+        }
+
+        private String wordsUnder(SummaryLines.Part part, boolean empty) {
+            switch (part) {
+                case FOR_YOU:
+                    return !empty || !look.listsKnown ? "" : getString(look.listsChosen
+                            ? R.string.summary_for_you_none : R.string.summary_for_you_not_chosen);
+                case REST:
+                    return getString(R.string.summary_rest_note);
+                case LATER:
+                    return getString(R.string.summary_later_note);
+                case SEEN:
+                    return getString(R.string.summary_seen_close);
+                default:
+                    return "";
             }
         }
 
-        private void add(SummaryLines.Line line) {
-            shown.add(Row.of(line, null));
-            if (opened.contains(line.key)) {
-                line.messages.forEach(each -> shown.add(Row.of(line, each)));
+        private void add(ActedLines.Shown each) {
+            shown.add(Row.of(each.line, each.acted, null));
+            if (each.line != null && opened.contains(each.line.key)) {
+                each.line.messages.forEach(message -> shown.add(Row.of(each.line, null, message)));
             }
         }
 
@@ -645,7 +797,7 @@ public final class SummaryActivity extends LookedActivity {
             int line = -1;
             for (int i = 0; i < shown.size(); i++) {
                 Row row = shown.get(i);
-                if (getString(R.string.summary_later).equals(row.heading)) {
+                if (row.part == SummaryLines.Part.LATER) {
                     return i;
                 }
                 line = line < 0 && row.line != null && row.line.remindAt() != 0 ? i : line;
@@ -675,6 +827,8 @@ public final class SummaryActivity extends LookedActivity {
                 if (each.line != null && each.message == null) {
                     standing.add(each.line.key);
                     standing.add(each.line.atHand());
+                } else if (each.line == null && each.acted != null) {
+                    standing.add(each.acted.line.key);
                 }
             }
             return standing;
@@ -692,46 +846,50 @@ public final class SummaryActivity extends LookedActivity {
 
         @Override
         public int getViewTypeCount() {
-            return 3;
+            return 4;
         }
 
-        /** A card has other views than a heading or a message, and so has a heading with a button. */
         @Override
         public int getItemViewType(int position) {
             Row row = shown.get(position);
-            return row.line != null && row.message == null ? 1 : row.all != null && !row.all.isEmpty() ? 2 : 0;
+            return row.heading != null ? 2 : row.message != null ? 0 : row.line != null ? 1 : 3;
         }
 
         @Override
         public View getView(int position, View reused, ViewGroup parent) {
             Row row = shown.get(position);
-            if (getItemViewType(position) == 1) {
-                SummaryCard card = reused != null ? (SummaryCard) reused : new SummaryCard(SummaryActivity.this, rows);
-                showLine(card, row);
-                return card;
+            switch (getItemViewType(position)) {
+                case 1:
+                    SummaryCard card = reused != null ? (SummaryCard) reused
+                            : new SummaryCard(SummaryActivity.this, rows);
+                    showLine(card, row);
+                    return card;
+                case 2:
+                    SummaryHeading heading = reused != null ? (SummaryHeading) reused
+                            : new SummaryHeading(SummaryActivity.this, rows);
+                    heading.show(row.heading, row.note, row.folded, row.canBeFolded ? () -> tap(row) : null);
+                    int many = row.all.size();
+                    SummaryCard.show(heading.done, R.drawable.ic_done, getResources().getQuantityString(
+                            R.plurals.summary_done_part, many, many, row.heading),
+                            many == 0 ? null : button(() -> putAway(row.all, true)));
+                    return heading;
+                case 3:
+                    FrameLayout small = reused != null ? (FrameLayout) reused : makeSmall();
+                    ((ActedStrip) small.getChildAt(0)).show(titleOf(row.acted.line), wordsFor(row.acted),
+                            button(() -> undo(row.acted)));
+                    return small;
+                case 0:
+                default:
+                    LinearLayout view = reused != null ? (LinearLayout) reused : makeRow();
+                    showMessage(view, row.line, row.message);
+                    return view;
             }
-            if (getItemViewType(position) == 2) {
-                LinearLayout heading = reused != null ? (LinearLayout) reused : makeHeadingWithDone();
-                LinearLayout words = (LinearLayout) heading.getChildAt(0);
-                words.setAccessibilityHeading(true);
-                fill(words, 32, row.heading, row.note, "", "");
-                int many = row.all.size();
-                SummaryCard.show((ImageButton) heading.getChildAt(1), R.drawable.ic_done, getResources()
-                        .getQuantityString(R.plurals.summary_done_part, many, many, row.heading),
-                        button(() -> putAway(row.all)));
-                return heading;
-            }
-            LinearLayout view = reused != null ? (LinearLayout) reused : makeRow();
-            view.setAccessibilityHeading(row.heading != null);
-            if (row.heading != null) {
-                fill(view, 32, row.heading, row.note, "", "");
-                view.setOnClickListener(row.foldsSeen ? pressed -> tap(row) : null);
-            } else {
-                showMessage(view, row.line, row.message);
-                view.setOnClickListener(null);
-            }
-            view.setClickable(row.foldsSeen);
-            return view;
+        }
+
+        /** In a chat its name, and for an app what it put above its words. Those are from others. */
+        private String titleOf(SummaryLines.Line line) {
+            String title = quoted(line.isChat() && !line.who.isEmpty() ? line.who : line.front().who);
+            return title.isEmpty() ? OneLine.inQuotes(nameOf(line.app)) : title;
         }
 
         private void showLine(SummaryCard card, Row row) {
@@ -739,11 +897,12 @@ public final class SummaryActivity extends LookedActivity {
             boolean open = opened.contains(line.key);
             SummaryItem front = line.front();
             String app = OneLine.inQuotes(nameOf(line.app));
-            // In a chat its name is the title, and for an app what it put above its words.
-            String title = quoted(line.isChat() && !line.who.isEmpty() ? line.who : front.who);
             StringBuilder counts = new StringBuilder();
+            if (line.isReminder) {
+                counts.append(reminded(front));
+            }
             if (line.fresh > 0) {
-                counts.append(getString(R.string.summary_new, line.fresh));
+                counts.append(counts.length() > 0 ? " · " : "").append(getString(R.string.summary_new, line.fresh));
             }
             if (line.messages.size() > 1) {
                 counts.append(counts.length() > 0 ? " · " : "")
@@ -757,7 +916,7 @@ public final class SummaryActivity extends LookedActivity {
             String special = open ? "" : special(front, false);
             counts.append(counts.length() > 0 || special.isEmpty() ? special : special.substring(3));
             card.show(copyOf(icons.get(line.app)), getString(R.string.log_line, app, when(front)),
-                    title.isEmpty() ? app : title, open || !line.isChat() ? "" : quoted(front.sender),
+                    titleOf(line), open || !line.isChat() ? "" : quoted(front.sender),
                     open ? "" : quoted(front.text), counts.toString());
             card.card.setStateDescription(getString(open ? R.string.summary_line_open : R.string.summary_line_shut));
             card.card.setOnClickListener(pressed -> tap(row));
@@ -769,13 +928,26 @@ public final class SummaryActivity extends LookedActivity {
             int atHand = line.atHand().size();
             if (atHand > 0) {
                 SummaryCard.show(card.done, R.drawable.ic_done, getResources().getQuantityString(
-                        R.plurals.summary_done, atHand, atHand), button(() -> putAway(line.atHand())));
+                        R.plurals.summary_done, atHand, atHand), button(() -> putAway(line.atHand(), false)));
             } else {
                 SummaryCard.show(card.done, R.drawable.ic_undo, getString(R.string.summary_not_done),
                         lastDone.isEmpty() ? null : button(() -> takeBack(lastDone)));
             }
             SummaryCard.show(card.more, R.drawable.ic_more, getString(R.string.summary_more),
                     button(() -> showMore(line)));
+            String done = row.acted == null ? "" : wordsFor(row.acted);
+            card.acted.setVisibility(done.isEmpty() ? View.GONE : View.VISIBLE);
+            if (!done.isEmpty()) {
+                card.acted.show("", done, button(() -> undo(row.acted)));
+            }
+        }
+
+        /** When its reminder was due and when it came, which can be later. */
+        private String reminded(SummaryItem item) {
+            String due = clock(item.backFor);
+            String came = clock(item.backAt);
+            return due.equals(came) ? getString(R.string.summary_reminded, due)
+                    : getString(R.string.summary_reminded_late, due, came);
         }
 
         private Runnable button(Runnable action) {
@@ -793,9 +965,9 @@ public final class SummaryActivity extends LookedActivity {
         }
 
         private void showMessage(LinearLayout view, SummaryLines.Line line, SummaryItem message) {
-            fill(view, 48, "", when(message) + special(message, true), from(line, message), quoted(message.text));
+            fill(view, when(message) + special(message, true), from(line, message), quoted(message.text));
             // A stripe beside every line, because in a long message both quotes can be off the screen.
-            TextView words = (TextView) view.getChildAt(3);
+            TextView words = (TextView) view.getChildAt(2);
             SpannableString striped = new SpannableString(words.getText());
             striped.setSpan(new QuoteSpan(getColor(R.color.hint), px(2), px(10)), 0,
                     striped.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
@@ -810,7 +982,9 @@ public final class SummaryActivity extends LookedActivity {
         /** Our own words about it, but for the time. */
         private String special(SummaryItem item, boolean inFull) {
             StringBuilder about = new StringBuilder();
-            if (inFull && item.isLater()) {
+            if (inFull && item.isBack()) {
+                about.append(" · ").append(reminded(item));
+            } else if (inFull && item.isLater()) {
                 about.append(" · ").append(getString(R.string.summary_is_later, clock(item.remindAt)));
             } else if (inFull && !item.waits() && !item.own) {
                 about.append(" · ").append(getString(item.seen ? R.string.summary_is_seen : R.string.summary_is_done));
@@ -836,9 +1010,8 @@ public final class SummaryActivity extends LookedActivity {
             return words.isEmpty() ? "" : getString(R.string.log_quoted, OneLine.inQuotes(words));
         }
 
-        private void fill(LinearLayout view, int startDp, String name, String about, String from, String words) {
-            view.setPaddingRelative(px(startDp), px(10), px(32), px(10));
-            String[] all = {name, about, from, words};
+        private void fill(LinearLayout view, String about, String from, String words) {
+            String[] all = {about, from, words};
             for (int i = 0; i < all.length; i++) {
                 TextView part = (TextView) view.getChildAt(i);
                 part.setText(all[i]);
@@ -846,30 +1019,26 @@ public final class SummaryActivity extends LookedActivity {
             }
         }
 
-        /** The button stands above the three dots of the cards below it, and not above their Done. */
-        private LinearLayout makeHeadingWithDone() {
-            LinearLayout heading = new LinearLayout(SummaryActivity.this);
-            heading.setGravity(Gravity.CENTER_VERTICAL);
-            heading.setPaddingRelative(0, 0, px(20), 0);
-            heading.addView(makeRow(), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-            ImageButton done = new ImageButton(SummaryActivity.this);
-            done.setBackgroundResource(rows.ripple(android.R.attr.selectableItemBackgroundBorderless));
-            CoveredTaps.guard(done);
-            heading.addView(done, new LinearLayout.LayoutParams(px(48), px(48)));
-            return heading;
+        /** Where a card was: only what was done, and Undo. */
+        private FrameLayout makeSmall() {
+            ActedStrip strip = new ActedStrip(SummaryActivity.this);
+            strip.setPaddingRelative(px(16), 0, px(4), 0);
+            strip.setBackground(SummaryCard.ground(SummaryActivity.this));
+            FrameLayout small = new FrameLayout(SummaryActivity.this);
+            small.setPaddingRelative(px(16), px(4), px(16), px(4));
+            small.addView(strip);
+            return small;
         }
 
-        /** For a heading or a message. */
+        /** For a message. */
         private LinearLayout makeRow() {
             LinearLayout row = new LinearLayout(SummaryActivity.this);
             row.setOrientation(LinearLayout.VERTICAL);
-            for (int i = 0; i < 4; i++) {
+            row.setPaddingRelative(px(48), px(10), px(32), px(10));
+            for (int i = 0; i < 3; i++) {
                 TextView part = new TextView(SummaryActivity.this);
-                part.setTextSize(i == 0 ? 18 : i == 1 ? 12 : i == 3 ? 15 : 14);
-                part.setTextColor(getColor(i == 1 ? R.color.hint : R.color.text));
-                if (i == 0) {
-                    part.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
-                }
+                part.setTextSize(i == 0 ? 12 : i == 1 ? 14 : 15);
+                part.setTextColor(getColor(i == 0 ? R.color.hint : R.color.text));
                 row.addView(part);
             }
             return row;

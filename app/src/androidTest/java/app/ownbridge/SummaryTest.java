@@ -68,6 +68,7 @@ public class SummaryTest {
         StoreWatch.look(context);
         GuardianLogTest.until("the store is still in trouble", () -> StoreWatch.last() == StoreTrouble.NONE);
         Guardian.startOver(context);
+        context.getSharedPreferences("summary.folded", Context.MODE_PRIVATE).edit().clear().commit();
     }
 
     // ---- What goes in it ------------------------------------------------------------------
@@ -337,6 +338,12 @@ public class SummaryTest {
             press(page, "“Opens”", context.getString(R.string.summary_open));
             GuardianLogTest.until("it does not count as seen", () -> only(MAIL).fresh == 1);
             assertEquals("Stays", only(MAIL).front().text);
+            GuardianLogTest.shell("am force-stop com.android.settings"); // Then our page is in front again.
+            GuardianLogTest.until("it does not look opened",
+                    () -> find(page, context.getString(R.string.summary_acted_opened), false) != null);
+            SystemClock.sleep(600);
+            assertTrue(undo(page, true));
+            GuardianLogTest.until("Undo did nothing", () -> only(MAIL).fresh == 2);
         } finally {
             GuardianLogTest.shell("am force-stop com.android.settings");
         }
@@ -396,6 +403,63 @@ public class SummaryTest {
                 places.performItemClick(places.getChildAt(0), 0, 0);
             });
             GuardianLogTest.until("it is not on the list", () -> in(look().lines.forYou, CHAT));
+            assertNotNull("the card stays", shows(page, "“Hello”"));
+            assertNotNull(shows(page, context.getString(R.string.summary_acted_white)));
+            SystemClock.sleep(600); // The line moved to another part, so for a moment nothing can be pressed.
+            assertTrue(undo(page, true));
+            GuardianLogTest.until("it is still on the list", () -> in(look().lines.peopleAndApps, CHAT));
+        }
+    }
+
+    // ---- What stays visible of what was done, and folding -----------------------------------
+
+    @Test
+    public void aShortLineStaysWhereTheCardWasUntilThePageIsOpenedAnew() throws Exception {
+        post(chat("anna", false, message("Anna", "Hello")));
+        look();
+        String done = context.getString(R.string.summary_acted_done);
+        try (ActivityScenario<SummaryActivity> page = ActivityScenario.launch(SummaryActivity.class)) {
+            press(page, "“Hello”", plural(R.plurals.summary_done, 1));
+            assertNotNull(shows(page, done));
+            assertNull("the card is still there", find(page, "“Hello”", false));
+            page.recreate(); // As when the phone is turned.
+            assertNotNull("it was forgotten", shows(page, done));
+            SystemClock.sleep(600);
+            assertTrue(undo(page, true));
+            assertNotNull(shows(page, "“Hello”"));
+            SystemClock.sleep(600);
+            press(page, "“Hello”", plural(R.plurals.summary_done, 1));
+            assertNotNull(shows(page, done));
+            post(chat("anna", false, message("Anna", "Something new")));
+            assertEquals(1, only(CHAT).fresh);
+            page.recreate(); // So that it looks again.
+            assertNotNull("it is a card again", shows(page, "“Something new”"));
+            assertNotNull("and Undo is there", shows(page, done));
+        }
+        try (ActivityScenario<SummaryActivity> page = ActivityScenario.launch(SummaryActivity.class)) {
+            assertNotNull(shows(page, "“Something new”"));
+            assertNull(find(page, done, false));
+        }
+    }
+
+    @Test
+    public void aFoldedPartSaysHowMuchIsNewAndStaysFolded() throws Exception {
+        post(chat("anna", false, message("Anna", "Hello")));
+        look();
+        String people = context.getString(R.string.summary_people);
+        try (ActivityScenario<SummaryActivity> page = ActivityScenario.launch(SummaryActivity.class)) {
+            assertNotNull(shows(page, "“Hello”"));
+            tap(page, people);
+            assertNull(find(page, "“Hello”", false));
+            int many = look().lines.peopleAndApps.size();
+            assertNotNull(shows(page, context.getResources().getQuantityString(R.plurals.summary_folded, many,
+                    many)));
+        }
+        try (ActivityScenario<SummaryActivity> page = ActivityScenario.launch(SummaryActivity.class)) {
+            assertNotNull(shows(page, people));
+            assertNull("it did not stay folded", find(page, "“Hello”", false));
+            tap(page, people);
+            assertNotNull(shows(page, "“Hello”"));
         }
     }
 
@@ -498,7 +562,7 @@ public class SummaryTest {
         return found;
     }
 
-    /** Whether Undo is there, and presses it if asked to. */
+    /** Whether Undo is there, at the bottom or beside what was done, and presses it if asked to. */
     boolean undo(ActivityScenario<SummaryActivity> page, boolean press) {
         boolean[] there = new boolean[1];
         page.onActivity(activity -> {
@@ -506,7 +570,40 @@ public class SummaryTest {
                     context.getString(R.string.summary_undo));
             there[0] = undo != null && (!press || undo.performClick());
         });
-        return there[0];
+        for (int row = 0; !there[0]; row++) {
+            int at = row;
+            boolean[] more = new boolean[1];
+            page.onActivity(activity -> {
+                ListView list = activity.findViewById(R.id.summary_content);
+                more[0] = at < list.getCount();
+                list.setSelection(at);
+            });
+            if (!more[0]) {
+                return false;
+            }
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+            page.onActivity(activity -> {
+                TextView undo = shownUndo(activity.findViewById(R.id.summary_content));
+                there[0] = undo != null && (!press || undo.performClick());
+            });
+        }
+        return true;
+    }
+
+    /** Every card has one, and it is only there if something was done. */
+    private TextView shownUndo(View in) {
+        if (in.getVisibility() != View.VISIBLE) {
+            return null;
+        }
+        if (in instanceof TextView && context.getString(R.string.summary_undo).contentEquals(
+                ((TextView) in).getText())) {
+            return (TextView) in;
+        }
+        TextView found = null;
+        for (int i = 0; in instanceof ViewGroup && i < ((ViewGroup) in).getChildCount() && found == null; i++) {
+            found = shownUndo(((ViewGroup) in).getChildAt(i));
+        }
+        return found;
     }
 
     // ---- The page and the icon ------------------------------------------------------------
@@ -588,7 +685,7 @@ public class SummaryTest {
 
     // ---- Helpers --------------------------------------------------------------------------
 
-    private GuardianLog.SummaryLook look() throws InterruptedException {
+    GuardianLog.SummaryLook look() throws InterruptedException {
         CountDownLatch finished = new CountDownLatch(1);
         GuardianLog.SummaryLook[] seen = new GuardianLog.SummaryLook[1];
         GuardianLog.lookAtSummary(context, found -> {

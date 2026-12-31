@@ -44,8 +44,10 @@ final class SummaryBook {
     static final int BYTES_A_PAGE = 64 * 1024;
     private static final String PAGE = "summary.page.";
     private static final String OVER = "summary.over";
-    /** Since the lines can come back later. An older page is read, and written as this. */
-    private static final int FORMAT = 4;
+    /** Since it is kept that a reminder came. An older page is read, and written as this. */
+    private static final int FORMAT = 5;
+    /** Since the lines can come back later. */
+    private static final int FORMAT_WITHOUT_BACK = 4;
     /** Since they can be done, and know their chat's id. */
     private static final int FORMAT_WITHOUT_LATER = 3;
     private static final int FORMAT_WITHOUT_DONE = 2;
@@ -374,7 +376,7 @@ final class SummaryBook {
         if (same != null) {
             remove(same); // All of its lines are in the newest, which may have more under them.
         }
-        add(item);
+        add(same == null ? item : item.insteadOf(same));
         return item.mark;
     }
 
@@ -541,6 +543,11 @@ final class SummaryBook {
         change(marks, SummaryItem::waits, SummaryItem::asSeen);
     }
 
+    /** Takes that back. They are new again, also if their notification went away because they were opened. */
+    void notOpened(Collection<Long> marks) {
+        change(marks, each -> each.seen && !each.own, SummaryItem::asNew);
+    }
+
     /**
      * The owner put these away. By their marks, so that one that just came in stays new.
      *
@@ -581,7 +588,7 @@ final class SummaryBook {
         Map<Long, List<Long>> due = new TreeMap<>();
         if (now >= ShadowLog.CLOCK_IS_RIGHT) { // Or nobody knows what time it is.
             for (SummaryItem each : those(each -> isDue(each.remindAt, now))) {
-                replace(where.get(each.mark), each.asNew());
+                replace(where.get(each.mark), each.asBack(now));
                 due.computeIfAbsent(each.remindAt, time -> new ArrayList<>()).add(each.mark);
             }
         }
@@ -597,6 +604,12 @@ final class SummaryBook {
     /** When the next one comes back, or 0. */
     long nextReminder() {
         return those(SummaryItem::isLater).stream().mapToLong(each -> each.remindAt).min().orElse(0);
+    }
+
+    /** The app of this message, or empty if it is not here. */
+    String appOf(long mark) {
+        Page page = where.get(mark);
+        return page == null ? "" : page.items.get(mark).app;
     }
 
     /** Whether this message is here and new. */
@@ -841,7 +854,7 @@ final class SummaryBook {
             List<SummaryItem> found = new ArrayList<>();
             for (int i = 0; i < many; i++) {
                 found.add(SummaryItem.read(in, format >= FORMAT_WITHOUT_DONE, format >= FORMAT_WITHOUT_LATER,
-                        format == FORMAT));
+                        format >= FORMAT_WITHOUT_BACK, format == FORMAT));
             }
             checkEnd(in);
             return found;

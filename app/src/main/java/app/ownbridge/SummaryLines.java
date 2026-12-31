@@ -13,7 +13,8 @@ import java.util.function.Predicate;
 import java.util.stream.Collectors;
 
 /**
- * The Summary as the owner reads it, in groups, the newest first. A chat has one line, and so has an email. All else of
+ * The Summary as the owner reads it, in groups, the newest first. What came back from Later stands
+ * above all else, on lines of its own, until the owner deals with it. A chat has one line, and so has an email. All else of
  * one app stands on one line too, but one for each group that it is in, so that what is important is not among the
  * rest. The {@link OwnerLists} say what is at the top and at the bottom. About what is on neither plain rules decide,
  * without AI: people and apps in the middle, group chats and clear promos at the bottom. A line with nothing new on it
@@ -23,7 +24,10 @@ import java.util.stream.Collectors;
  * <p>Plain Java. If the rules here change, the help page must too (see {@link HelpActivity.Subject#SUMMARY}).
  */
 final class SummaryLines {
-    private enum Place { TOP, MIDDLE, BOTTOM }
+    private enum Place { REMINDER, TOP, MIDDLE, BOTTOM }
+
+    /** The parts of the page, from the top to the bottom. Which are folded is kept by these names. */
+    enum Part { REMINDERS, FOR_YOU, PEOPLE, REST, LATER, SEEN }
 
     /** One chat, one email, or what one app has in one group. */
     static final class Line {
@@ -39,10 +43,13 @@ final class SummaryLines {
         private SummaryItem newestFresh;
         /** What comes back first of what is in Later, or null. */
         private SummaryItem nextLater;
+        /** It stands among the reminders. */
+        final boolean isReminder;
 
-        private Line(long key, String app) {
+        private Line(long key, String app, boolean isReminder) {
             this.key = key;
             this.app = app;
+            this.isReminder = isReminder;
         }
 
         SummaryItem newest() {
@@ -52,9 +59,11 @@ final class SummaryLines {
         /**
          * The one to show while the line is shut. In a chat that is the last word. But the messages of an app have
          * little to do with each other, so there one that is seen or done must not stand in front of one that is new or comes back.
+         * On a reminder it is what the owner was to be reminded of.
          */
         SummaryItem front() {
-            return standsAlone(newest()) || newestFresh == null && nextLater == null ? newest()
+            return isReminder && newestFresh != null ? newestFresh
+                    : standsAlone(newest()) || newestFresh == null && nextLater == null ? newest()
                     : newestFresh != null ? newestFresh : nextLater;
         }
 
@@ -123,6 +132,8 @@ final class SummaryLines {
         }
     }
 
+    /** What came back from Later and is still new. What was due last is on top. */
+    final List<Line> reminders = new ArrayList<>();
     /** What is important, by the owner's white list. */
     final List<Line> forYou = new ArrayList<>();
     final List<Line> peopleAndApps = new ArrayList<>();
@@ -137,13 +148,28 @@ final class SummaryLines {
         Map<Place, Map<String, List<SummaryItem>>> together = new LinkedHashMap<>();
         for (SummaryItem each : newestFirst) {
             if (standsAlone(each)) {
-                alone.computeIfAbsent(each.thread, thread -> new Line(thread, each.app)).add(each);
+                alone.computeIfAbsent(each.thread, thread -> new Line(thread, each.app, false)).add(each);
             } else {
-                together.computeIfAbsent(placeOf(each, lists), place -> new LinkedHashMap<>())
+                together.computeIfAbsent(each.isBack() ? Place.REMINDER : placeOf(each, lists), place -> new LinkedHashMap<>())
                         .computeIfAbsent(each.app, app -> new ArrayList<>()).add(each);
             }
         }
-        alone.values().forEach(line -> (line.fresh > 0 ? groupFor(placeOf(line, lists)) : withoutNews(line)).add(line));
+        for (Line each : alone.values()) {
+            Line line = each;
+            List<SummaryItem> back = each.messages.stream().filter(SummaryItem::isBack).collect(Collectors.toList());
+            if (!back.isEmpty()) {
+                // With nothing else new, all of the chat stands with its reminder. Otherwise what is new has its own line.
+                boolean allOfIt = back.size() == each.fresh;
+                reminders.add(filled(new Line(LogEntry.markOf("reminder", "" + each.key), each.app, true),
+                        allOfIt ? each.messages : back));
+                if (allOfIt) {
+                    continue;
+                }
+                line = filled(new Line(each.key, each.app, false), each.messages.stream()
+                        .filter(item -> !item.isBack()).collect(Collectors.toList()));
+            }
+            (line.fresh > 0 ? groupFor(placeOf(line, lists)) : withoutNews(line)).add(line);
+        }
 
         // An app with nothing new in a group goes to the part for later or the seen part, and there it is one line again.
         Map<String, List<SummaryItem>> allSeen = new LinkedHashMap<>();
@@ -160,18 +186,50 @@ final class SummaryLines {
             withoutNews(line).add(line);
         });
 
-        Comparator<Line> newestLineFirst = Comparator.comparing(Line::front, SummaryItem.NEWEST_FIRST);
-        forYou.sort(newestLineFirst);
-        peopleAndApps.sort(newestLineFirst);
-        theRest.sort(newestLineFirst);
-        later.sort(Comparator.comparingLong(Line::remindAt).thenComparing(newestLineFirst));
-        seen.sort(newestLineFirst);
+        for (Part each : Part.values()) {
+            of(each).sort(orderOf(each));
+        }
+    }
+
+    /** What stands first in this part. */
+    static Comparator<Line> orderOf(Part part) {
+        Comparator<Line> newestFirst = Comparator.comparing(Line::front, SummaryItem.NEWEST_FIRST);
+        switch (part) {
+            case REMINDERS:
+                return Comparator.comparingLong((Line each) -> each.front().backFor).reversed()
+                        .thenComparing(newestFirst);
+            case LATER:
+                return Comparator.comparingLong(Line::remindAt).thenComparing(newestFirst);
+            default:
+                return newestFirst;
+        }
+    }
+
+    List<Line> of(Part part) {
+        switch (part) {
+            case REMINDERS:
+                return reminders;
+            case FOR_YOU:
+                return forYou;
+            case PEOPLE:
+                return peopleAndApps;
+            case REST:
+                return theRest;
+            case LATER:
+                return later;
+            case SEEN:
+            default:
+                return seen;
+        }
+    }
+
+    private static Line filled(Line line, List<SummaryItem> items) {
+        items.forEach(line::add);
+        return line;
     }
 
     private static Line lineOf(String app, Place place, List<SummaryItem> items) {
-        Line line = new Line(LogEntry.markOf("line", app, "" + place), app);
-        items.forEach(line::add);
-        return line;
+        return filled(new Line(LogEntry.markOf("line", app, "" + place), app, place == Place.REMINDER), items);
     }
 
     private List<Line> withoutNews(Line line) {
@@ -179,7 +237,7 @@ final class SummaryLines {
     }
 
     private List<Line> groupFor(Place place) {
-        return place == Place.TOP ? forYou : place == Place.MIDDLE ? peopleAndApps : theRest;
+        return place == Place.REMINDER ? reminders : place == Place.TOP ? forYou : place == Place.MIDDLE ? peopleAndApps : theRest;
     }
 
     private static boolean standsAlone(SummaryItem item) {
@@ -240,7 +298,12 @@ final class SummaryLines {
 
     /** How many lines have something new on them. */
     int waiting() {
-        return forYou.size() + peopleAndApps.size() + theRest.size();
+        return forTheOwner() + peopleAndApps.size() + theRest.size();
+    }
+
+    /** How many lines are for the owner first: a reminder that came, or something important by the lists. */
+    int forTheOwner() {
+        return reminders.size() + forYou.size();
     }
 
     /** How many lines have something new that is erased within a day, because it gets too old. */
@@ -249,9 +312,9 @@ final class SummaryLines {
                 each -> each.waits() && each.at < now - NoticeRules.KEEP_MS + NoticeRules.DAY_MS)).count();
     }
 
-    /** The five groups, from the top of the page to the bottom. */
+    /** All parts, from the top of the page to the bottom. */
     List<List<Line>> all() {
-        return Arrays.asList(forYou, peopleAndApps, theRest, later, seen);
+        return Arrays.asList(reminders, forYou, peopleAndApps, theRest, later, seen);
     }
 
     static SummaryLines none() {

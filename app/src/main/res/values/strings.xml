@@ -183,6 +183,10 @@
     <string name="summary_over">Not kept in the last days, because there were too many or the Summary would not open: %1$d. Repeats can count too.</string>
     <string name="summary_nothing_new">Nothing new.</string>
     <string name="summary_nothing_known">Nothing new here, but OwnBridge cannot tell whether that is all.</string>
+    <string name="summary_reminders">Reminders</string>
+    <!-- On what came back: when it was due, and when it came. -->
+    <string name="summary_reminded">Reminder for %1$s</string>
+    <string name="summary_reminded_late">Reminder for %1$s, came at %2$s</string>
     <string name="summary_for_you">For you</string>
     <string name="summary_for_you_none">Nothing new from your white list.</string>
     <string name="summary_for_you_not_chosen">Empty until you put something on your white list. Tap Lists at the bottom of this page.</string>
@@ -192,6 +196,15 @@
     <string name="summary_seen">Seen and done (%1$d)</string>
     <string name="summary_seen_open">Tap to show them.</string>
     <string name="summary_seen_close">Tap to hide them.</string>
+    <!-- Under the name of a part that is folded. It counts lines. -->
+    <plurals name="summary_folded">
+        <item quantity="one">%1$d line with something new. Tap to show it.</item>
+        <item quantity="other">%1$d lines with something new. Tap to show them.</item>
+    </plurals>
+    <plurals name="summary_folded_later">
+        <item quantity="one">%1$d line waits. Tap to show it.</item>
+        <item quantity="other">%1$d lines wait. Tap to show them.</item>
+    </plurals>
     <string name="summary_new">New: %1$d</string>
     <string name="summary_messages">Messages: %1$d</string>
     <string name="summary_is_seen">seen</string>
@@ -210,6 +223,18 @@
         <item quantity="other">Done, %1$d messages</item>
     </plurals>
     <string name="summary_undo">Undo</string>
+    <!-- Read out for Undo. %1$s is what was done, such as Opened, and %2$s the name of a chat between quotes. -->
+    <string name="summary_undo_what">Undo: %1$s</string>
+    <string name="summary_undo_whose">Undo: %1$s, %2$s</string>
+    <!-- What was just done with a line, with Undo beside it. Short, because all of it stands on one line. -->
+    <string name="summary_acted_done">Done</string>
+    <string name="summary_acted_later">Reminder at %1$s</string>
+    <string name="summary_acted_later_silent">Back at %1$s, no sound</string>
+    <string name="summary_acted_opened">Opened</string>
+    <string name="summary_acted_quiet">On Quiet until %1$s</string>
+    <string name="summary_acted_white">On the white list</string>
+    <string name="summary_acted_black">On the black list</string>
+    <string name="summary_acted_neither">On neither list</string>
     <string name="summary_not_done">Not done</string>
     <string name="summary_more">More</string>
     <!-- %2$s is the name of a part of the page, such as The rest. -->
@@ -613,6 +638,11 @@
         <item quantity="one">One reminder</item>
         <item quantity="other">%1$d reminders</item>
     </plurals>
+    <!-- %1$s is a few names of apps. -->
+    <plurals name="notice_and_more">
+        <item quantity="one">%1$s and %2$d more</item>
+        <item quantity="other">%1$s and %2$d more</item>
+    </plurals>
     <!-- Quiet: one app is silent for some hours. -->
     <string name="quiet">Quiet</string>
     <string name="quiet_summary">Silence one app for some hours. What it sends goes to the Summary.</string>
@@ -737,6 +767,9 @@
     <!-- What stands where in the Summary. It must say what SummaryLines does. -->
     <string name="help_summary">How the Summary is sorted</string>
     <string name="help_summary_intro">Your two lists and plain rules decide where a line stands. No AI, and nothing leaves your phone. In each part the newest is on top, and under Later what comes back first.\n\nYour phone rings and shows everything as before, unless you put an app on Quiet or have clearing on. Tap a line to read all of it.</string>
+    <string name="help_summary_reminders">What you asked to be reminded of, and has come back. It says for when the reminder was, and when it came if that was later. It stays here until you open it, put it away or put it off again. If something else in that chat is new, that has a line of its own in its usual place. This part is only there if something came back, and it opens by itself when that happens.</string>
+    <string name="help_summary_folds_title">Folding a part</string>
+    <string name="help_summary_folds">Tap the name of a part to fold it, and again to open it. Folded, it still says how many lines have something new. It stays as you left it. A folded part has no tick, so that you do not put away what you do not see.</string>
     <string name="help_summary_for_you">What is on your white list. A chat stands here as long as one new message in it is important by that list.</string>
     <string name="help_summary_people">On neither list: a chat with one person, an email, and every app that does not say that it sends an advert. In a chat, a message that looks like a login code shows only the app and the time.</string>
     <string name="help_summary_rest">What is on your black list, a group chat, and what its app itself calls an advert. Many apps do not say so. Then the advert stands with the people and apps, until you put it on your black list.</string>
@@ -745,13 +778,13 @@
     <string name="help_summary_seen_title">Seen and done</string>
     <string name="help_summary_seen">Seen: you opened it from here, or you opened its notification or swiped it away, or its app took it back, for example because you read it somewhere else. If a notification went away for another reason, such as a restart of the phone or an update of its app, it stays new. Better one too many than one missed.\n\nDone: you put it away here. If something new comes in, the line is back. If the same words come again within a minute of the last time, they do not count as new, unless they are cleared from your screen.\n\nWhat was cleared from your screen stays new until you open it here or put it away. If you read it in its own app, OwnBridge does not hear of that.</string>
     <string name="help_summary_later_title">Later</string>
-    <string name="help_summary_later">Under the three dots: Remind me later. Choose 1, 4 or 8 hours. What is new on that line then waits under Later, and comes back as new, with a notification that makes a sound. That says only that there is a reminder, not what it is about. Until then the home screen shows the icon of its app with a small clock, at the top left. With more than one reminder it is the first, with a number. A tap brings you here.\n\nIt can be late. Android gives an ordinary reminder up to an hour, and longer while the phone saves battery. So do not use it as an alarm clock. With Do Not Disturb on it can stay silent.\n\nIf something new comes in on that line, the line is back with only that. While they wait, the same words again are mostly not new, unless they are cleared from your screen. Opening or swiping away the notification itself does not end the reminder. Done does, and so does Bring it back now.</string>
+    <string name="help_summary_later">Under the three dots: Remind me later. Choose 1, 4 or 8 hours. What is new on that line then waits under Later, and comes back as new under Reminders, with a notification that makes a sound. That names the app, but not who wrote or what. If you let Android hide sensitive content on the lock screen, the name of the app is hidden there too. Until then the home screen shows the icon of its app with a small clock, at the top left. With more than one reminder it is the first, with a number. A tap brings you here.\n\nIt can be late. Android gives an ordinary reminder up to an hour, and longer while the phone saves battery. So do not use it as an alarm clock. With Do Not Disturb on it can stay silent.\n\nIf something new comes in on that line, the line is back with only that. While they wait, the same words again are mostly not new, unless they are cleared from your screen. Opening or swiping away the notification itself does not end the reminder. Done does, and so does Bring it back now.</string>
     <string name="help_summary_notice_title">The notification of OwnBridge itself</string>
-    <string name="help_summary_notice">You can switch it on in OwnBridge\'s settings. It is one silent line, such as \"3 for you, 12 new\": the lines with something new, 3 of those 12 from your white list. If you swipe it away, it stays away until something newer comes in. Reminders work without it.</string>
+    <string name="help_summary_notice">You can switch it on in OwnBridge\'s settings. It is one silent line, such as \"3 for you, 12 new\": the lines with something new, 3 of those 12 from your white list or a reminder. If you swipe it away, it stays away until something newer comes in. Reminders work without it.</string>
     <string name="help_summary_buttons_title">The buttons on a line</string>
-    <string name="help_summary_buttons">The arrow opens the chat or the exact message in its own app, if that can be done. Otherwise it opens the app, says so, and the line stays new. To reply, open the chat and type there. OwnBridge sends nothing.\n\nThe tick is Done. It puts away what is new on this line, and Undo at the bottom brings it back. Later you find it under Seen and done, with an arrow back for Not done. If its notification is still on your screen and you have put away all that is in it, that goes too. Undo brings back the line, and not the notification. The tick beside the name of a part does the same for all that is new in that part.\n\nThe three dots remind you later, put the app on Quiet, put a chat, a kind of notification or an app on a list, and open Android\'s own page with the notifications of that app. Hold a button to read what it does.</string>
+    <string name="help_summary_buttons">The arrow opens the chat or the exact message in its own app, if that can be done. Otherwise it opens the app, says so, and the line stays new. To reply, open the chat and type there. OwnBridge sends nothing.\n\nThe tick is Done. It puts away what is new on this line. Later you find it under Seen and done, with an arrow back for Not done. If its notification is still on your screen and you have put away all that is in it, that goes too. Undo brings back the line, and not the notification. The tick beside the name of a part does the same for all that is new in that part, with one Undo at the bottom for all of it.\n\nAfter Done, Remind me later and Open, a short line stays where the line was, with what you did and Undo. It is gone the next time you open the Summary, or if you were away for more than 5 minutes. After Quiet or a change of your lists the line stays as it is, with the same under it.\n\nThe three dots remind you later, put the app on Quiet, put a chat, a kind of notification or an app on a list, and open Android\'s own page with the notifications of that app. Hold a button to read what it does.</string>
     <string name="help_summary_count_title">The number above your pinned apps</string>
-    <string name="help_summary_count">How many lines have something new. A chat with five new messages counts as one, and so does an app. If there is anything new from your white list, it counts only that: \"3 for you\". \"Not known\" means that OwnBridge cannot tell whether it has seen everything.</string>
+    <string name="help_summary_count">How many lines have something new. A chat with five new messages counts as one, and so does an app. If there is anything new from your white list, or a reminder that came back, it counts only that: \"3 for you\". \"Not known\" means that OwnBridge cannot tell whether it has seen everything.</string>
     <string name="help_summary_not_title">What is not here</string>
     <string name="help_summary_not">Calls, missed calls and alarms. What is still going on, such as music, a download or a route. Notifications of which OwnBridge keeps no words, because they look like a login code or their app marks them as secret: those stay on your screen, and in a chat they do have a line. If you put such an app on your black list and clearing is on, most of them are cleared, and then there is a line without the words. Apps that you switched off under Apps to log, and your work profile.</string>
     <string name="help_summary_kept_title">How long it is kept</string>

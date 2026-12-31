@@ -7,6 +7,7 @@ import android.view.WindowManager;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Consumer;
 import java.util.function.UnaryOperator;
 
 /**
@@ -85,8 +86,15 @@ final class ListQuestions {
 
     // ---- Questions ------------------------------------------------------------------------
 
-    /** @param lists as they are now */
     void askWhere(OwnerLists.Entry entry, OwnerLists lists) {
+        askWhere(entry, lists, chosen -> { });
+    }
+
+    /**
+     * @param lists as they are now
+     * @param put hears where it is now, on the main thread and before {@link #changed}, if that worked
+     */
+    void askWhere(OwnerLists.Entry entry, OwnerLists lists, Consumer<OwnerLists.Verdict> put) {
         List<OwnerLists.Verdict> places = new ArrayList<>();
         places.add(OwnerLists.Verdict.WHITE);
         if (entry.mayBeBlack()) {
@@ -104,8 +112,7 @@ final class ListQuestions {
                     dialog.dismiss();
                     if (which != now) {
                         OwnerLists.Verdict chosen = places.get(which);
-                        change(all -> chosen == OwnerLists.Verdict.NEITHER ? all.without(entry)
-                                : all.with(entry, chosen == OwnerLists.Verdict.WHITE));
+                        put(entry, chosen, () -> put.accept(chosen));
                     }
                 })
                 .setNegativeButton(android.R.string.cancel, null));
@@ -118,8 +125,24 @@ final class ListQuestions {
         CoveredTaps.guard(question);
     }
 
+    /** @param worked what to do on the main thread if it did */
+    void put(OwnerLists.Entry entry, OwnerLists.Verdict place, Runnable worked) {
+        change(all -> place == OwnerLists.Verdict.NEITHER ? all.without(entry)
+                : all.with(entry, place == OwnerLists.Verdict.WHITE), worked);
+    }
+
     void change(GuardianLog.ListChange change) {
-        asOwner(() -> GuardianLog.changeLists(page, change, GuardianLogActivity.told(page, changed)));
+        change(change, () -> { });
+    }
+
+    private void change(GuardianLog.ListChange change, Runnable worked) {
+        Consumer<String> told = GuardianLogActivity.told(page, changed);
+        asOwner(() -> GuardianLog.changeLists(page, change, trouble -> {
+            if (trouble.isEmpty()) {
+                page.getMainExecutor().execute(worked);
+            }
+            told.accept(trouble);
+        }));
     }
 
     void asOwner(Runnable work) {

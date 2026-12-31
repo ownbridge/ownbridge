@@ -21,7 +21,7 @@ final class SummaryCount {
 
     final boolean known;
     private final boolean nothingKept;
-    /** Lines at the top, for what is important. */
+    /** Lines at the top: the reminders that came, and what is important by the lists. */
     final int forYou;
     /** All lines with something new on them. */
     final int waiting;
@@ -40,7 +40,7 @@ final class SummaryCount {
         this.known = known;
         this.nothingKept = nothingKept;
         this.mayBeMore = mayBeMore;
-        forYou = lines.forYou.size();
+        forYou = lines.forTheOwner();
         waiting = lines.waiting();
         List<SummaryItem> all = lines.all().stream().flatMap(List::stream).flatMap(line -> line.messages.stream())
                 .collect(Collectors.toList());
