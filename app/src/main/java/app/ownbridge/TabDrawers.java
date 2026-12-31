@@ -3,6 +3,7 @@
 package app.ownbridge;
 
 import android.app.Activity;
+import android.content.Intent;
 import android.content.res.Configuration;
 import android.graphics.Insets;
 import android.view.MotionEvent;
@@ -17,7 +18,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * The floating bar, and the full-screen drawer each of its tabs opens. One drawer view does for all
+ * The floating bar, and the full-screen drawer each of its tabs opens, but for the Summary, which has a page. One drawer view does for all
  * of them: opening a tab fills it. It closes by back or by its cross. What can be done with the tab is
  * behind three dots (see {@link DrawerMenu}). OwnBridge's own drawers also open from above the pinned
  * apps, so they do not need their tab, or the bar.
@@ -90,6 +91,10 @@ final class TabDrawers {
         bar.setListener(new FloatingBar.Listener() {
             @Override
             public void open(BarTab which) {
+                if (which.id.equals(Drawer.SUMMARY.name())) { // Its drawer opens from the page.
+                    home.startActivity(new Intent(home, SummaryActivity.class));
+                    return;
+                }
                 TabDrawers.this.open(which);
             }
 

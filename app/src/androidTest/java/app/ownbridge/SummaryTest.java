@@ -321,7 +321,7 @@ public class SummaryTest {
                 summary -> summary.done(everyMark(summary), System.currentTimeMillis()), done)));
         assertEquals(0, only(MONITOR).fresh);
         try (ActivityScenario<SummaryActivity> page = ActivityScenario.launch(SummaryActivity.class)) {
-            tap(page, context.getString(R.string.summary_seen_open));
+            tap(page, context.getString(R.string.summary_seen));
             press(page, "“Heard it”", context.getString(R.string.summary_not_done));
             GuardianLogTest.until("it did not come back", () -> only(MONITOR).fresh == 1);
         }
@@ -390,26 +390,49 @@ public class SummaryTest {
     public void moreOffersTheListsAndAsksWhere() throws Exception {
         post(chat("anna", false, message("Anna", "Hello")));
         try (ActivityScenario<SummaryActivity> page = ActivityScenario.launch(SummaryActivity.class)) {
+            String white = list(R.string.lists_white);
             press(page, "“Hello”", context.getString(R.string.summary_more));
-            GuardianLogTest.until("no menu", () -> dialogOf(page, 4)); // Later, the chat, the app, Android's page.
-            page.onActivity(activity -> {
-                ListView choices = activity.questions.question.getListView();
-                assertTrue((activity.questions.question.getWindow().getAttributes().flags
-                        & WindowManager.LayoutParams.FLAG_SECURE) != 0);
-                choices.performItemClick(choices.getChildAt(1), 1, 1);
-            });
-            GuardianLogTest.until("no question", () -> dialogOf(page, 2)); // A chat is never on the black list.
-            page.onActivity(activity -> {
-                ListView places = activity.questions.question.getListView();
-                places.performItemClick(places.getChildAt(0), 0, 0);
-            });
+            GuardianLogTest.until("no menu", () -> inMenu(page, white, false));
+            page.onActivity(activity -> assertTrue((activity.questions.question.getWindow().getAttributes().flags
+                    & WindowManager.LayoutParams.FLAG_SECURE) != 0));
+            assertFalse("a chat is never on the black list", inMenu(page, list(R.string.lists_black), false));
+            assertTrue(inMenu(page, white, true));
             GuardianLogTest.until("it is not on the list", () -> in(look().lines.forYou, CHAT));
             assertNotNull("the card stays", shows(page, "“Hello”"));
             assertNotNull(shows(page, context.getString(R.string.summary_acted_white)));
             SystemClock.sleep(600); // The line moved to another part, so for a moment nothing can be pressed.
             assertTrue(undo(page, true));
             GuardianLogTest.until("it is still on the list", () -> in(look().lines.peopleAndApps, CHAT));
+
+            long anna = only(CHAT).front().thread;
+            list(lists -> lists.with(OwnerLists.Entry.chat(CHAT, anna, "Anna", false), true));
+            page.recreate(); // So that it looks again.
+            press(page, "“Hello”", context.getString(R.string.summary_more));
+            GuardianLogTest.until("no menu", () -> inMenu(page, white, false));
+            page.onActivity(activity -> assertTrue("it does not show that it is on it", described(
+                    activity.questions.question.getWindow().getDecorView(), white).isSelected()));
+            assertTrue(inMenu(page, white, true));
+            GuardianLogTest.until("a second tap does not take it off", () -> in(look().lines.peopleAndApps, CHAT));
         }
+    }
+
+    /** The button of this list for the chat, as a screen reader says it. */
+    private String list(int which) {
+        return context.getString(R.string.log_line, context.getString(which), context.getString(R.string.summary_this_chat));
+    }
+
+    /** Whether the menu of a line has a button that is called this, or a line with these words. Presses it if asked to. */
+    static boolean inMenu(ActivityScenario<SummaryActivity> page, String what, boolean press) {
+        boolean[] there = new boolean[1];
+        page.onActivity(activity -> {
+            if (activity.questions.question != null && activity.questions.question.isShowing()) {
+                View all = activity.questions.question.getWindow().getDecorView();
+                View found = described(all, what);
+                found = found != null ? found : GuardianLogTest.saying(all, what);
+                there[0] = found != null && (!press || found.performClick());
+            }
+        });
+        return there[0];
     }
 
     // ---- What stays visible of what was done, and folding -----------------------------------
@@ -453,8 +476,8 @@ public class SummaryTest {
             tap(page, people);
             assertNull(find(page, "“Hello”", false));
             int many = look().lines.peopleAndApps.size();
-            assertNotNull(shows(page, context.getResources().getQuantityString(R.plurals.summary_folded, many,
-                    many)));
+            page.onActivity(activity -> assertNotNull("it does not say how many", described(
+                    activity.findViewById(R.id.summary_content), plural(R.plurals.summary_folded, many))));
         }
         try (ActivityScenario<SummaryActivity> page = ActivityScenario.launch(SummaryActivity.class)) {
             assertNotNull(shows(page, people));
@@ -475,7 +498,7 @@ public class SummaryTest {
             post(as(MONITOR, "b", builder().setContentTitle("B").setContentText("Second").setContentIntent(shared)));
             look();
             shows(page, "“First”");
-            page.onActivity(activity -> assertTrue(cardWith(activity, "“First”").open.performClick()));
+            page.onActivity(activity -> assertTrue(openedCard(activity, "“First”").open.performClick()));
             SystemClock.sleep(2_000);
             assertEquals("nothing was opened, as there is no such app", 1, only(MAIL).fresh);
         }
@@ -490,9 +513,9 @@ public class SummaryTest {
         goes(mail, NotificationListenerService.REASON_CANCEL);
         assertEquals(0, only(MAIL).fresh);
         try (ActivityScenario<SummaryActivity> page = ActivityScenario.launch(SummaryActivity.class)) {
-            tap(page, context.getString(R.string.summary_seen_open));
+            tap(page, context.getString(R.string.summary_seen));
             shows(page, "“Read before”");
-            page.onActivity(activity -> assertTrue(cardWith(activity, "“Read before”").open.performClick()));
+            page.onActivity(activity -> assertTrue(openedCard(activity, "“Read before”").open.performClick()));
             SystemClock.sleep(2_000);
             GuardianLogTest.shell("am force-stop com.android.settings");
             assertNotNull(shows(page, "“Read before”"));
@@ -557,6 +580,15 @@ public class SummaryTest {
     /** Presses the button with this description on the card that has these words. */
     static void press(ActivityScenario<SummaryActivity> page, String words, String button) throws Exception {
         shows(page, words);
+        boolean[] there = new boolean[1];
+        page.onActivity(activity -> {
+            there[0] = described(cardWith(activity, words), button) != null;
+            if (!there[0]) { // Only Done is on a line that is not opened out.
+                assertTrue(cardWith(activity, words).card.performClick());
+            }
+        });
+        InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+        shows(page, words);
         page.onActivity(activity -> {
             View found = described(cardWith(activity, words), button);
             assertNotNull("no button " + button, found);
@@ -565,11 +597,43 @@ public class SummaryTest {
     }
 
     private static SummaryCard cardWith(SummaryActivity activity, String words) {
-        View card = GuardianLogTest.saying(activity.findViewById(R.id.summary_content), words);
-        while (!(card instanceof SummaryCard)) {
+        View card = saying(activity.findViewById(R.id.summary_content), words);
+        while (card.getParent() != activity.findViewById(R.id.summary_content)) {
             card = (View) card.getParent();
         }
-        return (SummaryCard) card;
+        ListView list = (ListView) card.getParent();
+        int at = list.indexOfChild(card); // The messages of a line that is opened out stand under its card.
+        while (!(list.getChildAt(at) instanceof SummaryCard)) {
+            at--;
+        }
+        return (SummaryCard) list.getChildAt(at);
+    }
+
+    /** Opens it out if it is not. Its buttons are only there then. */
+    private static SummaryCard openedCard(SummaryActivity activity, String words) {
+        SummaryCard card = cardWith(activity, words);
+        if (!card.open.hasOnClickListeners()) {
+            assertTrue(card.card.performClick());
+            ListView list = activity.findViewById(R.id.summary_content);
+            list.measure(View.MeasureSpec.makeMeasureSpec(list.getWidth(), View.MeasureSpec.EXACTLY),
+                    View.MeasureSpec.makeMeasureSpec(list.getHeight(), View.MeasureSpec.EXACTLY));
+            list.layout(list.getLeft(), list.getTop(), list.getRight(), list.getBottom());
+            card = cardWith(activity, words);
+        }
+        return card;
+    }
+
+    /** The words of a message can have who wrote it in front, between quotes of its own. */
+    private static TextView saying(View view, String words) {
+        if (view instanceof TextView) {
+            String all = ((TextView) view).getText().toString();
+            return all.equals(words) || words.startsWith("“") && all.endsWith(" " + words) ? (TextView) view : null;
+        }
+        TextView found = null;
+        for (int i = 0; view instanceof ViewGroup && i < ((ViewGroup) view).getChildCount() && found == null; i++) {
+            found = saying(((ViewGroup) view).getChildAt(i), words);
+        }
+        return found;
     }
 
     private static View described(View in, String what) {
@@ -638,7 +702,7 @@ public class SummaryTest {
         goes(mail, NotificationListenerService.REASON_CANCEL);
         look();
         try (ActivityScenario<SummaryActivity> page = ActivityScenario.launch(SummaryActivity.class)) {
-            HelpTest.opens(page, R.id.summary_content, HelpActivity.Subject.SUMMARY, 1);
+            HelpTest.opens(page, R.id.summary_page, HelpActivity.Subject.SUMMARY, 1);
             page.onActivity(activity -> assertTrue((activity.getWindow().getAttributes().flags
                     & WindowManager.LayoutParams.FLAG_SECURE) != 0));
             String longOne = "“First\nwww.example.com/now”";
@@ -652,9 +716,85 @@ public class SummaryTest {
             assertNotNull(shows(page, "“Bob”"));
 
             assertNull("what was seen is folded away", find(page, "“Was seen”", false));
-            tap(page, context.getString(R.string.summary_seen_open));
+            tap(page, context.getString(R.string.summary_seen));
             assertNotNull(shows(page, "“Was seen”"));
         }
+    }
+
+    /** What was at the bottom of the page is behind the three dots now, and each line leads somewhere. */
+    @Test
+    public void theThreeDotsAtTheTopHaveAllTheTools() throws Exception {
+        post(chat("anna", false, message("Anna", "Hello")));
+        look();
+        try (ActivityScenario<SummaryActivity> page = ActivityScenario.launch(SummaryActivity.class)) {
+            shows(page, "“Hello”");
+            openTools(page);
+            HelpTest.leadsTo(GuardianListsActivity.class, page, activity -> activity.menu.line(R.id.summary_menu_lists));
+            openTools(page);
+            HelpTest.leadsTo(ClearingActivity.class, page, activity -> activity.menu.line(R.id.summary_menu_clearing));
+            post(chat("anna", false, message("Anna", "Hello again")));
+            look();
+            openTools(page);
+            page.onActivity(activity -> assertTrue(activity.menu.line(R.id.summary_menu_look).performClick()));
+            shows(page, "“Hello again”");
+            openTools(page);
+            page.onActivity(activity -> assertTrue(activity.menu.line(R.id.summary_menu_erase).performClick()));
+            assertEquals("erasing asks first", 1, of(CHAT).size());
+        }
+    }
+
+    private static void openTools(ActivityScenario<SummaryActivity> page) throws Exception {
+        GuardianLogTest.until("the page is not in front", () -> {
+            boolean[] there = new boolean[1];
+            page.onActivity(activity -> there[0] = activity.hasWindowFocus());
+            return there[0];
+        });
+        page.onActivity(activity -> assertTrue(activity.findViewById(R.id.summary_dots).performClick()));
+        InstrumentationRegistry.getInstrumentation().waitForIdleSync(); // Android cannot shut a menu that is not drawn yet.
+    }
+
+    /** One message is read on its own line, and its buttons are only there once it is opened out. */
+    @Test
+    public void aLineHasOnlyDoneUntilItIsOpened() throws Exception {
+        post(chat("dads", true, message("Bob", "Lunch")));
+        look();
+        try (ActivityScenario<SummaryActivity> page = ActivityScenario.launch(SummaryActivity.class)) {
+            shows(page, "“Bob” “Lunch”");
+            page.onActivity(activity -> {
+                SummaryCard card = cardWith(activity, "“Lunch”");
+                assertNotNull(described(card, plural(R.plurals.summary_done, 1)));
+                assertFalse(card.open.isShown() || card.later.isShown() || card.quiet.isShown() || card.more.isShown());
+                card = openedCard(activity, "“Lunch”");
+                assertTrue(card.open.isShown() && card.later.isShown() && card.more.isShown());
+                assertTrue(card.done.isShown());
+            });
+            assertNotNull(shows(page, "“Dads”"));
+            page.onActivity(activity -> assertEquals("the number at the top",
+                    context.getString(R.string.summary_count_new, activity.waiting()),
+                    ((TextView) activity.findViewById(R.id.summary_count)).getText().toString()));
+        }
+    }
+
+    /** The icon in the bar has the number of the page, and opens the page. */
+    @Test
+    public void theIconInTheBarCountsAndOpensThePage() throws Exception {
+        StatusBarNotification anna = chat("anna", false, message("Anna", "One"), message("Anna", "Two"));
+        post(anna);
+        assertEquals(2, only(CHAT).fresh);
+        try (ActivityScenario<HomeActivity> home = ActivityScenario.launch(HomeActivity.class)) {
+            GuardianLogTest.until("it does not say how many", () -> onTheBar(home).equals(
+                    plural(R.plurals.summary_on_the_bar, look().lines.waiting())));
+            HelpTest.leadsTo(SummaryActivity.class, home, activity -> activity.findViewById(R.id.tab_summary));
+            assertEquals("", GuardianLogTest.change(done -> GuardianLog.eraseSummary(context, done)));
+            GuardianLogTest.until("it still counts", () -> look().lines.waiting() > 0
+                    || onTheBar(home).equals(context.getString(R.string.summary)));
+        }
+    }
+
+    private static String onTheBar(ActivityScenario<HomeActivity> home) {
+        String[] says = new String[1];
+        home.onActivity(activity -> says[0] = activity.findViewById(R.id.tab_summary).getContentDescription().toString());
+        return says[0];
     }
 
     @Test
@@ -667,6 +807,8 @@ public class SummaryTest {
             assertNotNull(shows(page, context.getString(R.string.summary_no_access)));
             assertNotNull(shows(page, context.getString(R.string.summary_nothing_known)));
             assertNull(find(page, context.getString(R.string.summary_nothing_new), false));
+            page.onActivity(activity -> assertEquals(context.getString(R.string.summary_count_not_known),
+                    ((TextView) activity.findViewById(R.id.summary_count)).getText().toString()));
         }
     }
 
@@ -792,7 +934,7 @@ public class SummaryTest {
             InstrumentationRegistry.getInstrumentation().waitForIdleSync();
             page.onActivity(activity -> {
                 ListView list = activity.findViewById(R.id.summary_content);
-                found[0] = GuardianLogTest.saying(list, words);
+                found[0] = saying(list, words);
                 if (found[0] != null && tap) {
                     View pressed = found[0]; // The words do nothing themselves, but what they stand on does.
                     while (!pressed.isClickable()) {

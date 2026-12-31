@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The lines of the menu at the top of the Summary (see SummaryMenu). It scrolls on a low screen or with large text. -->
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:clipToPadding="false"
+    android:paddingVertical="8dp">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical">
+
+        <TextView
+            android:id="@+id/summary_menu_look"
+            style="@style/MenuLine.Words"
+            android:text="@string/guardian_log_refresh" />
+
+        <TextView
+            android:id="@+id/summary_menu_lists"
+            style="@style/MenuLine.Words"
+            android:text="@string/lists_both" />
+
+        <TextView
+            android:id="@+id/summary_menu_clearing"
+            style="@style/MenuLine.Words" />
+
+        <TextView
+            android:id="@+id/summary_menu_widgets"
+            style="@style/MenuLine.Words"
+            android:text="@string/your_widgets" />
+
+        <TextView
+            android:id="@+id/summary_menu_erase"
+            style="@style/MenuLine.Words"
+            android:text="@string/summary_erase" />
+    </LinearLayout>
+</ScrollView>

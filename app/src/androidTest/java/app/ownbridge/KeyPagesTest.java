@@ -63,7 +63,6 @@ public class KeyPagesTest {
     public void theFirstTwoIconsOpenTheirPageAndFromThereTheirWidgets() {
         look.setBarIsOn(false);
         Class<?>[] pages = {SummaryActivity.class, GuardianActivity.class};
-        int[] lists = {R.id.summary_content, R.id.guardian_content};
         Drawer[] drawers = {Drawer.SUMMARY, Drawer.GUARDIAN};
         for (int i = 0; i < pages.length; i++) {
             widgets.edit().putString("history." + drawers[i], "at=0\nStart\t901," + drawers[i] + ",160").commit();
@@ -74,7 +73,7 @@ public class KeyPagesTest {
                 home.onActivity(activity -> assertTrue(activity.findViewById(place).performClick()));
                 Activity page = phone.waitForMonitorWithTimeout(opened, Waits.LONG_MS);
                 assertNotNull(drawers[i] + " has no page", page);
-                pressAtTheEnd(page, lists[i], "Your widgets");
+                pressWidgets(page);
                 String name = context.getString(drawers[i].label);
                 Waits.until(home, "its drawer did not open", activity -> activity.hasWindowFocus()
                         && isOpen(activity) && name.contentEquals(title(activity)));
@@ -85,24 +84,19 @@ public class KeyPagesTest {
         }
     }
 
-    /** The Summary's page is a list, which makes its last lines only when they come on the screen. */
-    private void pressAtTheEnd(Activity page, int content, String words) {
-        long end = SystemClock.uptimeMillis() + Waits.LONG_MS;
-        boolean[] pressed = new boolean[1];
-        while (!pressed[0]) {
-            assertTrue("not on the page: " + words, SystemClock.uptimeMillis() < end);
-            phone.runOnMainSync(() -> {
-                View all = page.findViewById(content);
-                View found = saying(all, words);
-                if (found != null) {
-                    press(found);
-                    pressed[0] = true;
-                } else if (all instanceof ListView) {
-                    ((ListView) all).setSelection(((ListView) all).getCount() - 1);
-                }
-            });
-            SystemClock.sleep(50);
+    /** On the Summary's page that is behind the three dots, and on the Guardian's it is a row. */
+    private void pressWidgets(Activity page) {
+        if (page instanceof SummaryActivity) {
+            phone.runOnMainSync(() -> assertTrue(page.findViewById(R.id.summary_dots).performClick()));
+            phone.waitForIdleSync(); // Android cannot shut a menu that it has not drawn yet.
         }
+        phone.runOnMainSync(() -> {
+            if (page instanceof SummaryActivity) {
+                assertTrue(((SummaryActivity) page).menu.line(R.id.summary_menu_widgets).performClick());
+            } else {
+                press(saying(page.findViewById(R.id.guardian_content), "Your widgets"));
+            }
+        });
     }
 
     @Test

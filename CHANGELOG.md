@@ -10,6 +10,24 @@ The layout follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
 ### Added
 
 - For the makers, and not part of a release: a test bench, a side app in the repository that tries AIs on made-up lists. For notifications it asks for one of five steps, from junk to act now. It fetches open models in the background, on a page that shows how far each is and why one failed. OwnBridge and Comms do not use it and do not change.
+- The Summary's icon in the floating bar shows how many lines have something new. Without a number there is nothing new, or OwnBridge cannot tell.
+- A tap on the next alarm, above your pinned apps, opens the clock app that set it. It uses the link that the clock app gave to Android, so it needs no permission. It does nothing if there is no such link.
+
+### Changed
+
+- A new page for the Summary, with about three times as many messages on the screen. Each has one line, or two for what is for you. Only Done is on the line. Tap it to read all of it, and for Open, Remind me later, Quiet and the three dots.
+- Quiet has a button of its own on a line. Under the three dots of a line, a tap puts a chat, a kind of notification or an app on a list, or takes it off.
+- Look again, your lists, clearing, your widgets and Erase the Summary are behind the three dots at the top of the page. Explanations are behind the "?". Warnings stay on the page, and so does Stop clearing now while clearing is on.
+- The Summary's icon in the floating bar opens the page, and no longer the drawer with widgets. That opens from the page, behind the three dots at the top.
+
+### Fixed
+
+- With a keyboard, the small clock on the home screen opens the Summary at Later, and no longer at the top.
+
+## [0.3.221] - 2026-12-31
+
+### Added
+
 - A magnifying glass and a box on the search of the page Lists, so it looks like the search field that it is.
 
 ### Changed
@@ -460,7 +478,8 @@ The first public version. It was not put on the Releases page.
 - Locked storage: two encrypted stores on the phone. One opens by itself, the other only with your fingerprint, face or screen lock. Nothing is stored in them yet.
 - No internet permission. The app asks for three permissions, listed in `permissions.txt`.
 
-[Unreleased]: https://github.com/ownbridge/ownbridge/compare/v0.3.218...HEAD
+[Unreleased]: https://github.com/ownbridge/ownbridge/compare/v0.3.221...HEAD
+[0.3.221]: https://github.com/ownbridge/ownbridge/releases/tag/v0.3.221
 [0.3.218]: https://github.com/ownbridge/ownbridge/releases/tag/v0.3.218
 [0.3.213]: https://github.com/ownbridge/ownbridge/releases/tag/v0.3.213
 [0.3.211]: https://github.com/ownbridge/ownbridge/releases/tag/v0.3.211

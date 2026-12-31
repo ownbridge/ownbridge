@@ -114,6 +114,11 @@
         <item name="android:paddingStart">16dp</item>
     </style>
 
+    <!-- For a menu without any icons. -->
+    <style name="MenuLine.Words">
+        <item name="android:paddingStart">20dp</item>
+    </style>
+
     <!-- The button that matters most on its screen. -->
     <style name="RoundButton.Main">
         <item name="android:background">@drawable/round_button_main</item>

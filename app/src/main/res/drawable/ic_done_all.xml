@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Done for a whole part: two ticks, one behind the other. A draft by Claude, until the maintainer draws one. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="22dp" android:height="22dp"
+    android:viewportWidth="24" android:viewportHeight="24">
+    <path android:strokeColor="@color/art_blue" android:strokeWidth="2"
+        android:pathData="M1.6 12.6L6.8 17.8M8 12.4L12.6 17" />
+    <path android:strokeColor="@color/art_ink" android:strokeWidth="2"
+        android:pathData="M6.1 18.6L15 7M12 18L21.6 7" />
+</vector>

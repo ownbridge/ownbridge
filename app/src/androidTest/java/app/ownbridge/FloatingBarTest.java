@@ -280,7 +280,7 @@ public class FloatingBarTest {
                 assertEquals(960, activity.widgetDesk().desktopLayout().in("desktop").get(0).id);
                 assertEquals("off the bar, and kept", 1, activity.widgetDesk().widgetCount("NOTEPAD"));
                 for (Drawer each : onTheBar()) {
-                    activity.findViewById(each.tab).performClick();
+                    activity.tabDrawers().open(each);
                     ViewGroup widgets = activity.findViewById(R.id.drawer_widgets);
                     assertEquals(each.name(), each == Drawer.MUSIC ? 2 : 1, widgets.getChildCount());
                     assertEquals(each.name(), Math.round(heightOf(each) * dp),

@@ -342,12 +342,19 @@ public class ClearingTest {
             assertEquals(ClearingState.OFF, GuardianLog.clearingNow(context));
         }
         start(ANOTHER);
-        try (ActivityScenario<SummaryActivity> page = ActivityScenario.launch(SummaryActivity.class)) {
-            assertNotNull(SummaryTest.shows(page, context.getString(R.string.clearing_stop)));
-        }
         try (ActivityScenario<GuardianActivity> page = ActivityScenario.launch(GuardianActivity.class)) {
             page.onActivity(activity -> assertNotNull(GuardianLogTest.saying(
                     activity.findViewById(R.id.guardian_content), context.getString(R.string.clearing_stop))));
+        }
+        try (ActivityScenario<SummaryActivity> page = ActivityScenario.launch(SummaryActivity.class)) {
+            page.onActivity(activity -> assertTrue(activity.findViewById(R.id.summary_stop).isShown()));
+            page.onActivity(activity -> assertTrue(activity.findViewById(R.id.summary_stop).performClick()));
+            GuardianLogTest.until("it did not stop", () -> GuardianLog.clearingNow(context) == ClearingState.OFF);
+            GuardianLogTest.until("Stop is still there", () -> {
+                boolean[] shown = new boolean[1];
+                page.onActivity(activity -> shown[0] = activity.findViewById(R.id.summary_stop).isShown());
+                return !shown[0];
+            });
         }
     }
 

@@ -176,7 +176,11 @@ public final class ClearingActivity extends LookedActivity {
      */
     static View stopRow(LookedActivity page, SettingsRows rows, Runnable after) {
         return rows.action(R.string.clearing_stop, page.getString(R.string.clearing_stop_summary),
-                () -> GuardianLog.stopClearing(page, GuardianLogActivity.told(page, after)));
+                () -> stopNow(page, after));
+    }
+
+    static void stopNow(LookedActivity page, Runnable after) {
+        GuardianLog.stopClearing(page, GuardianLogActivity.told(page, after));
     }
 
     private void render() {
